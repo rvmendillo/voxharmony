@@ -1,9 +1,9 @@
 ---
 id: 2
 type: story
-title: "A singer takes the chords from the real song"
+title: "A singer takes the chords from a recording that has them"
 parent: epic-chords
-covers: ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11"]
+covers: ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12"]
 okrs: []
 invariants: ["INV-4", "INV-6"]
 context: ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
@@ -13,15 +13,16 @@ hitl: false
 risk: medium
 ---
 
-# A singer takes the chords from the real song
+# A singer takes the chords from a recording that has them
 
 ## Description
 
-The singer imports the song. The app lines it up with the take, reads its chords and beat, and uses them for the harmony.
+The app reads chords from sound: from an imported song, lined up with the take, or from a take sung with a guitar or a piano.
 
 ## Requirements
 
 - **E04-REQ-07 — Song:** WHEN the singer picks a song, the app shall read the chords and the beat of that song.
+- **E04-REQ-12 — Chords in the take:** WHEN the take itself holds chords, such as a guitar or a piano, the app shall read the chords from the take.
 - **E04-REQ-08 — Line up:** WHEN the song contains the same vocal, the app shall align the song with the take to within 50 ms.
 - **E04-REQ-09 — Nudge:** IF the alignment confidence is below 50 %, THEN the app shall offer a nudge control with both sounds playing.
 - **E04-REQ-10 — Melody or Song:** WHEN the singer switches between Melody and Song, the app shall keep the edits of each.
@@ -41,6 +42,7 @@ The singer imports the song. The app lines it up with the take, reads its chords
 | E04-REQ-09 | A song without the vocal | Nudge control shown | Core test and app test |
 | E04-REQ-10 | Edit both, switch back and forth | Both edits kept | Core test |
 | E04-REQ-11 | Export with a song chosen | The song is not in the file | App test |
+| E04-REQ-12 | A synthetic voice over synthetic guitar chords | The right chord on at least 80 % of beats, and the melody still found | Core test |
 
 Verify: Import a synthetic song that contains the demo vocal 2.5 seconds later: the chords land on the right notes.
 

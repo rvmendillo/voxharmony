@@ -19,10 +19,10 @@ refine = true
 [[entry]]
 id = 2
 type = "story"
-title = "A singer takes the chords from the real song"
-description = "The singer imports the song. The app lines it up with the take, reads its chords and beat, and uses them for the harmony."
+title = "A singer takes the chords from a recording that has them"
+description = "The app reads chords from sound: from an imported song, lined up with the take, or from a take sung with a guitar or a piano."
 verify = "Import a synthetic song that contains the demo vocal 2.5 seconds later: the chords land on the right notes."
-covers = ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11"]
+covers = ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12"]
 invariants = ["INV-4", "INV-6"]
 context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
 references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#key-flows", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-2, AD-7)"]

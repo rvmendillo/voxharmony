@@ -38,7 +38,7 @@ after = [{ epic = 3, needs = "the shifter and the mixer" }]
 id = 4
 slug = "epic-chords"
 title = "Chords"
-description = "A singer sees chords for the melody, corrects them, or takes them from the real song. The harmony follows the chords."
+description = "A singer sees chords for the melody alone, corrects them, or takes them from a recording that has chords in it. The harmony follows the chords."
 covers = ["CAP-6"]
 okrs = ["OKR-6"]
 after = [{ epic = 3, needs = "the harmony planner" }, { epic = 7, needs = "the finished mixer, whose code it shares" }]
@@ -52,12 +52,28 @@ covers = ["CAP-3", "CAP-7"]
 after = [{ epic = 4, needs = "the chord lane" }]
 
 [[epic]]
+id = 9
+slug = "epic-multitrack"
+title = "Multitrack"
+description = "A singer builds a song: more voices and imported sounds on their own tracks, clips to move, trim, split and fade, and new takes recorded over the music."
+covers = ["CAP-11"]
+after = [{ epic = 5, needs = "every style" }, { epic = 7, needs = "effects for each track" }]
+
+[[epic]]
+id = 10
+slug = "epic-beats-and-instruments"
+title = "Beats and instruments"
+description = "A singer adds drums from a step sequencer and instruments from a piano roll, or lets the app play a backing from the chords."
+covers = ["CAP-12"]
+after = [{ epic = 9, needs = "tracks and the timeline" }]
+
+[[epic]]
 id = 8
-slug = "epic-studio-handoff"
-title = "Studio hand-off"
-description = "A singer continues in BandLab, FL Studio, Sibelius, Pro Tools or Cubase: the voices, notes, chords and tempo arrive there lined up."
+slug = "epic-score-and-exchange"
+title = "Score and exchange"
+description = "A singer reads the arrangement as a score with chord symbols and solfège, prints it, and takes the song to other programs with every part lined up."
 covers = ["CAP-10"]
-after = [{ epic = 4, needs = "chords for the score" }, { epic = 5, needs = "every style" }]
+after = [{ epic = 4, needs = "chords for the score" }, { epic = 10, needs = "instrument tracks" }]
 
 [[epic]]
 id = 6
@@ -65,4 +81,4 @@ slug = "epic-release"
 title = "Release 1.0"
 description = "The app works on every iPhone and iPad size, with VoiceOver and large text, and comes with a guide. Version 1.0.0 is published as an IPA."
 covers = ["CAP-8"]
-after = [{ epic = 5, needs = "every style" }, { epic = 7, needs = "effects" }, { epic = 8, needs = "the export sheet" }]
+after = [{ epic = 8, needs = "the score and every export" }]

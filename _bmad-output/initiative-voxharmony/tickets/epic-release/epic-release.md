@@ -10,7 +10,7 @@ sources:
 companions:
   - _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md
   - _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md
-after: ["epic-styles", "epic-effects", "epic-studio-handoff"]
+after: ["epic-score-and-exchange"]
 refined: true
 risk: low
 ---

@@ -1,0 +1,31 @@
+# Stories of epic-beats-and-instruments in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer adds a beat"
+description = "A drum track with a step sequencer, four patterns, swing and drum sounds that the app makes itself."
+verify = "Program a kick on every beat at 120: the export has a kick every 0.5 s, to within 1 ms."
+covers = ["E10-REQ-01", "E10-REQ-02", "E10-REQ-03", "E10-REQ-04", "E10-REQ-09"]
+invariants = ["INV-2", "INV-5", "INV-8"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#timeline", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-2, AD-11, AD-16)"]
+after = ["9.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A singer adds instruments and a backing from the chords"
+description = "A piano roll for instrument tracks and harmony notes, five instruments, and a backing that follows the chord lane."
+verify = "Pick a backing for the demo take, change one chord and play: bass and chords change there."
+covers = ["E10-REQ-05", "E10-REQ-06", "E10-REQ-07", "E10-REQ-08", "E10-REQ-10", "E10-REQ-11"]
+invariants = ["INV-2", "INV-5", "INV-8"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#timeline", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-4, AD-11, AD-16)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

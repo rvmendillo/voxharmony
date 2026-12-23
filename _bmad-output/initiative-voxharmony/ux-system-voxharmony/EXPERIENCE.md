@@ -25,7 +25,11 @@ A native SwiftUI app for iOS 17 and later, on iPhone and iPad, in light and dark
 | Tempo | Tempo chip in the Studio | Tempo, tap, half and double, first beat |
 | Chords | Chord lane or chord chip in the Studio | Three progressions, any single chord, Melody or Song |
 | Effects | Effects in the Studio | Tune for the lead, effect presets for the lead and the harmonies |
-| Export | Export in the Studio | M4A, WAV or stems, and files for BandLab, FL Studio, Sibelius, Pro Tools and Cubase |
+| Timeline | Tracks in the Studio | Tracks and clips, recording over the music |
+| Beat | A drum track | Step sequencer |
+| Piano roll | An instrument track, or a harmony voice | Notes to add, move and stretch |
+| Score | Score in the Studio | Staves with chord symbols and solfège |
+| Export | Export in the Studio | M4A, WAV or stems, a score, and files for BandLab, FL Studio, Sibelius, Pro Tools and Cubase |
 | About | Info button on Takes | Version, privacy, licences, guide |
 
 On iPhone the Studio opens on top of Takes. On iPad, Takes is the sidebar and the Studio the detail. Sheets are one level deep, never two.
@@ -37,6 +41,22 @@ From top to bottom on iPhone in portrait: chord lane, note view, transport, chip
 - The note view scrolls sideways and follows the playhead while playing. A pinch changes the time scale. A tap moves the playhead.
 - Play starts at once with whatever is ready. A new style replaces the harmony as soon as its voices are rendered, without stopping playback.
 - Every change is saved as it is made. There is no Save button.
+
+## Timeline
+
+The Studio has three views of the same song: **Voice**, **Tracks** and **Score**. Voice is the one that opens, and a singer who only wants harmonies never has to leave it.
+
+- Tracks lie under each other: the lead, its harmonies as one group, then added tracks. Each has a head with symbol, name, mute and solo. A tap on the head opens its strip with level, pan and effect.
+- A tap selects a clip. The bar below then offers Split, Duplicate, Fade, Level and Delete. Drag the middle to move it, an edge to trim it.
+- Snap is on. Its button turns it off. A pinch changes the time scale.
+- Add offers Record, Sound, Beat, Instrument and Backing.
+- Undo and Redo are always in the toolbar, with the name of the change for VoiceOver.
+- Recording over the music counts in one bar with large numbers, then the new clip grows at the playhead.
+
+## Score
+
+- One staff for the lead and one for each harmony voice, joined by bar lines. Chord symbols above, solfège below.
+- The bar that sounds is tinted, and the page follows it. A tap on a bar moves the playhead there.
 
 ## Voice and Tone
 
@@ -65,6 +85,9 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 | Tune | Off, Gentle, Pop and Hard set strength and speed together; both sliders stay open for a finer choice. The note view shows the tuned line over the sung one |
 | Effect card | Tap to hear it, tap again to turn it off. Amount, and Size where there is a room |
 | Export | Shows progress, then the share sheet |
+| Step grid | One row for each drum, sixteen steps. A tap sets a step, a second tap makes it louder, a third clears it |
+| Piano roll | Tap an empty place to add a note, drag it to move, drag its end to stretch, tap it to remove. Notes of the key are tinted |
+| Backing card | Tap to hear it with the chords of this song |
 | Program row | Names the program, lists its files in a line, and shows two or three steps for opening them there |
 
 ## State Patterns
@@ -84,6 +107,7 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 | No space for an import | Takes | "The sound could not be copied. Check the space on this device." |
 | Sound cannot start | Studio | "Another app or a call may be using it. Try again in a moment." |
 | File cannot be read | Takes | "That file has no sound VoxHarmony can read." |
+| Music on the speaker | Recording over the music | "Use headphones, or the music will be in your recording." Recording is still possible |
 | Storage full | Export | "Not enough space on this device." No partial file is left |
 
 ## Interaction Primitives
@@ -122,12 +146,13 @@ If no melody is found, the Studio says what kind of take works, and her recordin
 4. **Climax:** the harmony changes there and nowhere else.
 5. He chooses Acapella Triad and exports stems.
 
-### UJ-4 — On to the studio
+### UJ-4 — A whole song
 
 1. Dani opens Effects, sets Tune to Gentle and picks Great Hall for the harmonies.
-2. Dani taps Export, then Cubase, and reads two steps.
-3. The project goes to the computer through the share sheet.
-4. **Climax:** Cubase opens it with every voice, note, chord and the tempo in place.
+2. In Tracks, Dani taps Add, then Record, hears the count-in and sings a second verse.
+3. Add, then Beat, and a tap on four steps gives a drum pattern. Add, then Backing, brings bass and keys that follow the chords.
+4. **Climax:** the song plays with everything in place.
+5. Dani shares the score as a PDF with the choir, and the project with a computer that has Cubase.
 
 If the take has no beat, the steps say that notes keep their sung times.
 

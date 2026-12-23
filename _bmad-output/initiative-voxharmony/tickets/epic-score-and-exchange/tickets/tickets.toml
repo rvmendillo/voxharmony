@@ -1,0 +1,31 @@
+# Stories of epic-score-and-exchange in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer reads the arrangement as a score"
+description = "The Studio shows lead and harmonies as staves with chord symbols and solfège, follows the music and shares a PDF."
+verify = "Compare the score of the demo take with the printed song: pitches, note values, bars and chords agree."
+covers = ["E08-REQ-01", "E08-REQ-02", "E08-REQ-03", "E08-REQ-04", "E08-REQ-05"]
+invariants = ["INV-2", "INV-5", "INV-10"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#score", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-11, AD-14)"]
+after = ["10.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A singer takes the song to other programs"
+description = "The export sheet writes MusicXML, MIDI, stems and a DAWproject file, and tells which program opens what."
+verify = "Export the demo song. Open the MIDI file with mido, the score with music21 and check the project against its schema."
+covers = ["E08-REQ-06", "E08-REQ-07", "E08-REQ-08", "E08-REQ-09", "E08-REQ-10", "E08-REQ-11", "E08-REQ-12"]
+invariants = ["INV-2", "INV-5", "INV-10"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-2, AD-11, AD-14)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

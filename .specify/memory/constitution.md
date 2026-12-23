@@ -5,7 +5,7 @@ Rules every change must meet. A plan, spec or task list that breaks one of these
 ## Core Principles
 
 ### I. The singer's own voice (NON-NEGOTIABLE)
-Every harmony voice is made from the singer's own recording. No synthetic singer, no other person's voice, no generated audio. A shifted voice keeps the singer's vowel colour, vibrato and timing. Tune and effects may change the sound when the singer turns them on. The recording itself never changes.
+Every harmony voice is made from the singer's own recording. No synthetic singer, no other person's voice, no generated audio. A shifted voice keeps the singer's vowel colour, vibrato and timing. Tune and effects may change the sound when the singer turns them on. The recording itself never changes. Drums and instruments are made by the app's own synthesiser and never imitate a voice.
 
 ### II. Singing stays private (NON-NEGOTIABLE)
 Recording, analysis, harmony and export run on the device. Audio leaves it only when the singer shares or exports a file. The app makes no network requests, has no accounts and collects no analytics. Deleting a take deletes every file made from it. Nothing is ever deleted without the singer asking.
@@ -39,4 +39,4 @@ Third-party code, models and tools are listed in `THIRD_PARTY_NOTICES.md` with t
 
 This constitution overrides other practice. An amendment needs a version bump and a note in the change that made it.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23 (I: Tune and effects by the singer's choice, for epic E07)
+**Version**: 1.2.0 | **Ratified**: 2026-12-23 | **Last Amended**: 2026-12-23 (I: Tune and effects by the singer's choice, for epic E07; own drums and instruments, for epic E10)

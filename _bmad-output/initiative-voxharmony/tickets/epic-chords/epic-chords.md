@@ -19,7 +19,7 @@ risk: high
 
 ## Description
 
-A singer sees chords for the melody, corrects them, or takes them from the real song. The harmony follows the chords.
+A singer sees chords for the melody alone, corrects them, or takes them from a recording that has chords in it. The harmony follows the chords.
 
 ## Outcome
 
@@ -45,6 +45,7 @@ A singer gets chords that fit the melody, with the songbook chord among three pr
 - **E04-REQ-05 — Fit the chord:** IF a scale-step harmony clashes with the chord under a held chord note, THEN the planner shall move that harmony to the next chord note.
 - **E04-REQ-06 — Unsure:** IF the confidence of a chord is below 50 %, THEN its chip shall have a dotted outline.
 - **E04-REQ-07 — Song:** WHEN the singer picks a song, the app shall read the chords and the beat of that song.
+- **E04-REQ-12 — Chords in the take:** WHEN the take itself holds chords, such as a guitar or a piano, the app shall read the chords from the take.
 - **E04-REQ-08 — Line up:** WHEN the song contains the same vocal, the app shall align the song with the take to within 50 ms.
 - **E04-REQ-09 — Nudge:** IF the alignment confidence is below 50 %, THEN the app shall offer a nudge control with both sounds playing.
 - **E04-REQ-10 — Melody or Song:** WHEN the singer switches between Melody and Song, the app shall keep the edits of each.
@@ -55,7 +56,7 @@ A singer gets chords that fit the melody, with the songbook chord among three pr
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
 | **S1** | A singer gets chords from the melody alone | E04-REQ-01, E04-REQ-02, E04-REQ-03, E04-REQ-04, E04-REQ-05, E04-REQ-06 | INV-4, INV-6 | OKR-6 |
-| **S2** | A singer takes the chords from the real song | E04-REQ-07, E04-REQ-08, E04-REQ-09, E04-REQ-10, E04-REQ-11 | INV-4, INV-6 | – |
+| **S2** | A singer takes the chords from a recording that has them | E04-REQ-07, E04-REQ-08, E04-REQ-09, E04-REQ-10, E04-REQ-11, E04-REQ-12 | INV-4, INV-6 | – |
 
 ## Done when
 

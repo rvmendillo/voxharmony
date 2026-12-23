@@ -47,7 +47,9 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 | CAP-7 | Jazz improvisation: add moving lines that respect key and chords | epic-styles | – |
 | CAP-8 | Ready for everyone: every screen on iPhone and iPad, accessible and documented | epic-release | – |
 | CAP-9 | Effects: tune the lead to the key and colour the voices | epic-effects | OKR-3 |
-| CAP-10 | Studio hand-off: open the work in other music programs | epic-studio-handoff | – |
+| CAP-10 | Score and exchange: read the arrangement as a score and take it to other programs | epic-score-and-exchange | – |
+| CAP-11 | Multitrack: build a song from several tracks and record over it | epic-multitrack | – |
+| CAP-12 | Beats and instruments: add drums, instruments and a backing from the chords | epic-beats-and-instruments | – |
 
 ## Invariants
 
@@ -71,7 +73,7 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 
 ## Boundaries
 
-- Non-goal: cloud processing, accounts, analytics, synthetic singers, effects on a live microphone, a multitrack editor.
+- Non-goal: cloud processing, accounts, analytics, synthetic singers, effects on a live microphone, plug-ins of other makers, video, working together online.
 - Non-goal: signing, TestFlight and the App Store.
 - Touch point: `Documents/VoxHarmony/` as 0.3.0 left it — read in place; owner: epic-studio-base.
 
@@ -87,8 +89,9 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 
 - Decision: 2026-12-23. The owner approved the scope, the epics and their order with the implementation plan. BMAD's checkpoints are taken by the builder within that scope, and each decision is recorded in this tree.
 - Decision: 2026-12-23. The split follows the PRD's epic map. E05 completes CAP-3, which E03 starts, because the sample styles need chords.
-- Decision: 2026-12-23. The owner asked for auto-tune, vocal effects like those of Smule, and support for BandLab, FL Studio, Sibelius, Pro Tools and Cubase. Two epics were added: epic-effects (7) after epic-your-voice-in-harmony, because it uses the same shifter and mixer, and epic-studio-handoff (8) before the release.
-- Assumption: "support" means files that these programs open, not an editor like theirs inside the app. The owner was told and can correct it.
+- Decision: 2026-12-23. The owner asked for auto-tune, vocal effects like those of Smule, and support for BandLab, FL Studio, Sibelius, Pro Tools and Cubase. The first reading was files that these programs open. The owner corrected it the same day: the app itself gets the features of a digital audio workstation.
+- Decision: 2026-12-23. Four epics were added: epic-effects (7) after epic-your-voice-in-harmony, because it uses the same shifter and mixer; then epic-multitrack (9), epic-beats-and-instruments (10) and epic-score-and-exchange (8), which also keeps the hand-off files, before the release.
+- Decision: 2026-12-23. The owner wants the chord progression from the melody alone and also from recordings that have chords. epic-chords covers both; a take with a guitar or a piano was added (E04-REQ-12).
 - Decision: 2026-12-23. Bark is not used. It generates audio and cannot read notes or chords; Basic Pitch does that job.
 - Open question: how far may a voice be humanised before it sounds loose (OQ-1)? The owner answers by listening after epic-your-voice-in-harmony.
 - Open question: which chord proposals feel right for the owner's songs (OQ-2)? The owner answers by listening after epic-chords.

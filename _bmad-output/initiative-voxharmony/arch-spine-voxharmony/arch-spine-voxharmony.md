@@ -156,7 +156,25 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 
 - **Binds:** E08
 - **Prevents:** a MIDI file, a score and a project that disagree.
-- **Rule:** one `Score` value holds tempo, metre, key, chords and every voice's notes and stem. MIDI, MusicXML and DAWproject are written from it by pure functions in `VoxCore`. The app only puts the files into the share sheet.
+- **Rule:** one `Score` value holds tempo, metre, key, chords and every voice's notes and stem. The score on the screen, the PDF, and MIDI, MusicXML and DAWproject all come from it, through pure functions in `VoxCore`. The app only puts the files into the share sheet.
+
+### AD-15 — A song is a take with more tracks
+
+- **Binds:** E09, E10
+- **Prevents:** two kinds of documents, and takes that have to be converted.
+- **Rule:** `Take` gains a list of added tracks. The lead and its harmonies stay what they are. A take without added tracks looks and sounds as before.
+
+### AD-16 — Every track becomes a stem
+
+- **Binds:** E09, E10
+- **Prevents:** a second engine for clips, drums and instruments.
+- **Rule:** clips, patterns and parts are rendered by `VoxCore` into stems of the song's length, off the audio thread. The mixer only mixes stems. Changing one track renders only that track.
+
+### AD-17 — Edits are values
+
+- **Binds:** E09, E10
+- **Prevents:** an undo that forgets something.
+- **Rule:** an edit is a function from one take document to the next. Undo and redo keep whole documents, which share their unchanged parts. Recordings are never edited (INV-10).
 
 ## Consistency conventions
 
@@ -196,7 +214,9 @@ VoxCore/
     Harmony/   Style, HarmonyPlanner, JazzLine
     Voice/     PeriodMarks, VoiceShifter, Humanizer, Tuner, Mixer
     Effects/   filters, compressor, delay, reverb, presets
-    Handoff/   Score, MIDIFile, MusicXML, DAWProject, ZIP
+    Tracks/    Track, Clip, edits, clip rendering, metronome
+    Sounds/    drums, instruments, patterns, backings
+    Score/     Score, engraving, MIDIFile, MusicXML, DAWProject, ZIP
     Take/      Take, the document
   Sources/voxcli/        analyse and render a WAV from the command line
   Tests/VoxCoreTests/    includes SyntheticVoice
@@ -222,7 +242,9 @@ Before a release, `scripts/check.sh` and CI are green, the OKR tests are at leas
 | E04 Chords | `Chords/`, `App/Studio` | AD-2, AD-7 |
 | E05 Styles | `Harmony/` | AD-4, AD-8 |
 | E07 Effects | `Voice/`, `Effects/`, `App/Studio` | AD-4, AD-6, AD-9, AD-12, AD-13 |
-| E08 Studio hand-off | `Handoff/`, `App/Studio` | AD-2, AD-11, AD-14 |
+| E09 Multitrack | `Tracks/`, `App/Studio` | AD-2, AD-5, AD-6, AD-15, AD-16, AD-17 |
+| E10 Beats and instruments | `Sounds/`, `App/Studio` | AD-11, AD-15, AD-16, AD-17 |
+| E08 Score and exchange | `Score/`, `App/Studio` | AD-2, AD-11, AD-14 |
 | E06 Release 1.0 | `App/`, `docs/` | AD-10, AD-11 |
 
 ## Explicitly deferred decisions
