@@ -92,17 +92,19 @@ jobs:
           runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
           id=$(xcrun simctl create "Test device" "${{ matrix.device }}" "$runtime")
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
-          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+          # It starts while the app is being built.
+          xcrun simctl boot "$id"
       - name: Build
         run: |
           set -o pipefail
           mkdir -p ci-out
           xcodebuild build-for-testing -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
-            -destination "id=$SIMULATOR" -derivedDataPath build ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO \
+            -destination "id=$SIMULATOR" -derivedDataPath build ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
             > ci-out/build.log 2>&1 || { grep -E "error:" ci-out/build.log | sort -u | head -80; tail -n 30 ci-out/build.log; exit 1; }
       - name: Test
         run: |
           set -o pipefail
+          xcrun simctl bootstatus "$SIMULATOR" -b
           xcodebuild test-without-building -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath ci-out/Tests.xcresult -parallel-testing-enabled NO \
             2>&1 | tee ci-out/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING"

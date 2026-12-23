@@ -72,8 +72,11 @@ final class TakeFlowTests: XCTestCase {
 
     // MARK: Import
 
+    /// Two seconds of 440 Hz.
     private var tone: AudioSamples {
-        AudioSamples(sampleRate: 44_100, channels: [(0..<88_200).map { Float(0.5 * sin(2 * .pi * 440 * Double($0) / 44_100)) }])
+        let turn = 2 * Double.pi * 440 / 44_100
+        let samples = (0..<88_200).map { (n: Int) -> Float in 0.5 * Float(sin(turn * Double(n))) }
+        return AudioSamples(sampleRate: 44_100, channels: [samples])
     }
 
     private func writeM4A(_ audio: AudioSamples, to url: URL) throws {
@@ -168,7 +171,8 @@ final class TakeFlowTests: XCTestCase {
     func testPlayingStartsAtThePlayheadAndStopsAtTheEnd() async throws {
         let rate = 44_100.0
         // The sample value tells its own time: 0 at the start, 1 at two seconds.
-        let ramp = AudioSamples(sampleRate: rate, channels: [(0..<88_200).map { Float($0) / 88_200 }])
+        let samples = (0..<88_200).map { (n: Int) -> Float in Float(n) / 88_200 }
+        let ramp = AudioSamples(sampleRate: rate, channels: [samples])
         let engine = AVAudioEngine()
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4_096)
