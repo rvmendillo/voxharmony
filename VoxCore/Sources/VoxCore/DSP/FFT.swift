@@ -31,11 +31,12 @@ public final class RealFFT {
         }
         bitrev = br
         let mm = size / 2
-        let nn = size
-        twCos = (0..<max(1, mm / 2)).map { Float(cos(2 * Double.pi * Double($0) / Double(mm))) }
-        twSin = (0..<max(1, mm / 2)).map { Float(-sin(2 * Double.pi * Double($0) / Double(mm))) }
-        postCos = (0...mm).map { Float(cos(2 * Double.pi * Double($0) / Double(nn))) }
-        postSin = (0...mm).map { Float(sin(2 * Double.pi * Double($0) / Double(nn))) }
+        let turn = 2 * Double.pi / Double(size)
+        func table(_ count: Int, _ step: Double, _ value: (Double) -> Double) -> [Float] { (0..<count).map { i in Float(value(step * Double(i))) } }
+        twCos = table(max(1, mm / 2), 2 * turn) { cos($0) }
+        twSin = table(max(1, mm / 2), 2 * turn) { -sin($0) }
+        postCos = table(mm + 1, turn) { cos($0) }
+        postSin = table(mm + 1, turn) { sin($0) }
         zr = [Float](repeating: 0, count: mm)
         zi = [Float](repeating: 0, count: mm)
     }
@@ -133,8 +134,9 @@ public final class ComplexFFT {
             for _ in 0..<l { r = (r << 1) | (x & 1); x >>= 1 }
             return r
         }
-        twCos = (0..<size / 2).map { cos(2 * Double.pi * Double($0) / Double(size)) }
-        twSin = (0..<size / 2).map { -sin(2 * Double.pi * Double($0) / Double(size)) }
+        let turn = 2 * Double.pi / Double(size)
+        twCos = (0..<size / 2).map { i in cos(turn * Double(i)) }
+        twSin = (0..<size / 2).map { i in -sin(turn * Double(i)) }
     }
 
     /// In-place transform. `inverse` uses conjugate twiddles and scales by 1/n.

@@ -3,9 +3,7 @@ import XCTest
 
 final class AudioTests: XCTestCase {
     private func tone(_ rate: Double = 44_100, seconds: Double = 0.5, channels: Int = 2) -> AudioSamples {
-        AudioSamples(sampleRate: rate, channels: (0..<channels).map { c in
-            (0..<Int(rate * seconds)).map { Float(0.6 * sin(2 * .pi * Double(220 * (c + 1)) * Double($0) / rate)) }
-        })
+        AudioSamples(sampleRate: rate, channels: (0..<channels).map { c in sine(Double(220 * (c + 1)), level: 0.6, count: Int(rate * seconds), rate: rate) })
     }
 
     func testWAVKeepsSamplesInEveryFormat() throws {
@@ -77,6 +75,7 @@ final class AudioTests: XCTestCase {
         let middle = y[2_000..<8_000]
         XCTAssertEqual(middle.map(abs).max()!, 0.6, accuracy: 0.01)
         let crossings = zip(middle, middle.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
-        XCTAssertEqual(Double(crossings) * 22_050 / 6_000, 220, accuracy: 4)
+        let hz = Double(crossings) * 22_050 / 6_000
+        XCTAssertEqual(hz, 220, accuracy: 4)
     }
 }

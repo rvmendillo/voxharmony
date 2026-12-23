@@ -29,7 +29,7 @@ public enum KeyFinder {
         let lastClass = PitchClass.of(last.midi)
         let scores = Key.all.map { key -> Double in
             let profile = key.mode == .major ? major : minor
-            let turned = (0..<12).map { profile[($0 - key.tonic + 12) % 12] }
+            let turned = (0..<12).map { c -> Double in profile[(c - key.tonic + 12) % 12] }
             var s = correlation(h, turned)
             // Tunes like to end on the tonic.
             if lastClass == key.tonic { s += 0.12 }

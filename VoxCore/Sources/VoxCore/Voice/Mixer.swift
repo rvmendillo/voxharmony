@@ -20,8 +20,9 @@ public struct Strip: Codable, Hashable, Sendable {
 
     /// Gains for left and right. Equally loud in every place, and untouched in the middle.
     var gains: (left: Double, right: Double) {
-        let angle = (min(1, max(-1, pan)) + 1) * .pi / 4, level = min(Strip.loudest, max(0, level)) * 2.0.squareRoot()
-        return (level * cos(angle), level * sin(angle))
+        let place = min(1, max(-1, pan)), angle = (place + 1) * Double.pi / 4
+        let gain = min(Strip.loudest, max(0, level)) * 2.0.squareRoot()
+        return (gain * cos(angle), gain * sin(angle))
     }
 }
 
@@ -126,9 +127,10 @@ public final class Mixer: PlayableSound, @unchecked Sendable {
     }
 
     private static func step(_ now: SIMD16<Float>, _ goal: SIMD16<Float>) -> SIMD16<Float> {
-        let next = now + (goal - now) * 0.15
+        let way: SIMD16<Float> = goal - now, next: SIMD16<Float> = now + way * 0.15
+        let squares: SIMD16<Float> = way * way, near = SIMD16<Float>(repeating: 1e-10)
         // Close enough: arrive, so that a steady mix is exactly the same in blocks of any size.
-        return next.replacing(with: goal, where: ((goal - now) * (goal - now)) .< 1e-10)
+        return next.replacing(with: goal, where: squares .< near)
     }
 
     @inline(__always)

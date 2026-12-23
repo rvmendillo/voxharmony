@@ -34,7 +34,7 @@ public struct PeriodMarks: Sendable {
     /// What is left is close to the pulses of the vocal folds. `x` is sound at `PitchTracker.analysisRate`.
     private static func excitation(_ x: [Float]) -> [Float] {
         let order = 18, size = 660, half = size / 2 // 30 ms
-        let window = (0..<size).map { Float(0.5 - 0.5 * cos(2 * .pi * (Double($0) + 0.5) / Double(size))) }
+        let window = DSP.hann(size, offset: 0.5)
         var out = [Float](repeating: 0, count: x.count)
         var frame = [Float](repeating: 0, count: size), r = [Double](repeating: 0, count: order + 1), a = r, b = r
         x.withUnsafeBufferPointer { xp in
@@ -96,7 +96,8 @@ public struct PeriodMarks: Sendable {
         }
         let from = max(0, (Double(a) - 0.5) * trace.step * rate), to = min(Double(x.count - 1), (Double(b) - 0.5) * trace.step * rate)
         guard to - from > 2 else { return [] }
-        let best = (a..<b).max { trace.level[$0] + 10 * trace.clarity[$0] < trace.level[$1] + 10 * trace.clarity[$1] }!
+        func worth(_ i: Int) -> Float { trace.level[i] + 10 * trace.clarity[i] }
+        let best = (a..<b).max { worth($0) < worth($1) }!
         let start = min(to, max(from, Double(best) * trace.step * rate))
         var right = [start], left: [Double] = []
         while let next = neighbour(x, right.last!, period(at: right.last!), +1), next <= to { right.append(next) }
@@ -138,11 +139,12 @@ public struct PeriodMarks: Sendable {
         func period(_ i: Int) -> Double { i + 1 < marks.count ? marks[i + 1] - marks[i] : marks[i] - marks[i - 1] }
         // How the energy of the pulses is spread over each period.
         let spread = marks.indices.map { i -> [Float] in
-            let step = period(i) * scale / Double(bins)
-            return (0..<bins).map { b in
-                let k = Int((marks[i] * scale + Double(b) * step).rounded())
+            let start = marks[i] * scale, step = period(i) * scale / Double(bins)
+            return (0..<bins).map { b -> Float in
+                let k = Int((start + Double(b) * step).rounded())
                 guard k > 0, k + 1 < pulses.count else { return 0 }
-                return pulses[k - 1] * pulses[k - 1] + 2 * pulses[k] * pulses[k] + pulses[k + 1] * pulses[k + 1]
+                let before = pulses[k - 1], here = pulses[k], after = pulses[k + 1]
+                return before * before + 2 * here * here + after * after
             }
         }
         var shares: [Double] = []

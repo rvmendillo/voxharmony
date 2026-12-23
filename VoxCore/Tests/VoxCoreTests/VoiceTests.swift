@@ -36,18 +36,28 @@ final class VoiceTests: XCTestCase {
                 let window = 0.54 - 0.46 * cos(2 * .pi * Double(i) / Double(size - 1))
                 frame[i] = Double(low[start + i] - 0.97 * low[start + i - 1]) * window
             }
-            var r = (0...order).map { lag in (lag..<size).reduce(0.0) { $0 + frame[$1] * frame[$1 - lag] } }
+            var r = (0...order).map { lag -> Double in
+                var sum = 0.0
+                for i in lag..<size { sum += frame[i] * frame[i - lag] }
+                return sum
+            }
             r[0] *= 1.000_01
             var a = [Double](repeating: 0, count: order + 1), error = r[0]
             a[0] = 1
             for i in 1...order {
-                let k = -(0..<i).reduce(0.0) { $0 + a[$1] * r[i - $1] } / error
-                let b = a
+                var sum = 0.0
+                for j in 0..<i { sum += a[j] * r[i - j] }
+                let k = -sum / error, b = a
                 for j in 1...i { a[j] = b[j] + k * b[i - j] }
                 error *= 1 - k * k
             }
             // All roots at once (Durand and Kerner).
-            var re = (0..<order).map { pow(0.9, Double($0)) * cos(1.3 * Double($0) + 0.4) }, im = (0..<order).map { pow(0.9, Double($0)) * sin(1.3 * Double($0) + 0.4) }
+            var re = [Double](), im = [Double]()
+            for i in 0..<order {
+                let length = pow(0.9, Double(i)), angle = 1.3 * Double(i) + 0.4
+                re.append(length * cos(angle))
+                im.append(length * sin(angle))
+            }
             for _ in 0..<200 {
                 for i in 0..<order {
                     var pr = 1.0, pi = 0.0
@@ -71,7 +81,7 @@ final class VoiceTests: XCTestCase {
 
     /// Levels of the overtones up to 5 kHz in dB, from short windows, so that a pitch that drifts a little does no harm.
     private func overtones(_ x: [Float], _ pitch: Double) -> [Double] {
-        let n = Int(0.07 * rate), window = (0..<n).map { 0.5 - 0.5 * cos(2 * .pi * Double($0) / Double(n)) }
+        let n = Int(0.07 * rate), window = DSP.hann(n).map { Double($0) }
         return (1...Int(5_000 / pitch)).map { k in
             let step = 2 * Double.pi * Double(k) * pitch / rate
             var power = 0.0
@@ -99,14 +109,23 @@ final class VoiceTests: XCTestCase {
             let shifted = self.shifter(sing(c.vowel, c.midi)).sing(restLevel: 0.45) { _ in .init(interval: Double(c.interval)) }
             let real = sing(c.vowel, c.midi + Double(c.interval))
             let a = self.overtones(shifted, pitch), b = self.overtones(real, pitch), top = b.max()!
-            func power(_ v: [Double]) -> Double { 10 * log10(v.reduce(0) { $0 + pow(10, $1 / 10) }) }
+            func power(_ v: [Double]) -> Double {
+                var sum = 0.0
+                for level in v { sum += pow(10, level / 10) }
+                return 10 * log10(sum)
+            }
             let louder = power(a) - power(b)
-            let off = zip(a, b).filter { $0.1 > top - 35 }.map { $0.0 - louder - $0.1 }
-            let level = (off.reduce(0) { $0 + $1 * $1 } / Double(off.count)).squareRoot()
+            var squares = 0.0, count = 0.0
+            for i in b.indices where b[i] > top - 35 {
+                let off = a[i] - louder - b[i]
+                squares += off * off; count += 1
+            }
+            let level = (squares / count).squareRoot()
+            func distances(_ x: [Double], _ y: [Double]) -> [Double] { zip(x, y).map { pair -> Double in abs(pair.0 / pair.1 - 1) } }
             // The meter is trusted only where it finds the resonances that the real voice was built with.
             let truth = c.vowel.formants, meter = self.formants(real)
-            guard truth[0] > pitch, zip(meter, truth).allSatisfy({ abs($0 / $1 - 1) < 0.1 }) else { return ([], level) }
-            return (zip(self.formants(shifted), meter).map { abs($0 / $1 - 1) }, level)
+            guard truth[0] > pitch, distances(meter, truth).allSatisfy({ $0 < 0.1 }) else { return ([], level) }
+            return (distances(self.formants(shifted), meter), level)
         }
         let moves = results.flatMap(\.moves).sorted(), levels = results.map(\.level).sorted()
         let worst = zip(cases, results).filter { !$0.1.moves.isEmpty }.max { $0.1.moves.max()! < $1.1.moves.max()! }!
@@ -140,7 +159,7 @@ final class VoiceTests: XCTestCase {
                 level.append(sum)
             }
             // 60 ms, longer than any period, so that single pulses do not count.
-            let window = (-30...30).map { Float(0.5 + 0.5 * cos(.pi * Double($0) / 31)) }
+            let window = (-30...30).map { i in Float(DSP.arch(Double(i) / 31)) }
             for i in level.indices {
                 var sum: Float = 0
                 for k in -30...30 where level.indices.contains(i + k) { sum += level[i + k] * window[k + 30] }
@@ -154,8 +173,12 @@ final class VoiceTests: XCTestCase {
             let k = min(99, max(1, r.indices.max { r[$0] < r[$1] }!))
             let delay = Double(k - 50) + DSP.parabolicOffset(r[k - 1], r[k], r[k + 1])
             let heard = PitchTracker.trace(DSP.resample(y, from: self.rate, to: PitchTracker.analysisRate))
-            let errors = (0..<min(heard.count, lead.count)).filter { heard.isVoiced($0) && lead.isVoiced($0) }
-                .map { abs(Double(heard.midi[$0] - lead.midi[$0]) - Double(interval)) * 100 }.sorted()
+            var errors: [Double] = []
+            for i in 0..<min(heard.count, lead.count) where heard.isVoiced(i) && lead.isVoiced(i) {
+                let moved = Double(heard.midi[i] - lead.midi[i])
+                errors.append(abs(moved - Double(interval)) * 100)
+            }
+            errors.sort()
             return (abs(delay), errors[errors.count / 2])
         }
         if ProcessInfo.processInfo.environment["SHOW"] != nil { print("   ", results.map { String(format: "%.2f ms %.1f c", $0.0, $0.1) }) }

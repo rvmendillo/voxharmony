@@ -72,19 +72,14 @@ public enum WAVFile {
                 out.channels[c].withUnsafeMutableBufferPointer { dst in
                     var p = l.dataStart + c * bytes
                     for f in 0..<frames {
-                        func u32() -> UInt32 { UInt32(b[p]) | UInt32(b[p + 1]) << 8 | UInt32(b[p + 2]) << 16 | UInt32(b[p + 3]) << 24 }
                         switch (l.format, l.bits) {
                         case (1, 8): dst[f] = (Float(b[p]) - 128) / 128
-                        case (1, 16): dst[f] = Float(Int16(bitPattern: UInt16(b[p]) | UInt16(b[p + 1]) << 8)) / 32_768
-                        case (1, 24):
-                            let u = UInt32(b[p]) << 8 | UInt32(b[p + 1]) << 16 | UInt32(b[p + 2]) << 24
-                            dst[f] = Float(Int32(bitPattern: u) >> 8) / 8_388_608
-                        case (1, _): dst[f] = Float(Double(Int32(bitPattern: u32())) / 2_147_483_648)
-                        case (3, 32): dst[f] = Float(bitPattern: u32())
-                        default:
-                            var u: UInt64 = 0
-                            for k in 0..<8 { u |= UInt64(b[p + k]) << (8 * UInt64(k)) }
-                            dst[f] = Float(Double(bitPattern: u))
+                        // Moved to the top of the number, so that the sign is in the right place for every width.
+                        case (1, 16), (1, 24), (1, 32):
+                            let value = Int32(truncatingIfNeeded: number(b, p, bytes) << UInt64(32 - l.bits))
+                            dst[f] = Float(Double(value) / 2_147_483_648)
+                        case (3, 32): dst[f] = Float(bitPattern: UInt32(truncatingIfNeeded: number(b, p, 4)))
+                        default: dst[f] = Float(Double(bitPattern: number(b, p, 8)))
                         }
                         p += l.bytesPerFrame
                     }
@@ -92,6 +87,14 @@ public enum WAVFile {
             }
             return out
         }
+    }
+
+    /// The least significant byte comes first.
+    @inline(__always)
+    private static func number(_ b: UnsafeBufferPointer<UInt8>, _ at: Int, _ bytes: Int) -> UInt64 {
+        var out: UInt64 = 0
+        for k in 0..<bytes { out |= UInt64(b[at + k]) << UInt64(8 * k) }
+        return out
     }
 
     public static func read(url: URL) throws -> AudioSamples {

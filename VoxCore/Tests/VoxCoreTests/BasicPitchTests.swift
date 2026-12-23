@@ -30,7 +30,11 @@ final class BasicPitchTests: XCTestCase {
         let windows = BasicPitch.windows(audio)
         XCTAssertTrue(windows.allSatisfy { $0.count == BasicPitch.windowSamples })
         // A stand-in for the model writes each frame's own number.
-        let outputs = windows.indices.map { w in (0..<172).flatMap { f in [Float](repeating: Float(w * 1_000 + f), count: 2) } }
+        let outputs = windows.indices.map { w -> [Float] in
+            var out: [Float] = []
+            for f in 0..<172 { out += [Float](repeating: Float(w * 1_000 + f), count: 2) }
+            return out
+        }
         let joined = BasicPitch.unwrap(outputs, bins: 2, originalLength: audio.count)
         XCTAssertEqual(joined.count / 2, Int(floor(Double(audio.count) * 86 / 22_050)))
         XCTAssertEqual(joined[0], 15)

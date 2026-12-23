@@ -35,7 +35,8 @@ public enum PitchTracker {
     /// Loudness over 20 ms, short enough to show a new attack.
     static func levels(_ x: [Float], _ frames: Int) -> [Float] {
         let half = 220
-        let window = (0...(2 * half)).map { Float(0.5 + 0.5 * cos(.pi * Double($0 - half) / Double(half + 1))) }
+        // The outermost values of the window are left out, because they are zero.
+        let window = [Float](DSP.hann(2 * half + 2).dropFirst())
         return (0..<frames).map { t in
             var energy: Float = 0
             for k in max(0, half - t * hop)..<max(max(0, half - t * hop), min(window.count, x.count - t * hop + half)) {
@@ -56,7 +57,7 @@ public enum PitchTracker {
         var size = 1024
         while size < length + Int(rate / floor) + 4 { size *= 2 }
         let maxLag = min(size / 2 - 2, Int((rate / floor).rounded(.up))), minLag = max(2, Int(rate / ceiling))
-        let window = (0..<length).map { Float(0.5 - 0.5 * cos(2 * .pi * (Double($0) + 0.5) / Double(length))) }
+        let window = DSP.hann(length, offset: 0.5)
         let fft = RealFFT(size: size)
         let bins = fft.binCount
 
@@ -98,7 +99,8 @@ public enum PitchTracker {
                 for lag in minLag...maxLag where r[lag] > 0.25 && r[lag] >= r[lag - 1] && r[lag] > r[lag + 1] {
                     let (exact, value) = refine(r, lag, from: 0, to: maxLag + 1)
                     guard exact >= rate / ceiling, exact <= rate / floor else { continue }
-                    found.append((Float(exact), Float(min(1, value) - 0.01 * log2(floor * exact / rate))))
+                    let octaves = log2(floor * exact / rate), strength = min(1, value) - 0.01 * octaves
+                    found.append((Float(exact), Float(strength)))
                 }
                 found.sort { $0.strength > $1.strength }
                 counts[t] = min(candidates, found.count)

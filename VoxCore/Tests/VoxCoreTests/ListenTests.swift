@@ -37,10 +37,12 @@ final class ListenTests: XCTestCase {
             let trace = PitchTracker.trace(self.sound(sung.audio))
             var voiced = 0, near = 0, silent = 0, wrong = 0
             for i in 0..<trace.count {
-                let truth = sung.pitch[min(sung.pitch.count - 1, Int((Double(i) * trace.step / sung.step).rounded()))]
+                let time = Double(i) * trace.step, place = Int((time / sung.step).rounded())
+                let truth = sung.pitch[min(sung.pitch.count - 1, place)]
                 if truth > 0 {
                     voiced += 1
-                    if trace.isVoiced(i), 100 * abs(trace.midi[i] - (69 + 12 * log2(truth / 440))) < 20 { near += 1 }
+                    let midi = 69 + 12 * log2(truth / 440)
+                    if trace.isVoiced(i), abs(trace.midi[i] - midi) < 0.2 { near += 1 }
                 } else {
                     silent += 1
                     if trace.isVoiced(i) { wrong += 1 }

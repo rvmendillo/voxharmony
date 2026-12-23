@@ -62,7 +62,8 @@ extension BeatGrid {
         switch pace {
         case .heard: break
         case .double:
-            out.beats = zip(beats, beats.dropFirst()).flatMap { [$0, ($0 + $1) / 2] } + [beats[beats.count - 1]]
+            out.beats = beats.indices.dropLast().flatMap { i -> [Double] in [beats[i], (beats[i] + beats[i + 1]) / 2] }
+            out.beats.append(beats[beats.count - 1])
             out.firstBar = 2 * firstBar
         case .half:
             guard beats.count >= 4 else { return self }

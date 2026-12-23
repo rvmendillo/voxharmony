@@ -21,9 +21,17 @@ public struct Spectrogram {
 }
 
 public enum DSP {
-    /// Periodic Hann window (matches scipy/librosa `hann` with fftbins=True).
-    public static func hann(_ n: Int) -> [Float] {
-        (0..<n).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(n))) }
+    /// 1 at the centre, 0 at a distance of 1, round in between.
+    @inline(__always)
+    static func arch(_ distance: Double) -> Double { 0.5 + 0.5 * cos(Double.pi * distance) }
+
+    /// Periodic Hann window (matches scipy/librosa `hann` with fftbins=True). An offset of 0.5 puts its top between two samples.
+    public static func hann(_ n: Int, offset: Double = 0) -> [Float] {
+        let turn = 2 * Double.pi / Double(n)
+        return (0..<n).map { i in
+            let angle = turn * (Double(i) + offset)
+            return Float(0.5 - 0.5 * cos(angle))
+        }
     }
 
     /// Short-time Fourier transform magnitude with centred frames and reflect padding.

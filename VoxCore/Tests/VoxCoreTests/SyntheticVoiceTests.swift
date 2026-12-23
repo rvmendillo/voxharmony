@@ -11,8 +11,12 @@ final class SyntheticVoiceTests: XCTestCase {
         let x = sung.audio.channels[0], rate = sung.audio.sampleRate
         // Autocorrelation over the steady middle: the best lag is one period of 220 Hz.
         let from = Int(0.4 * rate), n = Int(0.3 * rate)
-        func similarity(_ lag: Int) -> Float { (0..<n).reduce(Float(0)) { $0 + x[from + $1] * x[from + $1 + lag] } }
-        let best = (150...300).max { similarity($0) < similarity($1) }!
+        let similarity = (0...300).map { lag -> Float in
+            var sum: Float = 0
+            for i in from..<(from + n) { sum += x[i] * x[i + lag] }
+            return sum
+        }
+        let best = (150...300).max { similarity[$0] < similarity[$1] }!
         XCTAssertEqual(Double(best), rate / 220, accuracy: 1.5)
         XCTAssertEqual(sung.pitch[500], 220, accuracy: 3)
         XCTAssertEqual(sung.pitch[20], 0)

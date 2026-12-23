@@ -2,10 +2,7 @@ import XCTest
 @testable import VoxCore
 
 final class MixerTests: XCTestCase {
-    private func tone(_ hz: Double, _ level: Float, frames: Int = 20_000) -> [Float] {
-        let turn = 2 * Double.pi * hz / 44_100
-        return (0..<frames).map { level * Float(sin(turn * Double($0))) }
-    }
+    private func tone(_ hz: Double, _ level: Float, frames: Int = 20_000) -> [Float] { sine(hz, level: Double(level), count: frames) }
 
     private func mixer(_ lead: Float = 0.3, _ voices: [Float] = [0.3, 0.3], frames: Int = 20_000) -> Mixer {
         Mixer(lead: AudioSamples(sampleRate: 44_100, channels: [tone(220, lead, frames: frames)]),
@@ -68,10 +65,9 @@ final class MixerTests: XCTestCase {
         // Quiet enough for the limiter to stay out of it.
         let mixer = mixer(0.3, [0.3]), before = MixControls([.init(level: 1), .init(level: 1)]), after = MixControls([.init(level: 1), .init(level: 0)])
         let a = pull(mixer, before, 4_410)[0], b = pull(mixer, after, from: 4_410, 8_820)[0], all = a + b
-        let largest = zip(all, all.dropFirst()).map { abs($0 - $1) }.max()!, steady = zip(a, a.dropFirst()).map { abs($0 - $1) }.max()!
-        XCTAssertLessThan(largest, steady * 1.05)
+        XCTAssertLessThan(largestStep(all), largestStep(a) * 1.05)
         let lead = tone(220, 0.3)
-        XCTAssertLessThan((4_410..<8_820).map { abs(b[$0] - lead[4_410 + $0]) }.max()!, 1e-4, "gone after 100 ms")
+        XCTAssertLessThan(largestGap([Float](b[4_410...]), [Float](lead[8_820...])), 1e-4, "gone after 100 ms")
     }
 
     func testMuteSoloAndPlace() {
@@ -93,8 +89,9 @@ final class MixerTests: XCTestCase {
         let controls = MixControls([.lead, Strip(level: 0.4, pan: 0.4), Strip(level: 0.4, pan: -0.4)]), mixer = mixer(0.3, [0.3, 0.3])
         let mix = pull(mixer, controls, 20_000), stems = (0..<3).map { mixer.stem($0, controls) }
         for side in 0...1 {
-            let off = (0..<20_000).map { i in abs(stems[0].channels[side][i] + stems[1].channels[side][i] + stems[2].channels[side][i] - mix[side][i]) }
-            XCTAssertLessThan(off.max()!, 1e-5)
+            var sum = [Float](repeating: 0, count: 20_000)
+            for stem in stems { for i in sum.indices { sum[i] += stem.channels[side][i] } }
+            XCTAssertLessThan(largestGap(sum, mix[side]), 1e-5)
         }
         XCTAssertTrue(stems.allSatisfy { $0.frameCount == 20_000 && $0.channelCount == 2 })
     }

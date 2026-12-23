@@ -34,10 +34,10 @@ final class FourierTests: XCTestCase {
         XCTAssertEqual(bands.count, 20)
         XCTAssertGreaterThanOrEqual(Double(bands[0].start) * 22_050 / 512, 80)
         XCTAssertLessThanOrEqual(Double(bands[19].start + bands[19].weights.count - 1) * 22_050 / 512, 6_050)
-        let tone = (0..<4_096).map { Float(sin(2 * .pi * 1_000 * Double($0) / 22_050)) }
+        let tone = sine(1_000, count: 4_096, rate: 22_050)
         let levels = DSP.applyFilterbank(DSP.stft(tone, sampleRate: 22_050, nFFT: 512, hop: 128, power: true), bands)[16]
         let loudest = levels.indices.max { levels[$0] < levels[$1] }!
-        let centre = (Double(bands[loudest].start) + Double(bands[loudest].weights.count - 1) / 2) * 22_050 / 512
+        let middle = Double(bands[loudest].start) + Double(bands[loudest].weights.count - 1) / 2, centre = middle * 22_050 / 512
         XCTAssertEqual(centre, 1_000, accuracy: 120)
     }
 

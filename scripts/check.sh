@@ -7,6 +7,12 @@ trap 'rm -rf "$logs"' EXIT
 
 # With optimisation, because listening and singing take many times longer without it.
 core()    { swift test -c release -Xswiftc -enable-testing --package-path VoxCore ${SWIFT_SCRATCH:+--scratch-path "$SWIFT_SCRATCH"}; }
+# The compiler of the newest Xcode gives up on expressions that this one only finds slow, so slow ones count as errors.
+types() {
+  swiftc -typecheck -swift-version 6 -module-name VoxCore -Xfrontend -warn-long-expression-type-checking=300 \
+    $(find VoxCore/Sources/VoxCore -name '*.swift') > "$logs/slow" 2>&1 || { cat "$logs/slow"; return 1; }
+  ! grep -E "^[^ ]+ warning: .* to type-check" "$logs/slow"
+}
 rules()   { python3 scripts/check_repo.py; }
 scripts() { python3 -B -m unittest discover -s scripts/tests; }
 tickets() {
@@ -23,7 +29,7 @@ PY
 specs()   { npx --yes @fission-ai/openspec@2.4.1 validate --all --strict; }
 
 # Written for bash 3.2, which is what macOS has.
-names="core rules scripts tickets specs"
+names="core types rules scripts tickets specs"
 jobs=""
 for name in $names; do "$name" > "$logs/$name" 2>&1 & jobs="$jobs $!"; done
 failed=0

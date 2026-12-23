@@ -73,7 +73,8 @@ public struct VoiceShifter: Sendable {
             out.withUnsafeMutableBufferPointer { o in
                 for n in first...last {
                     let d = Double(n) - at, share = d < 0 ? d / left : d / right
-                    o[n] += gain * Float(0.5 + 0.5 * cos(.pi * share)) * Kernel.read(p, place + d)
+                    let weight = gain * Float(DSP.arch(share))
+                    o[n] += weight * Kernel.read(p, place + d)
                 }
             }
         }
@@ -139,13 +140,16 @@ private struct Ring {
                                 for q in 0..<taps where k - q >= 0 && k - q < x.count { v += a[q] * Double(x[k - q]) }
                             }
                             let d = Double(i) - centre
-                            v *= 0.5 + 0.5 * cos(.pi * (d < 0 ? d / left : d / right))
+                            v *= DSP.arch(d < 0 ? d / left : d / right)
                         }
                         // The pulse rings: each sample also holds what the resonances kept of the ones before.
                         if i >= taps {
                             var sum = SIMD4<Double>.zero, q = 1
                             while q + 3 < taps {
-                                sum += SIMD4(a[q], a[q + 1], a[q + 2], a[q + 3]) * SIMD4(y[i - q], y[i - q - 1], y[i - q - 2], y[i - q - 3])
+                                let k = i - q
+                                let weights = SIMD4<Double>(a[q], a[q + 1], a[q + 2], a[q + 3])
+                                let past = SIMD4<Double>(y[k], y[k - 1], y[k - 2], y[k - 3])
+                                sum += weights * past
                                 q += 4
                             }
                             v -= sum.sum()
@@ -241,8 +245,8 @@ enum Kernel {
             let f = Double(k) / Double(phases)
             var row = (0..<taps).map { i -> Double in
                 let d = Double(i - taps / 2 + 1) - f
-                let sinc = abs(d) < 1e-12 ? 1 : sin(.pi * d) / (.pi * d)
-                return sinc * (0.5 + 0.5 * cos(.pi * d / Double(taps / 2)))
+                let angle = Double.pi * d, sinc = abs(d) < 1e-12 ? 1 : sin(angle) / angle
+                return sinc * DSP.arch(d / Double(taps / 2))
             }
             let sum = row.reduce(0, +)
             row = row.map { $0 / sum }
