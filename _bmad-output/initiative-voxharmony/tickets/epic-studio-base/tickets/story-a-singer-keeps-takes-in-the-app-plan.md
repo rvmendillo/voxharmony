@@ -23,7 +23,7 @@ context:
 
 ## Intent
 
-**Traces:** E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-11, E01-REQ-12, E01-REQ-13, INV-2, INV-3, INV-9
+**Traces:** E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-11, E01-REQ-12, E01-REQ-13, E01-REQ-14, E01-REQ-15, INV-2, INV-3, INV-9
 
 **Problem:** This repository has a plan but no app. Version 0.3.0 lives elsewhere, keeps one recording at a time in view, and its older recordings pile up unseen in the app folder.
 
@@ -43,6 +43,8 @@ context:
 - Simulator tests run in the Release configuration, because the core is far slower without optimisation.
 
 ## Plan Change Log
+
+- 2026-12-23: E01-REQ-14 (longest take) and E01-REQ-15 (too long) added to the traces. The build had set the 10-minute limit; the review showed that no requirement named it.
 
 ## Review Triage Log
 
