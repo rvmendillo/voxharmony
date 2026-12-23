@@ -84,7 +84,7 @@ final class DemoMicrophone: Microphone {
     var speed = 1.0
     private var started: Date?
     private var url: URL?
-    let voice = SyntheticVoice().sing(Melody.mary.sung()).audio
+    let voice = SyntheticVoice().sing(Song.mary.sung()).audio
 
     func askForAccess() async -> Bool { allowsAccess }
 

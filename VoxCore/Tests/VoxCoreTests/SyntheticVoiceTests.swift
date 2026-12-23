@@ -19,7 +19,7 @@ final class SyntheticVoiceTests: XCTestCase {
     }
 
     func testItIsTheSameEveryTime() {
-        let notes = Melody.mary.sung()
+        let notes = Song.mary.sung()
         XCTAssertEqual(SyntheticVoice().sing(Array(notes.prefix(3))).audio, SyntheticVoice().sing(Array(notes.prefix(3))).audio)
     }
 

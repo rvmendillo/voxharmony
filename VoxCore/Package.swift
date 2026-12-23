@@ -14,7 +14,8 @@ let package = Package(
         .target(name: "VoxCore"),
         .target(name: "VoxDemo", dependencies: ["VoxCore"]),
         .executableTarget(name: "voxcli", dependencies: ["VoxCore", "VoxDemo"]),
-        .testTarget(name: "VoxCoreTests", dependencies: ["VoxCore", "VoxDemo"]),
+        // The resources are read from their folder, so they need no bundle.
+        .testTarget(name: "VoxCoreTests", dependencies: ["VoxCore", "VoxDemo"], exclude: ["Resources"]),
     ],
     swiftLanguageVersions: [.v5]
 )

@@ -20,7 +20,7 @@ let url = URL(fileURLWithPath: arguments[1])
 do {
     switch arguments[0] {
     case "demo":
-        try WAVFile.write(SyntheticVoice().sing(Melody.mary.sung()).audio, to: url)
+        try WAVFile.write(SyntheticVoice().sing(Song.mary.sung()).audio, to: url)
     case "info":
         let audio = try WAVFile.read(url: url)
         print(String(format: "%.0f Hz, %d channel(s), %.2f s, peak %.3f, RMS %.3f",

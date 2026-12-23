@@ -103,8 +103,9 @@ Cards are 22 points round, controls 14, notes 8 or half their height when that i
 
 ## Components
 
-- **Note block:** a rounded bar at its pitch and time. The lead is filled. Harmony voices are filled at 85 % and carry the voice symbol at their first note. A solfège label sits inside when it fits and above when it does not.
-- **Pitch trace:** a 2-point line in the lead colour over the note blocks, drawn only where there was a clear pitch.
+- **Note block:** a rounded bar at its pitch and time, in a light tint of its voice colour with a thin edge, so that the pitch line shows on it. Harmony voices carry the voice symbol at their first note in view. The solfège label sits above the block.
+- **Pitch trace:** a 2-point line in the lead colour through the note blocks, drawn only where there was a clear pitch. The tuning of the singer is taken out, so a well-sung note runs through the middle of its block.
+- **Time lines:** a thin line at each beat, a stronger one at each bar, and a dotted line at every do.
 - **Chord chip:** the chord name in bold, inside a tinted capsule. A dotted outline means the app is unsure.
 - **Style card:** symbol, name and one line that says what the listener hears. A check mark shows the choice.
 - **Voice strip:** symbol, name, level slider, pan slider, Mute and Solo.

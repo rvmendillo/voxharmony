@@ -1,0 +1,52 @@
+---
+title: 'A singer knows the key and the beat'
+type: feature
+ticket: 2
+created: '2026-12-23'
+status: in-progress
+baseline_revision: '7f993ab9ba1b7b187e6939e23fe8912d41e95d01'
+route: 'oneshot'
+route_source: 'pinned'
+risk: 'medium'
+review: ''
+review_source: ''
+lenses_ran: []
+review_loop_iteration: 0
+context:
+  - _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md
+  - _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md
+  - _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md
+  - .specify/memory/constitution.md
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Traces:** E02-REQ-10, E02-REQ-11, E02-REQ-12, E02-REQ-13, E02-REQ-14, E02-REQ-15, OKR-5, INV-2, INV-6
+
+**Problem:** Notes alone do not say which one is do, or where a bar begins. Version 0.3.0 guessed the key and let nobody correct it.
+
+**Approach:** Rank keys by how the sung time fits Temperley's profiles, find beats by dynamic programming, show both with their confidence, and let the singer replace them. Label notes in movable do.
+
+</frozen-after-approval>
+
+## Implementation Notes
+
+- Built together with story 1; see its notes.
+- In a minor key the tonic is la, so the scale needs no altered syllables.
+- The confidence of a tempo is how steadily notes fall on one pulse. Free singing scores 0 to 0.03, the test songs above 0.5.
+- The first beat of a bar is right in about 80 % of the test cases. A melody alone often fits two readings half a bar apart, so the singer can set it at the playhead.
+
+## Plan Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands:**
+- `scripts/check.sh` -- expected: all five parts pass, with the OKR lines of this epic at least passable
+- CI run on the pushed branch -- expected: every job green
+
+**Manual checks (if no CLI):**
+- Screenshots from CI against DESIGN.md and EXPERIENCE.md

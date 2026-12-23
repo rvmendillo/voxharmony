@@ -8,6 +8,8 @@ struct LaunchOptions {
     var keepLibrary = false
     /// Start with a take sung by the synthetic voice, and one left by 0.3.0.
     var demo = false
+    /// Add takes that are hard to listen to: three voices at once, and only noise.
+    var hardTakes = false
     /// Record the synthetic voice instead of the microphone.
     var demoMicrophone = false
     var refuseMicrophone = false
@@ -18,7 +20,8 @@ struct LaunchOptions {
         var options = LaunchOptions()
         #if DEBUG || targetEnvironment(simulator)
         let arguments = ProcessInfo.processInfo.arguments
-        options.demo = arguments.contains("-demo")
+        options.hardTakes = arguments.contains("-hard-takes")
+        options.demo = options.hardTakes || arguments.contains("-demo")
         options.freshLibrary = options.demo || arguments.contains("-fresh")
         options.keepLibrary = arguments.contains("-keep")
         options.demoMicrophone = arguments.contains("-demo-microphone")

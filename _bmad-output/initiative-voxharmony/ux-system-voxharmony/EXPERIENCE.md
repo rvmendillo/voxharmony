@@ -38,7 +38,8 @@ On iPhone the Studio opens on top of Takes. On iPad, Takes is the sidebar and th
 
 From top to bottom on iPhone in portrait: chord lane, note view, transport, chips (key, tempo, chords, effects), styles, voices. In landscape and on iPad, the first three stay in view on the left while the rest scrolls on the right.
 
-- The note view scrolls sideways and follows the playhead while playing. A pinch changes the time scale. A tap moves the playhead.
+- The note view scrolls sideways and follows the playhead while playing. A pinch changes the time scale. A tap moves the playhead. A drag while playing stops the following until the next tap or play.
+- The transport names the note at the playhead, for example "mi · E4".
 - Play starts at once with whatever is ready. A new style replaces the harmony as soon as its voices are rendered, without stopping playback.
 - Every change is saved as it is made. There is no Save button.
 
@@ -77,8 +78,9 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 | Record button | Asks for the microphone the first time. While recording, Stop is the only action |
 | Import | Accepts any audio or video file the system can read. Copies the sound and leaves the original alone |
 | Take row | Opens the take. Swipe or context menu to rename and delete. The original is shared from the Studio or the context menu |
-| Key chip | Shows the key in use. A lock symbol means the singer chose it |
-| Tempo chip | Shows beats per minute. "Free" when the app is not sure of a beat |
+| Key chip | Shows the key in use: "Probably C major, 91 %" above 50 %, "Maybe C major, 42 %" below. A lock symbol means the singer chose it |
+| Tempo chip | Shows beats per minute and beats in a bar. "Free" when the app is not sure of a beat |
+| Tempo sheet | Half, Double and the bar line change how the heard beats are counted, and they go on following the singing. A tapped or set tempo makes even beats |
 | Chord chip | Tap to see the three best chords for that spot, then every chord in the key, then any chord |
 | Style card | Tap to hear it. Jazz styles show Re-roll |
 | Voice strip | Level, pan, mute, solo. Double-tap a slider to reset it. Changes are heard at once |

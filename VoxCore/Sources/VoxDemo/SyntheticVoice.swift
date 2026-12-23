@@ -1,3 +1,5 @@
+// Not in builds for a device: the app never sings with this voice (INV-1, AD-11).
+#if DEBUG || targetEnvironment(simulator) || !os(iOS)
 import Foundation
 import VoxCore
 
@@ -154,8 +156,9 @@ public struct SyntheticVoice: Sendable {
 
     private func formants(at t: Double, _ notes: [Note], _ i: Int) -> [Double] {
         let now = notes[i].vowel.formants
-        guard i > 0, t < notes[i].start + 0.04 else { return now }
-        let x = min(1, max(0, (t - notes[i].start) / 0.04))
+        // The mouth takes about 80 ms from one vowel to the next.
+        guard i > 0, t < notes[i].start + 0.08 else { return now }
+        let x = min(1, max(0, (t - notes[i].start) / 0.08))
         return zip(notes[i - 1].vowel.formants, now).map { mix($0, $1, x) }
     }
 
@@ -198,3 +201,4 @@ public struct SyntheticVoice: Sendable {
         }
     }
 }
+#endif

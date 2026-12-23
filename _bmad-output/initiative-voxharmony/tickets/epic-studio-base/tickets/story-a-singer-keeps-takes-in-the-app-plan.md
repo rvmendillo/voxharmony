@@ -66,7 +66,7 @@ Pass 1, quick lens, 31 findings: 2 high, 9 medium, 19 low, 1 false. All real one
 - **medium** — Play could fail in silence. Real. The Studio now says so, and the player is rebuilt after a reset of the audio service.
 - **low** — The level meter differs from DESIGN.md. Real. The moving history tells a singer more than one bar, so DESIGN.md follows the app.
 - **low** — Backgrounds, transport bar and spacing differ from DESIGN.md. Real, simple fixes.
-- **low** — `VoxDemo` is linked by the app (AD-11). The linker drops it from device builds. The IPA check now proves that, and AD-11 says so.
+- **low** — `VoxDemo` is linked by the app (AD-11). Real. I first thought that the linker drops it from device builds. The new IPA check showed that it does not, so the voice is now compiled only for tests and the simulator.
 - **low** — Names for earlier and recovered takes sit in the core. Real against the written convention. The convention now allows it: the store has to name what it finds.
 - **low** — Core code without callers or tests. Real. Unused helpers are gone; the transform is tested against its definition.
 - **low** — XcodeGen, Pillow and others missing from the notices. Real, listed now.

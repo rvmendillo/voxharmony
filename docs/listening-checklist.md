@@ -11,3 +11,10 @@ Some things only a person with a phone can check. Go through the list with each 
 - [ ] Share a voice memo to VoxHarmony. It appears in the list.
 - [ ] Recordings from version 0.3.0 are in the list and play.
 - [ ] Pull out the headphones while a take plays. The sound stops.
+
+## Listening (0.5.0 and later)
+
+- [ ] Sing do, re, mi, fa, sol, la, ti, do in a comfortable key. The note view shows these names in this order.
+- [ ] Sing a song you know. The key is right, or among the three proposals.
+- [ ] Record in a room with some noise. The notes are still right.
+- [ ] Tap the tempo while a take plays. The bar lines move under your taps.

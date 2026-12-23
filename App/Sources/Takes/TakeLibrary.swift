@@ -28,6 +28,7 @@ final class TakeLibrary {
     var selection: Take.ID?
     var problem: Problem?
     let store: TakeStore
+    @ObservationIgnored private var listening: [Take.ID: Task<Analysis, Never>] = [:]
 
     init(store: TakeStore) {
         self.store = store
@@ -89,6 +90,23 @@ final class TakeLibrary {
         guard let i = takes.firstIndex(where: { $0.id == id }) else { return }
         edit(&takes[i])
         do { try store.save(takes[i]) } catch { problem = .notSaved }
+    }
+
+    /// What is heard in a take: from the last time, or by listening now. When the singer leaves and comes back in the
+    /// middle, the same listening goes on.
+    func analysis(of take: Take, audio: AudioSamples) async -> Analysis {
+        if let running = listening[take.id] { return await running.value }
+        let store = store
+        let task = Task.detached(priority: .userInitiated) {
+            if let known = store.analysis(of: take) { return known }
+            return await Listening.listen(to: audio)
+        }
+        listening[take.id] = task
+        let heard = await task.value
+        listening[take.id] = nil
+        // A take that was deleted meanwhile must not come back. A failed save only means listening again next time.
+        if takes.contains(where: { $0.id == take.id }), store.analysis(of: take) == nil { try? store.save(heard, of: take) }
+        return heard
     }
 
     /// Reads the length of a take that 0.3.0 left or that was recovered.

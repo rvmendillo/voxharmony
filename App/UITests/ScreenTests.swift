@@ -45,10 +45,76 @@ final class ScreenTests: XCTestCase {
         let start = time.value as? String
         let moved = expectation(for: NSPredicate { _, _ in (time.value as? String) != start }, evaluatedWith: nil)
         wait(for: [moved], timeout: 10)
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["key"].waitForExistence(timeout: 60), "the app has listened to the take")
         picture("studio")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         picture("studio-landscape")
+    }
+
+    private func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
+
+    private func openDemo(_ app: XCUIApplication, _ name: String = "Mary Had a Little Lamb") {
+        let take = app.staticTexts[name].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 30))
+        take.tap()
+    }
+
+    /// The notes of the demo song are mi, re, do. In another key they get other names, and the choice stays.
+    func testKeyAndSolfege() {
+        let app = open("-demo")
+        openDemo(app)
+        let key = app.buttons["key"], notes = app.otherElements["notes"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 60))
+        XCTAssertTrue(value(key).hasPrefix("Probably C major"), value(key))
+        XCTAssertTrue(value(notes).hasPrefix("mi, E4"), value(notes))
+        key.tap()
+        let g = app.buttons["G major"].firstMatch
+        XCTAssertTrue(g.waitForExistence(timeout: 10))
+        picture("key")
+        for _ in 0..<4 where !g.isHittable { app.swipeUp() }
+        g.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(key.waitForExistence(timeout: 10))
+        XCTAssertTrue(value(key).hasPrefix("G major"), value(key))
+        XCTAssertTrue(value(notes).hasPrefix("la, E4"), value(notes))
+        app.terminate()
+        app.launchArguments = ["-keep"]
+        app.launch()
+        openDemo(app)
+        XCTAssertTrue(key.waitForExistence(timeout: 60))
+        XCTAssertTrue(value(key).hasPrefix("G major"), "the choice is still there after a restart: \(value(key))")
+    }
+
+    func testTempo() {
+        let app = open("-demo")
+        openDemo(app)
+        let tempo = app.buttons["tempo"]
+        XCTAssertTrue(tempo.waitForExistence(timeout: 60))
+        XCTAssertTrue(value(tempo).contains("BPM"), value(tempo))
+        tempo.tap()
+        let number = app.staticTexts["tempo-value"]
+        XCTAssertTrue(number.waitForExistence(timeout: 10))
+        let heard = number.label
+        app.buttons["Half"].firstMatch.tap()
+        XCTAssertNotEqual(number.label, heard)
+        picture("tempo")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(tempo.waitForExistence(timeout: 10))
+        XCTAssertTrue(value(tempo).contains("your choice"), value(tempo))
+    }
+
+    func testHardTakesAreExplained() {
+        let app = open("-hard-takes")
+        openDemo(app, "Three voices")
+        XCTAssertTrue(app.staticTexts["This take already has several voices. Harmonies work best with one."].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["key"].exists, "nothing is blocked")
+        picture("several-voices")
+        if !app.staticTexts["Only noise"].exists { app.navigationBars.buttons.firstMatch.tap() }
+        openDemo(app, "Only noise")
+        XCTAssertTrue(app.staticTexts["No steady melody found. Try a take with one voice and little background sound."].waitForExistence(timeout: 60))
+        picture("no-melody")
     }
 
     func testRecording() {

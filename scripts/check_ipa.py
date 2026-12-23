@@ -13,6 +13,7 @@ PARTS = {
     "Assets.car": "the icon and colours",
     "PrivacyInfo.xcprivacy": "the privacy manifest",
     "THIRD_PARTY_NOTICES.md": "the third-party licences",
+    "NMPModel.mlmodelc": "the compiled Basic Pitch model",
 }
 LARGEST = 15_000_000
 AUDIO = (".m4a", ".mp3", ".mp4", ".mov", ".wav", ".caf", ".aac", ".aiff", ".flac")

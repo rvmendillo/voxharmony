@@ -4,6 +4,7 @@ import Foundation
 ///
 ///     <root>/Takes/<id>/take.json      the document
 ///     <root>/Takes/<id>/audio.<ext>    the recording
+///     <root>/Takes/<id>/analysis.json  what was heard in it; made again when missing
 ///     <root>/Vocal-*.m4a, Imported-*   recordings that version 0.3.0 left; used where they are
 ///
 /// Only `delete` ever removes a recording.
@@ -100,6 +101,18 @@ public struct TakeStore: Sendable {
         var take = take
         take.version = Take.currentVersion
         try Self.encoder.encode(take).write(to: document, options: .atomic)
+    }
+
+    /// What was heard in a take, unless an older build heard it.
+    public func analysis(of take: Take) -> Analysis? {
+        guard let data = try? Data(contentsOf: folder(of: take).appendingPathComponent("analysis.json")),
+              let analysis = try? Self.decoder.decode(Analysis.self, from: data), analysis.version == Analysis.currentVersion else { return nil }
+        return analysis
+    }
+
+    public func save(_ analysis: Analysis, of take: Take) throws {
+        try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
+        try Self.encoder.encode(analysis).write(to: folder(of: take).appendingPathComponent("analysis.json"), options: .atomic)
     }
 
     /// True for a recording that version 0.3.0 left.

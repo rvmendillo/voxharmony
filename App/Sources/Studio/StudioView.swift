@@ -3,9 +3,19 @@ import VoxCore
 
 /// One take, open for listening and arranging.
 struct StudioView: View {
+    private enum Sheet: Identifiable {
+        case key, tempo
+        var id: Self { self }
+    }
+
     let take: Take
     @Environment(TakeLibrary.self) private var library
     @State private var model = StudioModel()
+    @State private var window = TimeWindow()
+    @State private var sheet: Sheet?
+
+    private var key: Key? { take.key(model.analysis) }
+    private var beats: BeatGrid? { take.beats(model.analysis) }
 
     var body: some View {
         @Bindable var player = model.player
@@ -17,18 +27,7 @@ struct StudioView: View {
                 ContentUnavailableView("This take cannot be opened", systemImage: "waveform.slash",
                                        description: Text("Its sound file is damaged or missing."))
             case .ready:
-                VStack(spacing: 16) {
-                    if (take.duration ?? 0) > TakeLibrary.longestTake + 1 {
-                        Label("This take is longer than 10 minutes. The first 10 minutes are used.", systemImage: "scissors")
-                            .font(.callout)
-                            .foregroundStyle(Theme.secondary)
-                    }
-                    WaveformView(waveform: model.waveform, position: model.player.position) { model.player.seek(to: $0) }
-                        .frame(minHeight: 120, maxHeight: 280)
-                    TransportBar(player: model.player)
-                }
-                .padding(16)
-                .frame(maxHeight: .infinity, alignment: .top)
+                GeometryReader { area in studio(area.size) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -43,14 +42,99 @@ struct StudioView: View {
         .alert("Sound could not start", isPresented: $player.hasFailed) {
             Button("OK", role: .cancel) {}
         } message: { Text("Another app or a call may be using it. Try again in a moment.") }
-        .task { await model.open(take, in: library.store) }
+        .sheet(item: $sheet, content: open)
+        .task { await model.open(take, in: library) }
         .onDisappear { model.player.pause() }
+    }
+
+    /// Notes and transport stay in view while the rest scrolls: below them, or beside them where there is room.
+    private func studio(_ size: CGSize) -> some View {
+        let isWide = size.width >= 640
+        let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 16))
+        return layout {
+            VStack(spacing: 12) {
+                NoteView(player: model.player, waveform: model.waveform, analysis: model.analysis, key: key, beats: beats, window: $window)
+                    .frame(minHeight: 120, maxHeight: isWide ? 460 : max(150, size.height * 0.4))
+                TransportBar(player: model.player, notes: model.analysis?.notes ?? [], key: key)
+            }
+            ScrollView { controls }
+                .frame(maxWidth: isWide ? max(280, size.width * 0.36) : .infinity)
+        }
+        .padding(16)
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if (take.duration ?? 0) > TakeLibrary.longestTake + 1 {
+                Notice(symbol: "scissors", text: "This take is longer than 10 minutes. The first 10 minutes are used.")
+            }
+            if let analysis = model.analysis {
+                if !analysis.hasMelody {
+                    Notice(symbol: "ear.trianglebadge.exclamationmark",
+                           text: "No steady melody found. Try a take with one voice and little background sound.")
+                } else {
+                    if analysis.hasSeveralVoices {
+                        Notice(symbol: "person.2.wave.2", text: "This take already has several voices. Harmonies work best with one.")
+                    }
+                    chips(analysis)
+                }
+            } else {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text("Listening to your melody").foregroundStyle(Theme.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chips(_ analysis: Analysis) -> some View {
+        let best = analysis.keys.first
+        return FlowLayout(spacing: 8) {
+            Chip(label: "Key", symbol: "music.note", title: take.chosenKey?.name ?? best.map(Wording.key) ?? "Key",
+                 detail: take.chosenKey == nil ? best.map { Wording.percent($0.confidence) } ?? "" : "",
+                 isChosen: take.chosenKey != nil, isUnsure: take.chosenKey == nil && (best?.confidence ?? 0) < 0.5) { sheet = .key }
+                .accessibilityIdentifier("key")
+            Chip(label: "Tempo", symbol: "metronome", title: Wording.beat(beats), isChosen: take.chosenBeat != nil) { sheet = .tempo }
+                .accessibilityIdentifier("tempo")
+        }
+    }
+
+    @ViewBuilder
+    private func open(_ sheet: Sheet) -> some View {
+        switch sheet {
+        case .key:
+            KeySheet(candidates: model.analysis?.keys ?? [], inUse: key, isChosen: take.chosenKey != nil) { key in
+                library.change(take.id) { $0.chosenKey = key }
+            }
+        case .tempo:
+            TempoSheet(player: model.player, heard: model.analysis?.beats, inUse: beats, choice: take.chosenBeat) { choice in
+                library.change(take.id) { $0.chosenBeat = choice }
+            }
+        }
     }
 }
 
-/// Play, pause, back to the start, and the time.
+/// A short explanation with a symbol.
+struct Notice: View {
+    let symbol: String
+    let text: String
+
+    var body: some View {
+        Label { Text(text).foregroundStyle(Theme.ink) } icon: { Image(systemName: symbol).foregroundStyle(Theme.indigo) }
+            .font(.callout)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+    }
+}
+
+/// Play, pause, back to the start, the time and the note that sounds.
 struct TransportBar: View {
     let player: TakePlayer
+    let notes: [SungNote]
+    let key: Key?
 
     var body: some View {
         HStack(spacing: 16) {
@@ -65,16 +149,31 @@ struct TransportBar: View {
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
             .accessibilityIdentifier("play")
-            Spacer()
-            Text("\(Format.clock(player.position)) / \(Format.clock(player.duration))")
-                .font(.body.monospacedDigit())
-                .foregroundStyle(Theme.secondary)
-                .accessibilityLabel("Position")
-                .accessibilityValue("\(Format.spoken(player.position)) of \(Format.spoken(player.duration))")
-                .accessibilityIdentifier("time")
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("\(Format.clock(player.position)) / \(Format.clock(player.duration))")
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(Theme.secondary)
+                    .accessibilityLabel("Position")
+                    .accessibilityValue("\(Format.spoken(player.position)) of \(Format.spoken(player.duration))")
+                    .accessibilityIdentifier("time")
+                if !notes.isEmpty {
+                    // The note view speaks the note, so this line is only for the eyes.
+                    Text(note).font(.headline).foregroundStyle(Theme.ink).accessibilityHidden(true)
+                }
+            }
         }
         .foregroundStyle(Theme.indigo)
         .padding(12)
         .background(.bar, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+    }
+
+    /// "mi · E4", or a dash between notes.
+    private var note: String {
+        guard let i = notes.index(at: player.position) else { return "–" }
+        let name = PitchClass.fullName(notes[i].midi, in: key)
+        guard let key else { return name }
+        let next = i + 1 < notes.count ? notes[i + 1].midi : nil
+        return "\(Solfege.syllable(notes[i].midi, in: key, next: next)) · \(name)"
     }
 }

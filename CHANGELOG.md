@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+The app listens to your singing.
+
+- See what you sang: notes in solfège, the exact pitch, and the waveform, in a view that scrolls, zooms and follows the music.
+- The key, with how sure the app is. Choose another of the 24 keys and the syllables follow at once.
+- The tempo, following your singing. Halve or double it, tap your own, or say where a bar begins.
+- A hint when a recording already holds several voices, or no clear melody.
+- Opening a take again is quick: the app remembers what it heard.
+
 ## 0.4.0
 
 The first build from this repository.
