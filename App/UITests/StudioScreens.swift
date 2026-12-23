@@ -1,0 +1,90 @@
+import XCTest
+
+/// The open take: key, tempo, styles, voices and export.
+final class StudioScreens: ScreenTestCase {
+    /// The notes of the demo song are mi, re, do. In another key they get other names, and the choice stays.
+    func testKeyAndSolfege() {
+        let app = open("-demo")
+        openDemo(app)
+        let key = app.buttons["key"], notes = app.otherElements["notes"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 60))
+        XCTAssertTrue(value(key).hasPrefix("Probably C major"), value(key))
+        XCTAssertTrue(value(notes).hasPrefix("mi, E4"), value(notes))
+        key.tap()
+        let g = app.buttons["G major"].firstMatch
+        XCTAssertTrue(g.waitForExistence(timeout: 10))
+        picture("key")
+        for _ in 0..<4 where !g.isHittable { app.swipeUp() }
+        g.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(key.waitForExistence(timeout: 10))
+        XCTAssertTrue(value(key).hasPrefix("G major"), value(key))
+        XCTAssertTrue(value(notes).hasPrefix("la, E4"), value(notes))
+        app.terminate()
+        app.launchArguments = ["-keep"]
+        app.launch()
+        openDemo(app)
+        XCTAssertTrue(key.waitForExistence(timeout: 60))
+        XCTAssertTrue(value(key).hasPrefix("G major"), "the choice is still there after a restart: \(value(key))")
+    }
+
+    func testTempo() {
+        let app = open("-demo")
+        openDemo(app)
+        let tempo = app.buttons["tempo"]
+        XCTAssertTrue(tempo.waitForExistence(timeout: 60))
+        XCTAssertTrue(value(tempo).contains("BPM"), value(tempo))
+        tempo.tap()
+        let number = app.staticTexts["tempo-value"]
+        XCTAssertTrue(number.waitForExistence(timeout: 10))
+        let heard = number.label
+        app.buttons["Half"].firstMatch.tap()
+        XCTAssertNotEqual(number.label, heard)
+        picture("tempo")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(tempo.waitForExistence(timeout: 10))
+        XCTAssertTrue(value(tempo).contains("your choice"), value(tempo))
+    }
+
+    func testHardTakesAreExplained() {
+        let app = open("-hard-takes")
+        openDemo(app, "Three voices")
+        XCTAssertTrue(app.staticTexts["This take already has several voices. Harmonies work best with one."].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["key"].exists, "nothing is blocked")
+        picture("several-voices")
+        if !app.staticTexts["Only noise"].exists { app.navigationBars.buttons.firstMatch.tap() }
+        openDemo(app, "Only noise")
+        XCTAssertTrue(app.staticTexts["No steady melody found. Try a take with one voice and little background sound."].waitForExistence(timeout: 60))
+        picture("no-melody")
+    }
+
+    /// E03: tap a style and hear it, balance the voices, take the result out.
+    func testStylesVoicesAndExport() {
+        let app = open("-demo")
+        openDemo(app)
+        let solfege = app.buttons["style-pop-solfege"]
+        XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["style-pop-pentatonic"].isSelected, "a first style is chosen already")
+        solfege.tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "a tap on a style plays it")
+        XCTAssertTrue(solfege.isSelected)
+        let made = expectation(for: NSPredicate(format: "value != 'Being made'"), evaluatedWith: solfege)
+        wait(for: [made], timeout: 30)
+        app.buttons["Pause"].tap()
+        picture("styles")
+        let mute = app.buttons["Mute High"]
+        for _ in 0..<6 where !mute.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        XCTAssertTrue(mute.isHittable)
+        mute.tap()
+        XCTAssertTrue(mute.isSelected)
+        picture("voices")
+        app.buttons["share"].firstMatch.tap()
+        app.buttons["Export"].firstMatch.tap()
+        let m4a = app.buttons["export-m4a"]
+        XCTAssertTrue(m4a.waitForExistence(timeout: 10))
+        picture("export")
+        m4a.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60), "the file goes to the share sheet")
+        picture("export-share")
+    }
+}

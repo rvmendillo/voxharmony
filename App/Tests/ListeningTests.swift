@@ -33,6 +33,9 @@ final class ListeningTests: XCTestCase {
         XCTAssertFalse(Listener.listen(to: one, trace: PitchTracker.trace(one), events: heard).hasSeveralVoices)
         XCTAssertTrue(Listener.listen(to: three, trace: PitchTracker.trace(three), events: try model.notes(in: three)).hasSeveralVoices)
         XCTAssertEqual(try model.notes(in: [Float](repeating: 0, count: 22_050)).count, 0)
+        // A few windows from all over the take tell the same.
+        XCTAssertFalse(Listener.listen(to: one, trace: PitchTracker.trace(one), events: try model.notes(in: one, mostWindows: 4)).hasSeveralVoices)
+        XCTAssertTrue(Listener.listen(to: three, trace: PitchTracker.trace(three), events: try model.notes(in: three, mostWindows: 4)).hasSeveralVoices)
     }
 
     /// The same tune with and without the model (E02-REQ-08).

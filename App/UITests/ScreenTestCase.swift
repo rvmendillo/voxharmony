@@ -1,0 +1,32 @@
+import XCTest
+
+/// Walks through the app as a singer would, and keeps a picture of every screen. The tests are split into classes, so that
+/// the pipeline can run them side by side.
+@MainActor
+class ScreenTestCase: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = false }
+
+    override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
+
+    func open(_ arguments: String...) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+
+    func picture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")-\(name)"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
+
+    func openDemo(_ app: XCUIApplication, _ name: String = "Mary Had a Little Lamb") {
+        let take = app.staticTexts[name].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 30))
+        take.tap()
+    }
+}

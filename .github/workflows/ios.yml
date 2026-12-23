@@ -69,52 +69,78 @@ jobs:
           path: ci-out/archive.log
           if-no-files-found: ignore
 
-  app:
-    name: App on ${{ matrix.device }}
+  build:
+    name: Build for the simulator
     runs-on: macos-26-intel
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: iPhone 17 Pro
-            short: iphone
-          - device: iPad Air 11-inch (M4)
-            short: ipad
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Newest Xcode 26
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
       - run: xcodebuild -version && scripts/xcodegen.sh
+      - name: Build app and tests
+        run: |
+          mkdir -p ci-out
+          xcodebuild build-for-testing -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO \
+            > ci-out/build.log 2>&1 || { grep -E "error:" ci-out/build.log | sort -u | head -80; tail -n 30 ci-out/build.log; exit 1; }
+          grep -E "warning: " ci-out/build.log | grep -E "/App/|/VoxCore/" | sort -u | head -40 || true
+          tar -czf products.tgz -C build/Build/Products .
+          ls -l products.tgz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: simulator-products
+          path: products.tgz
+          retention-days: 3
+          if-no-files-found: error
+
+  app:
+    name: ${{ matrix.part }} on ${{ matrix.device }}
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: iPhone 17 Pro, short: iphone, part: App tests, tests: VoxHarmonyTests }
+          - { device: iPhone 17 Pro, short: iphone, part: Take screens, tests: VoxHarmonyUITests/TakeScreens }
+          - { device: iPhone 17 Pro, short: iphone, part: Studio screens, tests: VoxHarmonyUITests/StudioScreens }
+          - { device: iPad Air 11-inch (M4), short: ipad, part: Take screens, tests: VoxHarmonyUITests/TakeScreens }
+          - { device: iPad Air 11-inch (M4), short: ipad, part: Studio screens, tests: VoxHarmonyUITests/StudioScreens }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Newest Xcode 26
+        run: |
+          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: simulator-products
       - name: Start the simulator
         run: |
+          mkdir -p products ci-out && tar -xzf products.tgz -C products
           runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
           id=$(xcrun simctl create "Test device" "${{ matrix.device }}" "$runtime")
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
-          # It starts while the app is being built.
           xcrun simctl boot "$id"
-      - name: Build
-        run: |
-          set -o pipefail
-          mkdir -p ci-out
-          xcodebuild build-for-testing -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
-            -destination "id=$SIMULATOR" -derivedDataPath build ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
-            > ci-out/build.log 2>&1 || { grep -E "error:" ci-out/build.log | sort -u | head -80; tail -n 30 ci-out/build.log; exit 1; }
+          xcrun simctl bootstatus "$id" -b
       - name: Test
         run: |
           set -o pipefail
-          xcrun simctl bootstatus "$SIMULATOR" -b
-          xcodebuild test-without-building -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
-            -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath ci-out/Tests.xcresult -parallel-testing-enabled NO \
-            2>&1 | tee ci-out/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING"
+          xcodebuild test-without-building -xctestrun products/*.xctestrun -destination "id=$SIMULATOR" -only-testing:${{ matrix.tests }} \
+            -resultBundlePath ci-out/Tests.xcresult -parallel-testing-enabled NO \
+            2>&1 | tee ci-out/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING|crash"
       - name: Pictures
-        if: always()
+        if: always() && matrix.part != 'App tests'
         run: python3 scripts/export_screenshots.py ci-out/Tests.xcresult "ci-out/pictures"
+      - name: Name the results
+        if: always()
+        run: echo "RESULTS=$(echo "results-${{ matrix.short }}-${{ matrix.part }}" | tr ' A-Z' '-a-z')" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: pictures-${{ matrix.short }}
+          name: ${{ env.RESULTS }}
           path: |
             ci-out/pictures
             ci-out/*.log

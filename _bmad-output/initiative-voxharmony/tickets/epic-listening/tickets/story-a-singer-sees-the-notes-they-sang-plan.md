@@ -37,6 +37,9 @@ context:
 - Pitch is found by autocorrelation with a best path (Boersma 1993), not YIN. On the same test voices it matched Praat, which uses the same method, and beat it on high voices.
 - A second look measures each period again on the sound without the vowel's resonances (linear prediction). That raised frames within 20 cents from 94 to 97 % to 98.7 to 99.7 %.
 - Notes come from a best path over "singing note n" and "resting". Repeats of one pitch are cut where the average level of all bands dips; single bands move with vibrato and vowels, their average does not.
+- 40 real singers (vocadito) changed two decisions: the "second look" and the onsets of the Basic Pitch model were removed, because both made real voices worse. See the plan of story 3.1.
+- The model only has to tell whether several voices sound. It hears at most ten windows of two seconds from all over the take, so its time no longer grows with the take. Reading everything took 13 s for a minute on the simulator of the pipeline.
+- The first Mac run crashed on three voices at once: together they have a very low common period, which overran the same buffer as low sounds do.
 - The share of notes that sound together was measured: solo voices 0 to 1 %, the owner's four samples 52 to 73 %. The warning starts at 20 %.
 
 ## Plan Change Log
