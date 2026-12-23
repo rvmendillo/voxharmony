@@ -54,7 +54,7 @@ A singer records or imports a take, plays, renames and deletes it, and sees the 
 | E01-REQ-09 | A text file named `.m4a` | The message from EXPERIENCE.md; no new take | App test |
 | E01-REQ-10 | An interruption during recording | A take with the sound so far | App test that posts the system notification |
 | E01-REQ-11 | First launch | Mark, name and signature are on the screen | Screenshot in CI |
-| E01-REQ-12, E01-REQ-13 | A normal build; a build without its licence file | IPA published; the check fails | CI run; `scripts/check_ipa.sh` run on a damaged copy |
+| E01-REQ-12, E01-REQ-13 | A normal build; a copy with one part removed | IPA published; the check fails and names the part | CI run; `scripts/check_ipa.sh` run on a damaged copy |
 
 Verify: In the simulator, import a file, play it, rename it, restart the app and find it under the new name. Download the IPA from the CI run and list its contents.
 
