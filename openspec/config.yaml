@@ -1,0 +1,16 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  VoxHarmony Studio: a SwiftUI app for iPhone and iPad that records or imports singing and returns it harmonised in the
+  singer's own voice. The musical and audio work is in VoxCore, a Swift package without Apple-only code, tested on Linux.
+  Every change must meet .specify/memory/constitution.md: tests gate every change; audio stays on the device; no audio
+  files in the repository; harmonies are made from the singer's own recording.
+  BMAD tickets (_bmad-output/initiative-voxharmony/) are the product level; one change here covers one epic and links it.
+rules:
+  proposal:
+    - Name the BMAD epic it comes from
+    - Say which constitution principles it touches
+  tasks:
+    - Include the tests and the docs (user guide, CHANGELOG)
+    - End with scripts/check.sh passing and a green CI run
