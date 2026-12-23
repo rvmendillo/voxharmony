@@ -28,6 +28,11 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public var looseness: Double?
     /// Where the small differences between voices come from (AD-8). Nil until the singer asks for others.
     public var seed: UInt64?
+    /// How the lead is tuned. Nil means as the effect of the lead asks for, or not at all.
+    public var tune: Tune?
+    public var leadEffect: EffectChoice?
+    /// One effect for all harmony voices together.
+    public var harmonyEffect: EffectChoice?
 
     public init(id: UUID = UUID(), name: String, createdAt: Date, origin: Origin, duration: Double? = nil, audioPath: String) {
         version = Take.currentVersion
@@ -44,6 +49,15 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public var style: Style { Style.with(id: styleID) }
     public var loosenessInUse: Double { looseness ?? Take.usualLooseness }
     public var seedInUse: UInt64 { seed ?? SeededRandom.hash(id.uuidString) }
+
+    /// An effect that needs a tuned voice brings its own Tune, which the singer can change afterwards.
+    public mutating func setLeadEffect(_ effect: EffectChoice?) {
+        if let preset = effect?.preset, preset.tune != nil, preset.id != leadEffect?.id { tune = nil }
+        leadEffect = effect
+    }
+
+    public var tuneInUse: Tune { tune ?? leadEffect?.preset?.tune ?? .off }
+    public var controls: MixControls { MixControls(strips, effects: [leadEffect, harmonyEffect]) }
 
     /// The lead first, then the voices of the style in use.
     public var strips: [Strip] {

@@ -4,7 +4,7 @@ import VoxCore
 /// One take, open for listening and arranging.
 struct StudioView: View {
     private enum Sheet: Identifiable {
-        case key, tempo, export
+        case key, tempo, effects, export
         var id: Self { self }
     }
 
@@ -83,7 +83,9 @@ struct StudioView: View {
                     if analysis.hasSeveralVoices {
                         Notice(symbol: "person.2.wave.2", text: "This take already has several voices. Harmonies work best with one.")
                     }
-                    chips(analysis)
+                }
+                chips(analysis)
+                if analysis.hasMelody {
                     Text("Style").font(.headline).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                     StyleGrid(selected: take.style, isSinging: model.isSinging) { style in
                         library.change(take.id) { $0.styleID = style.id }
@@ -112,12 +114,16 @@ struct StudioView: View {
     private func chips(_ analysis: Analysis) -> some View {
         let best = analysis.keys.first
         return FlowLayout(spacing: 8) {
-            Chip(label: "Key", symbol: "music.note", title: take.chosenKey?.name ?? best.map(Wording.key) ?? "Key",
-                 detail: take.chosenKey == nil ? best.map { Wording.percent($0.confidence) } ?? "" : "",
-                 isChosen: take.chosenKey != nil, isUnsure: take.chosenKey == nil && (best?.confidence ?? 0) < 0.5) { sheet = .key }
-                .accessibilityIdentifier("key")
-            Chip(label: "Tempo", symbol: "metronome", title: Wording.beat(beats), isChosen: take.chosenBeat != nil) { sheet = .tempo }
-                .accessibilityIdentifier("tempo")
+            if analysis.hasMelody {
+                Chip(label: "Key", symbol: "music.note", title: take.chosenKey?.name ?? best.map(Wording.key) ?? "Key",
+                     detail: take.chosenKey == nil ? best.map { Wording.percent($0.confidence) } ?? "" : "",
+                     isChosen: take.chosenKey != nil, isUnsure: take.chosenKey == nil && (best?.confidence ?? 0) < 0.5) { sheet = .key }
+                    .accessibilityIdentifier("key")
+                Chip(label: "Tempo", symbol: "metronome", title: Wording.beat(beats), isChosen: take.chosenBeat != nil) { sheet = .tempo }
+                    .accessibilityIdentifier("tempo")
+            }
+            Chip(label: "Effects", symbol: "wand.and.rays", title: "Effects", detail: Wording.effects(take)) { sheet = .effects }
+                .accessibilityIdentifier("effects")
         }
     }
 
@@ -127,6 +133,10 @@ struct StudioView: View {
         case .key:
             KeySheet(candidates: model.analysis?.keys ?? [], inUse: key, isChosen: take.chosenKey != nil) { key in
                 library.change(take.id) { $0.chosenKey = key }
+            }
+        case .effects:
+            EffectsSheet(take: take, key: key, hasMelody: model.analysis?.hasMelody == true, isSinging: model.isSinging, player: model.player) { isDone, edit in
+                library.change(take.id, isDone: isDone, edit)
             }
         case .export:
             if let mixer = model.mixer {
@@ -145,22 +155,15 @@ struct StudioView: View {
 struct LoosenessControl: View {
     let take: Take
     @Environment(TakeLibrary.self) private var library
-    @State private var value: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Together").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
             HStack(spacing: 12) {
                 Text("Tight").font(.caption).foregroundStyle(Theme.secondary).accessibilityHidden(true)
-                Slider(value: Binding { value ?? take.loosenessInUse } set: { value = $0 }, in: 0...1) { isMoving in
-                    guard !isMoving, let value else { return }
-                    library.change(take.id) { $0.looseness = value }
-                    self.value = nil
-                }
-                .accessibilityLabel("Looseness")
+                CalmSlider(title: "Looseness", value: take.loosenessInUse, range: 0...1) { value in library.change(take.id) { $0.looseness = value } }
                 Text("Loose").font(.caption).foregroundStyle(Theme.secondary).accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
         }
         .padding(12)
         .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))

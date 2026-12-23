@@ -143,7 +143,7 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 
 - **Binds:** E07
 - **Prevents:** effects that are heard but not exported, or that need a new render for every slider move.
-- **Rule:** the order is voice level and pan, then the effect of the lead or of the harmonies, then their sum, then the limiter. An effect owns its memory from the start and changes settings over a short crossfade. An effect that is off is skipped, not run at zero.
+- **Rule:** the lead goes through its effect and then through its level and pan, so that its level never changes how hard the effect works. The harmonies go through level and pan first, because they share one effect. Then comes the sum, then the limiter. An effect owns its memory from the start and fades in and out when it changes. An effect that is off is skipped, not run at zero. Levels inside an effect are measured from the loudness of the take, so quiet and loud recordings sound alike.
 
 ### AD-13 — Tune is a pitch plan
 

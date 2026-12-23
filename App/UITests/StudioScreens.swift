@@ -87,4 +87,40 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60), "the file goes to the share sheet")
         picture("export-share")
     }
+
+    /// Tune and effects are chosen by ear: a tap turns them on and starts the music.
+    func testEffects() {
+        let app = open("-demo")
+        openDemo(app)
+        let chip = app.buttons["effects"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 60))
+        XCTAssertEqual(value(chip), "Effects")
+        chip.tap()
+        let gentle = app.buttons["Gentle"].firstMatch
+        XCTAssertTrue(gentle.waitForExistence(timeout: 10))
+        gentle.tap()
+        XCTAssertTrue(app.sliders["Tune strength"].waitForExistence(timeout: 10))
+        let hall = app.buttons["effect-great-hall"].firstMatch
+        reach(app, hall).tap()
+        XCTAssertTrue(app.sliders["Size"].waitForExistence(timeout: 10))
+        XCTAssertTrue(hall.isSelected)
+        XCTAssertTrue(app.buttons["Pause"].exists, "the music plays")
+        app.sliders["Amount"].adjust(toNormalizedSliderPosition: 0.9)
+        picture("effects")
+        let harmonies = app.buttons["Harmonies"].firstMatch
+        for _ in 0..<4 where !harmonies.isHittable { app.swipeDown() }
+        harmonies.tap()
+        XCTAssertFalse(hall.isSelected, "the harmonies have their own")
+        reach(app, app.buttons["effect-old-radio"].firstMatch).tap()
+        picture("effects-harmonies")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        XCTAssertEqual(value(chip), "Effects, 3 on")
+        app.terminate()
+        app.launchArguments = ["-keep"]
+        app.launch()
+        openDemo(app)
+        XCTAssertTrue(chip.waitForExistence(timeout: 60))
+        XCTAssertEqual(value(chip), "Effects, 3 on", "the sound is still there after a restart")
+    }
 }

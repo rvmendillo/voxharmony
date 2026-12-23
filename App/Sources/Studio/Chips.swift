@@ -37,8 +37,22 @@ struct Chip: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous) }
 }
 
-/// The words for the key and the beat of a take.
+/// The words for what the app heard and what the singer chose.
 enum Wording {
+    static func share(_ value: Double) -> String { value.formatted(.percent.precision(.fractionLength(0))) }
+
+    static func speed(_ seconds: Double) -> String {
+        let milliseconds = Int((seconds * 1_000).rounded())
+        return milliseconds == 0 ? "At once" : "\(milliseconds) ms"
+    }
+
+    /// The one effect that is on, or how many are.
+    static func effects(_ take: Take) -> String {
+        var names = [take.leadEffect?.preset?.name, take.harmonyEffect?.preset?.name].compactMap(\.self)
+        if take.tune?.isOff == false { names.insert("Tune", at: 0) }
+        return names.count > 1 ? "\(names.count) on" : names.first ?? ""
+    }
+
     /// Never 100 %: an estimate is not a fact.
     static func percent(_ confidence: Double) -> String { min(0.99, confidence).formatted(.percent.precision(.fractionLength(0))) }
 

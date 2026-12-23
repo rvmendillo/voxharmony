@@ -5,32 +5,48 @@ public enum VoiceRenderer {
     /// Time in which a voice moves from one interval to the next.
     public static let glide = 0.05
 
-    public static func stem(_ notes: [PlannedNote], with shifter: VoiceShifter, human: Humanizer, restLevel: Float, stop: StopSign? = nil) -> [Float] {
+    /// `tune` is the correction of the lead, which its voices follow. `formant` is above 1 for a brighter voice.
+    public static func stem(_ notes: [PlannedNote], with shifter: VoiceShifter, human: Humanizer, restLevel: Float, tune: TuneLine = .still, formant: Double = 1,
+                            stop: StopSign? = nil) -> [Float] {
         var line = IntervalLine(notes)
         guard !notes.isEmpty else { return [Float](repeating: 0, count: shifter.frameCount) }
         var out = shifter.sing(restLevel: restLevel, stop: stop) { time in
             let delay = human.delay(at: time)
-            return .init(interval: line.value(at: time - delay) + human.cents(at: time) / 100, delay: delay, formant: human.formant)
+            let interval = line.value(at: time - delay) + tune.value(at: time - delay) + human.cents(at: time) / 100
+            return .init(interval: interval, delay: delay, formant: human.formant * formant)
         }
-        // A higher or lower voice has other overtones, and with them another strength. Bring it to that of the singer.
-        let own = power(out), singer = power(shifter.x)
-        guard own > 0, singer > 0 else { return out }
-        let gain = Float(min(2, max(0.5, (singer / own).squareRoot())))
-        for i in out.indices { out[i] *= gain }
+        match(&out, to: shifter.x)
         return out
     }
 
-    private static func power(_ x: [Float]) -> Double { x.reduce(0) { $0 + Double($1) * Double($1) } }
+    /// The lead itself, moved to the key and with another voice type. Consonants and breath stay as loud as they were.
+    public static func lead(with shifter: VoiceShifter, tune: TuneLine, formant: Double, stop: StopSign? = nil) -> [Float]? {
+        var out = shifter.sing(restLevel: 1, stop: stop) { .init(interval: tune.value(at: $0), formant: formant) }
+        if stop?.isUp == true { return nil }
+        if formant != 1 { match(&out, to: shifter.x) }
+        return out
+    }
+
+    /// Another pitch or another head has other overtones, and with them another strength. Brings it to that of the singer.
+    private static func match(_ x: inout [Float], to singer: [Float]) {
+        func power(_ x: [Float]) -> Double { x.reduce(0) { $0 + Double($1) * Double($1) } }
+        let own = power(x), wanted = power(singer)
+        guard own > 0, wanted > 0 else { return }
+        let gain = Float(min(2, max(0.5, (wanted / own).squareRoot())))
+        for i in x.indices { x[i] *= gain }
+    }
 
     /// Every voice of an arrangement. Several voices with full consonants would hiss, so those get softer with their number.
     /// Returns nil when it is told to stop.
-    public static func stems(_ voices: [[PlannedNote]], with shifter: VoiceShifter, seed: UInt64, looseness: Double, stop: StopSign? = nil) -> [[Float]]? {
+    public static func stems(_ voices: [[PlannedNote]], with shifter: VoiceShifter, seed: UInt64, looseness: Double, tune: TuneLine = .still, formant: Double = 1,
+                             stop: StopSign? = nil) -> [[Float]]? {
         let rest = Float(voices.count > 2 ? 0.32 : 0.45)
         var out = [[Float]](repeating: [], count: voices.count)
         out.withUnsafeMutableBufferPointer { slots in
             nonisolated(unsafe) let slots = slots
             DispatchQueue.concurrentPerform(iterations: voices.count) { i in
-                slots[i] = stem(voices[i], with: shifter, human: Humanizer(seed: seed, voice: i, looseness: looseness), restLevel: rest, stop: stop)
+                slots[i] = stem(voices[i], with: shifter, human: Humanizer(seed: seed, voice: i, looseness: looseness), restLevel: rest,
+                                tune: tune, formant: formant, stop: stop)
             }
         }
         return stop?.isUp == true ? nil : out

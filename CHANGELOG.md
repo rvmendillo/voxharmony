@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+Tune and effects.
+
+- Tune moves your notes to the key: Gentle, Pop or Hard, or your own strength and speed. The harmonies follow, and your recording stays as it is.
+- Twelve sounds for your voice and for the harmonies: Studio Room, Even Level, Tuned Pop, Hard Tune, Great Hall, Double Take, Old Radio, Lo-Fi Tape, Robot, Dream, Deep Voice and Bright Voice.
+- Choose how much of a sound you want and how large its room is, while the music plays.
+- Exports ring on until the room is silent. Stems stay without effects, so that you can add your own elsewhere.
+
 ## 0.6.0
 
 You in harmony.

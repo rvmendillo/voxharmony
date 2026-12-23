@@ -44,7 +44,7 @@ final class StudioModel {
     /// Follows what the singer changed. New voices replace the old ones as soon as they are ready; the music goes on.
     func update(_ take: Take) {
         self.take = take
-        guard let audio, let analysis else { player.set(MixControls([take.strips[0]])); return }
+        guard let audio, let analysis else { player.set(controls); return }
         let wanted = Arrangement(take, analysis)
         guard wanted != arrangement else {
             // While new voices are on their way, the old ones keep their own balance.
@@ -64,24 +64,24 @@ final class StudioModel {
         self.stop = stop
         isSinging = true
         Task {
-            let made = await Task.detached(priority: .userInitiated) { () -> (VoiceShifter, [[PlannedNote]], [[Float]])? in
+            let made = await Task.detached(priority: .userInitiated) { () -> (VoiceShifter, [[PlannedNote]], Mixer)? in
                 let shifter = known ?? VoiceShifter(audio.mono(), sampleRate: audio.sampleRate, trace: analysis.trace)
-                let plan = wanted.plan(analysis)
-                guard let stems = VoiceRenderer.stems(plan, with: shifter, seed: wanted.seed, looseness: wanted.looseness, stop: stop) else { return nil }
-                return (shifter, plan, stems)
+                guard let sung = wanted.sing(analysis, with: shifter, stop: stop) else { return nil }
+                let lead = sung.lead.map { AudioSamples(sampleRate: audio.sampleRate, channels: [$0]) } ?? audio
+                return (shifter, sung.plan, Mixer(lead: lead, voices: sung.stems))
             }.value
-            guard let (shifter, plan, stems) = made, self.stop === stop else { return }
+            guard let (shifter, plan, mixer) = made, self.stop === stop else { return }
             self.shifter = shifter
             voices = plan
             isSinging = false
-            load(Mixer(lead: audio, voices: stems))
+            load(mixer)
         }
     }
 
-    /// The balance as the singer set it, for the voices that are in the mixer.
+    /// Balance and effects as the singer set them, for the voices that are in the mixer.
     var controls: MixControls {
         let strips = take?.strips ?? [.lead]
-        return MixControls(arrangement == nil ? [strips[0]] : strips)
+        return MixControls(arrangement == nil ? [strips[0]] : strips, effects: [take?.leadEffect, take?.harmonyEffect])
     }
 
     private func load(_ mixer: Mixer) {

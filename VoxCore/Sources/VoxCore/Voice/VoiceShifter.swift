@@ -57,7 +57,7 @@ public struct VoiceShifter: Sendable {
             } else {
                 // After a sung sound the output lies between two marks. A consonant starts again at its own place.
                 if wasVoiced { at = places[j] + m.delay * sampleRate }
-                copy(from: places[j], left, right, gain: restLevel, to: at, into: &out)
+                copy(from: places[j], left, right, formant: m.formant, gain: restLevel, to: at, into: &out)
                 at += right
             }
             wasVoiced = marks.isVoiced[j]
@@ -66,7 +66,7 @@ public struct VoiceShifter: Sendable {
     }
 
     /// Adds a stretch of the recording as it is, softly cut on both sides.
-    private func copy(from place: Double, _ left: Double, _ right: Double, gain: Float, to at: Double, into out: inout [Float]) {
+    private func copy(from place: Double, _ left: Double, _ right: Double, formant: Double, gain: Float, to at: Double, into out: inout [Float]) {
         let first = max(0, Int((at - left).rounded(.up))), last = min(out.count - 1, Int((at + right).rounded(.down)))
         guard first <= last else { return }
         x.withUnsafeBufferPointer { p in
@@ -74,7 +74,7 @@ public struct VoiceShifter: Sendable {
                 for n in first...last {
                     let d = Double(n) - at, share = d < 0 ? d / left : d / right
                     let weight = gain * Float(DSP.arch(share))
-                    o[n] += weight * Kernel.read(p, place + d)
+                    o[n] += weight * Kernel.read(p, place + d * formant)
                 }
             }
         }

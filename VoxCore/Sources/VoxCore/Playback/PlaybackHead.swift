@@ -4,8 +4,14 @@ import Foundation
 public protocol PlayableSound: AnyObject {
     var sampleRate: Double { get }
     var frameCount: Int { get }
-    /// Writes `count` frames of stereo sound. The caller keeps `frame + count` within `frameCount`.
+    /// Where the sound really ends: a room can ring on after the last frame.
+    func end(_ controls: MixControls) -> Int
+    /// Writes `count` frames of stereo sound. The caller keeps `frame + count` within `end`.
     func render(from frame: Int, count: Int, controls: MixControls, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>)
+}
+
+extension PlayableSound {
+    public func end(_ controls: MixControls) -> Int { frameCount }
 }
 
 /// What the screen wants to hear. Every change raises `revision`.
@@ -49,18 +55,19 @@ public struct PlaybackHead {
                     frame = max(0, wish.jumpFrame)
                     jumpDone = wish.jump
                 }
-                frame = min(frame, sound?.frameCount ?? 0)
+                frame = min(frame, sound?.end(controls) ?? 0)
                 reachedEnd = false
                 continue
             }
-            guard let sound, frame < sound.frameCount, fade > 0 || target > 0 else {
-                if let sound, frame >= sound.frameCount, sound.frameCount > 0 { reachedEnd = true }
+            let end = sound?.end(controls) ?? 0
+            guard let sound, frame < end, fade > 0 || target > 0 else {
+                if frame >= end, end > 0 { reachedEnd = true }
                 fade = 0
                 for k in i..<count { left[k] = 0; right[k] = 0 }
                 return
             }
             let step = Float(1 / (PlaybackHead.fadeTime * sound.sampleRate))
-            var n = min(count - i, sound.frameCount - frame)
+            var n = min(count - i, end - frame)
             if fade != target { n = min(n, max(1, Int((abs(target - fade) / step).rounded(.up)))) }
             sound.render(from: frame, count: n, controls: controls, left: left + i, right: right + i)
             if fade != target {

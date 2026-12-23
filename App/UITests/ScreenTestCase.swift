@@ -22,6 +22,13 @@ class ScreenTestCase: XCTestCase {
         add(shot)
     }
 
+    /// Scrolls until the element can be tapped.
+    func reach(_ app: XCUIApplication, _ element: XCUIElement) -> XCUIElement {
+        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        for _ in 0..<6 where !element.isHittable { app.swipeUp() }
+        return element
+    }
+
     func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
 
     func openDemo(_ app: XCUIApplication, _ name: String = "Mary Had a Little Lamb") {

@@ -50,13 +50,22 @@ All voices are your own voice, sung at other pitches. The note view shows them i
 
 Each style remembers its balance.
 
+### Effects
+
+Open **Effects** and tap a card to hear it. Tap it again to turn it off.
+
+- **Tune** moves your notes to the key. *Gentle* keeps your vibrato, *Pop* sounds like the radio, *Hard* jumps from note to note. With **Strength** and **Speed** you set what lies in between. The harmonies follow, and your recording never changes.
+- **Sound** is chosen separately for **You** and for the **Harmonies**. **Amount** sets how much of it you hear, and **Size** how large the room is.
+- *Tuned Pop*, *Hard Tune* and *Robot* bring their own Tune. You can change it afterwards.
+- *Deep Voice* and *Bright Voice* change your voice and leave the notes where they are.
+
 ### Export
 
 Open the share menu and choose **Export**:
 
 - **Mix as M4A**: small, for messages and social apps.
 - **Mix as WAV**: full quality.
-- **Stems as WAV**: you and each voice in a file of its own, for mixing somewhere else. Muted voices are left out.
+- **Stems as WAV**: you and each voice in a file of its own, for mixing somewhere else. Tune is in them, effects are not, so that you can add your own. Muted voices are left out.
 
 ## When something is wrong
 

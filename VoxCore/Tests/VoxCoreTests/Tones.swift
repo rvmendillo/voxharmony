@@ -16,6 +16,13 @@ func largestStep(_ x: [Float]) -> Float {
     return out
 }
 
+/// The sharpest corner in a sound. Low tones have hardly any, however loud they are, and every click has one.
+func sharpestCorner(_ x: ArraySlice<Float>) -> Float {
+    var out: Float = 0
+    for i in x.indices.dropFirst().dropLast() { out = max(out, abs(x[i + 1] - 2 * x[i] + x[i - 1])) }
+    return out
+}
+
 /// The largest difference between two sounds.
 func largestGap(_ a: [Float], _ b: [Float]) -> Float {
     var out: Float = 0

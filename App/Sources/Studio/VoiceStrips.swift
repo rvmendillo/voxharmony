@@ -40,7 +40,7 @@ struct VoiceStrip: View {
                 toggle("Mute", strip.isMuted) { $0.isMuted.toggle() }
                 toggle("Solo", strip.isSoloed) { $0.isSoloed.toggle() }
             }
-            slider("Level", "speaker.wave.2", \.level, 0...Strip.loudest, spoken: percent(strip.level))
+            slider("Level", "speaker.wave.2", \.level, 0...Strip.loudest, spoken: Wording.share(strip.level))
             slider("Place", "arrow.left.and.right", \.pan, -1...1, spoken: place)
         }
         .padding(12)
@@ -88,8 +88,6 @@ struct VoiceStrip: View {
         new[keyPath: field] = value
         change(new, isDone)
     }
-
-    private func percent(_ v: Double) -> String { v.formatted(.percent.precision(.fractionLength(0))) }
 
     private var place: String {
         let share = Int((abs(strip.pan) * 100).rounded())

@@ -31,3 +31,12 @@ This is the most important part. Use headphones.
 - [ ] Pop Solfège and Pentatonic Stack fit songs you know. Write down the word where a note clashes.
 - [ ] Mute, Solo, Level and Place react at once and without a click.
 - [ ] An exported M4A sounds the same as in the app, also in another app.
+
+## Effects (0.7.0 and later)
+
+- [ ] Sing a verse a little off key on purpose. Tune on *Gentle* sounds natural, *Pop* sounds finished, *Hard* sounds like the known effect.
+- [ ] The harmonies stay in tune with you in each of them.
+- [ ] Go through all twelve sounds, for you and for the harmonies. Write down each one that you would never use, and why.
+- [ ] *Deep Voice* and *Bright Voice* still sound like a person.
+- [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
+- [ ] Record very softly, then loudly. The same sound fits both.

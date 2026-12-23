@@ -23,7 +23,7 @@ struct ExportSheet: View {
                 Section {
                     row(.m4a, "Mix as M4A", "Small and ready to send", "waveform")
                     row(.wav, "Mix as WAV", "Full quality", "waveform.badge.plus")
-                    row(.stems, "Stems as WAV", "You and each voice in a file of its own", "square.stack.3d.up")
+                    row(.stems, "Stems as WAV", "You and each voice in a file of its own, without effects", "square.stack.3d.up")
                 } footer: {
                     Text("Muted voices are left out. A file leaves this device only when you share it.")
                 }
