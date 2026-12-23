@@ -4,9 +4,15 @@ import VoxCore
 /// One take, open for listening and arranging.
 struct StudioView: View {
     private enum Sheet: Hashable, Identifiable {
-        case key, tempo, chords, effects, export
+        case key, tempo, chords, effects, export, record
         /// One chord, at the moment that was tapped.
         case chord(Double)
+        var id: Self { self }
+    }
+
+    /// Two views of the same song.
+    private enum Room: String, CaseIterable, Identifiable {
+        case voice = "Voice", tracks = "Tracks"
         var id: Self { self }
     }
 
@@ -15,6 +21,8 @@ struct StudioView: View {
     @State private var model = StudioModel()
     @State private var window = TimeWindow()
     @State private var sheet: Sheet?
+    @State private var room = Room.voice
+    @State private var microphone = AppMicrophone.make(forSongs: true)
 
     private var key: Key? { take.key(model.analysis) }
     private var beats: BeatGrid? { model.beats(take) }
@@ -31,7 +39,18 @@ struct StudioView: View {
                 ContentUnavailableView("This take cannot be opened", systemImage: "waveform.slash",
                                        description: Text("Its sound file is damaged or missing."))
             case .ready:
-                GeometryReader { area in studio(area.size) }
+                VStack(spacing: 0) {
+                    Picker("View", selection: $room) { ForEach(Room.allCases) { Text($0.rawValue).tag($0) } }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                    GeometryReader { area in
+                        switch room {
+                        case .voice: studio(area.size)
+                        case .tracks: tracks
+                        }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -39,6 +58,8 @@ struct StudioView: View {
         .navigationTitle(take.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            Button("Undo", systemImage: "arrow.uturn.backward") { library.undo(take.id) }.disabled(!library.canUndo(take.id)).accessibilityIdentifier("undo")
+            Button("Redo", systemImage: "arrow.uturn.forward") { library.redo(take.id) }.disabled(!library.canRedo(take.id)).accessibilityIdentifier("redo")
             Menu {
                 Button("Export", systemImage: "square.and.arrow.up") { sheet = .export }
                     .disabled(model.phase != .ready || model.analysis == nil || model.isSinging)
@@ -73,6 +94,14 @@ struct StudioView: View {
             }
             ScrollView { controls }
                 .frame(maxWidth: isWide ? max(280, size.width * 0.36) : .infinity)
+        }
+        .padding(16)
+    }
+
+    private var tracks: some View {
+        VStack(spacing: 12) {
+            TracksView(take: take, model: model, beats: beats, window: $window) { sheet = .record }
+            TransportBar(player: model.player, notes: [], key: key)
         }
         .padding(16)
     }
@@ -169,10 +198,17 @@ struct StudioView: View {
             EffectsSheet(take: take, key: key, hasMelody: model.analysis?.hasMelody == true, isSinging: model.isSinging, player: model.player) { isDone, edit in
                 library.change(take.id, isDone: isDone, edit)
             }
+        case .record:
+            if let mixer = model.mixer {
+                OverdubView(session: OverdubSession(take, store: library.store, sound: StudioSound(mixer.copy(), beats: beats, isClicking: model.isClicking, countIn: true, from: model.player.position),
+                                                    controls: model.controls, microphone: microphone)) { clip in
+                    library.change(take.id) { $0.addTrack(Track(name: "Part \(take.trackList.count + 1)", clips: [clip])) }
+                }
+            }
         case .export:
             if let mixer = model.mixer {
                 ExportSheet(title: model.soundingStyle.voices.isEmpty ? take.name : "\(take.name) (\(model.soundingStyle.name))",
-                            names: ["You"] + model.soundingStyle.voices.map(\.name), mixer: mixer, controls: model.controls)
+                            names: ["You"] + model.soundingStyle.voices.map(\.name), tracks: model.tracks.order.compactMap { id in take.trackList.first { $0.id == id }?.name }, mixer: mixer, controls: model.controls)
             }
         case .tempo:
             TempoSheet(player: model.player, heard: model.analysis?.beats, inUse: beats, choice: take.chosenBeat) { choice in

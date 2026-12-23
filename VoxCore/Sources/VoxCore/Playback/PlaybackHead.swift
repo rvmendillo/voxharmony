@@ -43,6 +43,9 @@ public struct PlaybackHead {
 
     public init() {}
 
+    /// True while the sound plays without a fade.
+    public var isSteady: Bool { fade >= 1 }
+
     /// The sound that `render` holds on to.
     public var soundInUse: (any PlayableSound)? { sound }
 
@@ -74,7 +77,9 @@ public struct PlaybackHead {
                 take(wish)
                 continue
             }
-            let end = sound?.end(controls) ?? 0
+            // A loop ends the sound at its end, unless the playhead is behind it already.
+            let loop = controls.loop, isLooping = !loop.isEmpty && frame < loop.upperBound
+            let end = isLooping ? loop.upperBound : sound?.end(controls) ?? 0
             // An effect that goes while its room rings on takes the end away from under the playhead. That needs a fade too.
             let isLate = frame > end && fade > 0
             if isLate { target = 0 }
@@ -97,6 +102,7 @@ public struct PlaybackHead {
             }
             frame += n
             i += n
+            if isLooping, frame == loop.upperBound, sound.end(controls) > loop.lowerBound { frame = loop.lowerBound }
         }
     }
 }

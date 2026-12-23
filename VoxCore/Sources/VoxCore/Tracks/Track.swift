@@ -1,0 +1,198 @@
+import Foundation
+
+/// A piece of a recording on the timeline. The recording itself never changes (AD-17).
+public struct Clip: Codable, Hashable, Identifiable, Sendable {
+    public let id: UUID
+    /// Name of the recording in the folder of the take.
+    public var file: String
+    /// Seconds from the start of the song.
+    public var start: Double
+    /// The part of the recording that is heard, in seconds.
+    public var from: Double
+    public var length: Double
+    public var fadeIn: Double
+    public var fadeOut: Double
+
+    /// Shorter fades would click.
+    public static let shortestFade = 0.005
+    public static let shortest = 0.05
+
+    public init(id: UUID = UUID(), file: String, start: Double, from: Double = 0, length: Double, fadeIn: Double = shortestFade, fadeOut: Double = shortestFade) {
+        self.id = id; self.file = file; self.start = start; self.from = from; self.length = length; self.fadeIn = fadeIn; self.fadeOut = fadeOut
+    }
+
+    public var end: Double { start + length }
+
+    /// How loud the clip is at a time of the song, 0 to 1.
+    func gain(at time: Double) -> Double {
+        let inside = time - start
+        guard inside >= 0, inside < length else { return 0 }
+        // Two long fades share a short clip.
+        let all = fadeIn + fadeOut, squeeze = all > length ? length / all : 1
+        let rise = inside / max(1e-9, fadeIn * squeeze), fall = (length - inside) / max(1e-9, fadeOut * squeeze)
+        return min(1, rise, fall)
+    }
+}
+
+/// One added track of a song: sounds that the singer recorded or imported.
+public struct Track: Codable, Hashable, Identifiable, Sendable {
+    public let id: UUID
+    public var name: String
+    public var clips: [Clip]
+    public var strip: Strip
+    public var effect: EffectChoice?
+
+    /// As many as a phone holds together with the harmonies.
+    public static let most = 12
+
+    public init(id: UUID = UUID(), name: String, clips: [Clip] = [], strip: Strip = .lead, effect: EffectChoice? = nil) {
+        self.id = id; self.name = name; self.clips = clips; self.strip = strip; self.effect = effect
+    }
+
+    public var end: Double { clips.map(\.end).max() ?? 0 }
+}
+
+/// A part of the song that plays again and again.
+public struct LoopRange: Codable, Hashable, Sendable {
+    public var start: Double
+    public var end: Double
+    public var isOn: Bool
+    public init(start: Double, end: Double, isOn: Bool = true) { self.start = start; self.end = end; self.isOn = isOn }
+
+    /// Whole bars around a time.
+    public init(bars: Int, at time: Double, beats: BeatGrid) {
+        let bar = beats.beatsPerBar, beat = Int(beats.beat(at: time + 1e-6).rounded(.down))
+        let first = beat - PitchClass.wrap(beat - beats.firstBar, bar)
+        self.init(start: max(0, beats.time(ofBeat: Double(first))), end: beats.time(ofBeat: Double(first + bars * bar)))
+    }
+}
+
+/// Everything that can be done to the tracks of a song. Each edit is a function from one take to the next (AD-17).
+extension Take {
+    public var trackList: [Track] { tracks ?? [] }
+
+    /// Seconds of the whole song.
+    public func songLength(_ lead: Double) -> Double { max(lead, trackList.map(\.end).max() ?? 0) }
+
+    @discardableResult
+    public mutating func addTrack(_ track: Track) -> Bool {
+        guard trackList.count < Track.most else { return false }
+        tracks = trackList + [track]
+        return true
+    }
+
+    public mutating func removeTrack(_ id: UUID) {
+        tracks?.removeAll { $0.id == id }
+        if tracks?.isEmpty == true { tracks = nil }
+        if leadTrack == id { leadTrack = nil }
+    }
+
+    public mutating func edit(_ id: UUID, _ change: (inout Track) -> Void) {
+        guard let i = trackList.firstIndex(where: { $0.id == id }) else { return }
+        change(&tracks![i])
+    }
+
+    public func clip(_ id: UUID) -> Clip? { trackList.lazy.flatMap(\.clips).first { $0.id == id } }
+
+    private mutating func editClip(_ id: UUID, _ change: (inout Clip) -> Void) {
+        guard let t = trackList.firstIndex(where: { $0.clips.contains { $0.id == id } }), let c = tracks![t].clips.firstIndex(where: { $0.id == id }) else { return }
+        change(&tracks![t].clips[c])
+    }
+
+    /// `beats` is given while Snap is on. Then the clip goes to the nearest beat.
+    public mutating func moveClip(_ id: UUID, to start: Double, beats: BeatGrid? = nil) {
+        editClip(id) { $0.start = max(0, beats.map { $0.time(ofBeat: $0.beat(at: start).rounded()) } ?? start) }
+    }
+
+    /// Moves the first edge. The sound stays where it is on the timeline.
+    public mutating func trimStart(_ id: UUID, to time: Double) {
+        editClip(id) { clip in
+            // Not before the recording begins, not before the song begins, and never down to nothing.
+            let start = min(clip.end - Clip.shortest, max(0, clip.start - clip.from, time)), step = start - clip.start
+            clip.start = start; clip.from += step; clip.length -= step
+        }
+    }
+
+    /// `recording` is the length of the whole recording in seconds.
+    public mutating func trimEnd(_ id: UUID, to time: Double, recording: Double) {
+        editClip(id) { $0.length = min(recording - $0.from, max(Clip.shortest, time - $0.start)) }
+    }
+
+    /// Two clips that together sound as the one before. Returns the second one.
+    @discardableResult
+    public mutating func splitClip(_ id: UUID, at time: Double) -> UUID? {
+        guard let old = clip(id), time > old.start + Clip.shortest, time < old.end - Clip.shortest,
+              let t = trackList.firstIndex(where: { $0.clips.contains { $0.id == id } }) else { return nil }
+        // The two overlap for the time of a fade and cross over there, which adds up to one.
+        let half = Clip.shortestFade / 2
+        var first = old, second = Clip(file: old.file, start: time - half, from: old.from + time - half - old.start, length: old.end - time + half, fadeIn: 2 * half, fadeOut: old.fadeOut)
+        first.length = time + half - old.start; first.fadeOut = 2 * half
+        first.fadeIn = min(old.fadeIn, first.length - first.fadeOut)
+        second.fadeOut = min(old.fadeOut, second.length - second.fadeIn)
+        tracks![t].clips.removeAll { $0.id == id }
+        tracks![t].clips += [first, second]
+        return second.id
+    }
+
+    /// A copy right after the clip.
+    @discardableResult
+    public mutating func duplicateClip(_ id: UUID, beats: BeatGrid? = nil) -> UUID? {
+        guard let old = clip(id), let t = trackList.firstIndex(where: { $0.clips.contains { $0.id == id } }) else { return nil }
+        let copy = Clip(file: old.file, start: old.end, from: old.from, length: old.length, fadeIn: old.fadeIn, fadeOut: old.fadeOut)
+        tracks![t].clips.append(copy)
+        // The next beat that starts after the end.
+        if let beats { moveClip(copy.id, to: beats.time(ofBeat: beats.beat(at: old.end - 1e-3).rounded(.up))) }
+        return copy.id
+    }
+
+    /// The recording stays in the folder of the take, so that Undo can bring the clip back.
+    public mutating func removeClip(_ id: UUID) {
+        guard let t = trackList.firstIndex(where: { $0.clips.contains { $0.id == id } }) else { return }
+        tracks![t].clips.removeAll { $0.id == id }
+    }
+
+    public mutating func fadeClip(_ id: UUID, in rise: Double? = nil, out fall: Double? = nil) {
+        editClip(id) { clip in
+            if let rise { clip.fadeIn = min(clip.length, max(Clip.shortestFade, rise)) }
+            if let fall { clip.fadeOut = min(clip.length, max(Clip.shortestFade, fall)) }
+        }
+    }
+}
+
+/// The takes before and after, for Undo and Redo.
+public struct History: Sendable {
+    public private(set) var past: [Take] = []
+    public private(set) var future: [Take] = []
+    /// True while a slider moves.
+    public private(set) var isMoving = false
+    static let most = 100
+
+    public init() {}
+
+    /// Call before a change. While a finger moves a slider, only the first call counts.
+    public mutating func willChange(_ take: Take, isDone: Bool) {
+        if !isMoving {
+            past.append(take)
+            if past.count > History.most { past.removeFirst() }
+            future = []
+        }
+        isMoving = !isDone
+    }
+
+    /// Call after a change that turned out to change nothing.
+    public mutating func didNothing(_ take: Take) { if !isMoving, past.last == take { past.removeLast() } }
+
+    public mutating func undo(_ now: Take) -> Take? {
+        isMoving = false
+        guard let last = past.popLast() else { return nil }
+        future.append(now)
+        return last
+    }
+
+    public mutating func redo(_ now: Take) -> Take? {
+        isMoving = false
+        guard let next = future.popLast() else { return nil }
+        past.append(now)
+        return next
+    }
+}

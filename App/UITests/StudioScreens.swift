@@ -130,6 +130,40 @@ final class StudioScreens: ScreenTestCase {
         picture("acapella-voices")
     }
 
+    /// E09: record over the music, edit the clip, take it back.
+    func testTracks() {
+        let app = open("-demo", "-demo-microphone")
+        openDemo(app)
+        XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
+        app.buttons["Tracks"].firstMatch.tap()
+        let add = app.buttons["add-track"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        picture("tracks-empty")
+        add.tap()
+        app.buttons["Record"].firstMatch.tap()
+        let stop = app.buttons["stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 20))
+        picture("overdub")
+        Thread.sleep(forTimeInterval: 9)
+        stop.tap()
+        let part = app.buttons["track-Part 1"].firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 20), "the recording has a track of its own")
+        let clip = app.buttons["clip"].firstMatch
+        XCTAssertTrue(clip.waitForExistence(timeout: 10))
+        clip.tap()
+        XCTAssertTrue(app.buttons["clip-Later"].waitForExistence(timeout: 10))
+        let before = clip.label
+        app.buttons["clip-Later"].firstMatch.tap()
+        XCTAssertNotEqual(clip.label, before)
+        picture("tracks")
+        app.buttons["undo"].firstMatch.tap()
+        XCTAssertEqual(clip.label, before)
+        app.buttons["loop"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["loop"].firstMatch.isSelected)
+        app.buttons["Voice"].firstMatch.tap()
+        XCTAssertTrue(app.otherElements["notes"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     /// Tune and effects are chosen by ear: a tap turns them on and starts the music.
     func testEffects() {
         let app = open("-demo")

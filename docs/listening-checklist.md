@@ -41,6 +41,14 @@ This is the most important part. Use headphones.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
 
+## Tracks (0.9.0 and later)
+
+- [ ] Clap over the metronome with wired and with wireless headphones. Do the claps lie on the clicks?
+- [ ] Sing a second part, keep its harmonies as tracks, and harmonise a third. Does it stay clear?
+- [ ] Move, trim and split clips with a finger. Is anything hard to hit?
+- [ ] Loop four bars with Great Hall on. Can you hear the seam?
+- [ ] Open a song with many tracks and play it to the end. Does it ever stutter?
+
 ## A cappella (0.8.0 and later)
 
 - [ ] Choose Full Acapella. Does the bass sound like a larger singer, and not like a machine? Which is the lowest note that still works?

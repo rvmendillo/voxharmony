@@ -14,6 +14,7 @@ struct Problem: Equatable {
     static let notSaved = Problem(title: "Not saved", message: "The change could not be saved. Check the space on this device.")
     static let notDeleted = Problem(title: "Not deleted", message: "The take could not be deleted. Try again.")
     static let notExported = Problem(title: "Not exported", message: "The file could not be written. Try again.")
+    static let tooManyTracks = Problem(title: "Nothing added", message: "A song can have up to \(Track.most) added tracks. Remove one first.")
     static let noSpace = Problem(title: "Not exported", message: "Not enough space on this device.")
     static let interrupted = Problem(title: "Recording kept", message: "Recording stopped by a call or another app. The take so far is in your list.")
     static let fullLength = Problem(title: "Recording kept", message: "A take can be up to 10 minutes long, so recording stopped there.")
@@ -32,6 +33,8 @@ final class TakeLibrary {
     var problem: Problem?
     let store: TakeStore
     @ObservationIgnored private var listening: [Take.ID: Task<Listening.Result, Never>] = [:]
+    /// What Undo and Redo go back to, for every take that was changed since the app was opened.
+    private var histories: [Take.ID: History] = [:]
     @ObservationIgnored private var unsaved: [Take.ID: Task<Void, Never>] = [:]
 
     init(store: TakeStore) {
@@ -95,15 +98,86 @@ final class TakeLibrary {
     /// Changes a take and saves it at once. There is no Save button. While a finger moves a slider, `isDone` is false:
     /// the change is heard, and written down when the finger lifts, or when it rests for a second. VoiceOver never says that it
     /// has let go.
-    func change(_ id: Take.ID, isDone: Bool = true, _ edit: (inout Take) -> Void) {
+    func change(_ id: Take.ID, isDone: Bool = true, isUndoable: Bool = true, _ edit: (inout Take) -> Void) {
         guard let i = takes.firstIndex(where: { $0.id == id }) else { return }
-        edit(&takes[i])
+        let before = takes[i]
+        var after = before, history = histories[id] ?? History()
+        edit(&after)
+        if isUndoable, after != before || history.isMoving {
+            history.willChange(before, isDone: isDone)
+            histories[id] = history
+        }
+        if after != before { takes[i] = after }
         unsaved.removeValue(forKey: id)?.cancel()
         if isDone { return save(id) }
         unsaved[id] = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { self?.unsaved[id] = nil; self?.save(id) }
         }
+    }
+
+    func canUndo(_ id: Take.ID) -> Bool { histories[id]?.past.isEmpty == false }
+    func canRedo(_ id: Take.ID) -> Bool { histories[id]?.future.isEmpty == false }
+
+    /// Brings back the take as it was before the last change (E09-REQ-09).
+    func undo(_ id: Take.ID) { step(id) { $0.undo($1) } }
+    func redo(_ id: Take.ID) { step(id) { $0.redo($1) } }
+
+    private func step(_ id: Take.ID, _ go: (inout History, Take) -> Take?) {
+        guard let i = takes.firstIndex(where: { $0.id == id }), var history = histories[id], let other = go(&history, takes[i]) else { return }
+        histories[id] = history
+        takes[i] = other
+        unsaved.removeValue(forKey: id)?.cancel()
+        save(id)
+    }
+
+    // MARK: Added tracks
+
+    /// Copies the sound of a file into the take and adds a track with it.
+    func addTrack(from url: URL, to id: Take.ID, at start: Double) async {
+        guard let take = takes.first(where: { $0.id == id }) else { return }
+        guard take.trackList.count < Track.most else { problem = .tooManyTracks; return }
+        importing += 1
+        defer { importing -= 1 }
+        do {
+            let store = store
+            let clip = try await Task.detached(priority: .userInitiated) { try await AudioImporter.importClip(url, to: take, in: store, at: start) }.value
+            let name = url.deletingPathExtension().lastPathComponent
+            change(id) { $0.addTrack(Track(name: name.isEmpty ? "Sound" : name, clips: [clip])) }
+        } catch AudioImporter.Failure.tooLong {
+            problem = .songTooLong
+        } catch AudioImporter.Failure.noSound {
+            problem = .noSound
+        } catch {
+            problem = .notCopied
+        }
+    }
+
+    /// Makes the harmonies from an added track. The first recording becomes a track, so that nothing is lost from the song.
+    func lead(with track: UUID?, of id: Take.ID) {
+        guard let take = takes.first(where: { $0.id == id }) else { return }
+        guard let track else {
+            change(id) { take in
+                take.leadTrack = nil
+                take.tracks?.removeAll { $0.clips.count == 1 && $0.clips[0].file.hasPrefix("first.") }
+                if take.trackList.isEmpty { take.tracks = nil }
+            }
+            return
+        }
+        do {
+            let source = try store.audioURL(of: take), file = "first." + source.pathExtension.lowercased(), copy = try store.clipURL(file, of: take)
+            let isThere = take.trackList.contains { $0.clips.contains { $0.file == file } }
+            guard isThere || take.trackList.count < Track.most else { problem = .tooManyTracks; return }
+            if !FileManager.default.fileExists(atPath: copy.path) {
+                try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: source, to: copy)
+            }
+            guard let length = take.duration ?? AudioImporter.duration(of: copy) else { return }
+            change(id) { take in
+                if !isThere { take.addTrack(Track(name: "First take", clips: [Clip(file: file, start: 0, length: length)], strip: take.leadStrip ?? .lead)) }
+                take.leadTrack = track
+            }
+        } catch { problem = .notCopied }
     }
 
     /// Writes down what is still waiting, before the app may be closed.
@@ -120,7 +194,18 @@ final class TakeLibrary {
 
     /// What is heard in a take: from the last time, or by listening now. When the singer leaves and comes back in the
     /// middle, the same listening goes on.
-    func analysis(of take: Take, audio: AudioSamples) async -> Analysis {
+    ///
+    /// `lead` is the added track that leads, when it is not the first recording.
+    func analysis(of take: Take, audio: AudioSamples, lead: Track? = nil) async -> Analysis {
+        if let lead {
+            let store = store
+            return await Task.detached(priority: .userInitiated) {
+                if let known = store.analysis(of: take, lead: lead) { return known }
+                let heard = await Listening.listen(to: audio)
+                if heard.isWorthKeeping { try? store.save(heard.analysis, of: take, lead: lead) }
+                return heard.analysis
+            }.value
+        }
         if let running = listening[take.id] { return await running.value.analysis }
         let store = store
         let task = Task.detached(priority: .userInitiated) {
@@ -164,7 +249,7 @@ final class TakeLibrary {
         guard let url = try? store.audioURL(of: take) else { return }
         Task {
             let length = await Task.detached(priority: .utility) { AudioImporter.duration(of: url) }.value
-            if let length { change(take.id) { $0.duration = length } }
+            if let length { change(take.id, isUndoable: false) { $0.duration = length } }
         }
     }
 }

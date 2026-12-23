@@ -74,7 +74,7 @@ struct RecorderView: View {
 /// The microphone of the device, or a stand-in for tests and screenshots.
 @MainActor
 enum AppMicrophone {
-    static func make(_ options: LaunchOptions = .current) -> any Microphone {
+    static func make(_ options: LaunchOptions = .current, forSongs: Bool = false) -> any Microphone {
         #if DEBUG || targetEnvironment(simulator)
         if options.demoMicrophone || options.refuseMicrophone || options.microphoneBreaks {
             let demo = DemoMicrophone()
@@ -83,7 +83,7 @@ enum AppMicrophone {
             return demo
         }
         #endif
-        return DeviceMicrophone()
+        return forSongs ? SongMicrophone() : DeviceMicrophone()
     }
 }
 

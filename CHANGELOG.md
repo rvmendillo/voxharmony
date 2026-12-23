@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+
+Build a whole song.
+
+- Tracks: record another part over your music, or import a sound. Up to twelve added tracks, each with level, place, mute, solo and an effect.
+- A count-in, a metronome, and recordings that land where you sang them.
+- Move, trim, split, copy and fade clips, with a finger or with buttons. Snap keeps them on the beat.
+- Harmonise any track, and keep the harmonies you have as tracks of their own. That way a choir grows part by part.
+- Loop a few bars. Undo and redo everything you change in a take.
+
 ## 0.8.0
 
 A cappella and chords.

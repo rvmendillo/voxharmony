@@ -155,6 +155,34 @@ public struct TakeStore: Sendable {
         if FileManager.default.fileExists(atPath: reading.path) { try FileManager.default.removeItem(at: reading) }
     }
 
+    // MARK: Recordings on added tracks
+
+    /// Where a new recording for this take goes. Its name belongs into a `Clip`.
+    public func newClip(of take: Take, fileExtension: String = "wav") throws -> (file: String, url: URL) {
+        let folder = folder(of: take).appendingPathComponent("clips", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = UUID().uuidString + "." + fileExtension
+        return (file, folder.appendingPathComponent(file))
+    }
+
+    /// What was heard in an added track that leads the harmonies. It counts only as long as the track has the same clips.
+    private struct LeadAnalysis: Codable { var clips: [Clip]; var analysis: Analysis }
+
+    public func analysis(of take: Take, lead: Track) -> Analysis? {
+        guard let data = try? Data(contentsOf: folder(of: take).appendingPathComponent("analysis-lead.json")),
+              let known = try? Self.decoder.decode(LeadAnalysis.self, from: data), known.clips == lead.clips, known.analysis.version == Analysis.currentVersion else { return nil }
+        return known.analysis
+    }
+
+    public func save(_ analysis: Analysis, of take: Take, lead: Track) throws {
+        try Self.encoder.encode(LeadAnalysis(clips: lead.clips, analysis: analysis)).write(to: folder(of: take).appendingPathComponent("analysis-lead.json"), options: .atomic)
+    }
+
+    public func clipURL(_ file: String, of take: Take) throws -> URL {
+        guard !file.isEmpty, file != ".", file != "..", !file.contains("/") else { throw Failure.badPath(file) }
+        return folder(of: take).appendingPathComponent("clips", isDirectory: true).appendingPathComponent(file)
+    }
+
     /// True for a recording that version 0.3.0 left.
     public func isFromEarlierVersion(_ take: Take) -> Bool { !take.audioPath.hasPrefix("Takes/") }
 

@@ -16,6 +16,12 @@ protocol Microphone: AnyObject {
     var time: Double { get }
     /// Current level, 0 to 1, where 1 is the loudest the device can record.
     var level: Float { get }
+    /// When the first sample came in, in seconds of the device's clock. Nil when nobody measured it.
+    var startedAt: Double? { get }
+}
+
+extension Microphone {
+    var startedAt: Double? { nil }
 }
 
 extension Notification.Name {
@@ -73,6 +79,77 @@ final class DeviceMicrophone: Microphone {
     }
 }
 
+/// Records while music plays, and knows exactly when it began (E09-REQ-14).
+@MainActor
+final class SongMicrophone: Microphone {
+    private let engine = AVAudioEngine()
+    private var sink: Sink?
+
+    /// Writes what comes in. The system calls it on a thread of its own.
+    private final class Sink: @unchecked Sendable {
+        private let lock = NSLock()
+        private var file: AVAudioFile?
+        private let block: AVAudioPCMBuffer
+        private var frames = 0, peak: Float = 0, first: Double?
+
+        init(_ url: URL, _ format: AVAudioFormat) throws {
+            guard let mono = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1),
+                  let block = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: 65_536) else { throw RecordingSession.Failure.couldNotStart }
+            self.block = block
+            file = try AVAudioFile(forWriting: url, settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: format.sampleRate, AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 24, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
+            ], commonFormat: .pcmFormatFloat32, interleaved: false)
+        }
+
+        func take(_ sound: AVAudioPCMBuffer, _ time: AVAudioTime) {
+            guard let x = sound.floatChannelData?[0], let y = block.floatChannelData?[0] else { return }
+            let count = min(Int(sound.frameLength), Int(block.frameCapacity))
+            lock.lock()
+            defer { lock.unlock() }
+            guard let file, count > 0 else { return }
+            if first == nil { first = time.isHostTimeValid ? AVAudioTime.seconds(forHostTime: time.hostTime) : nil }
+            y.update(from: x, count: count)
+            block.frameLength = AVAudioFrameCount(count)
+            peak = (0..<count).reduce(Float(0)) { max($0, abs(x[$1])) }
+            frames += count
+            try? file.write(from: block)
+        }
+
+        func close() { lock.lock(); file = nil; lock.unlock() }
+        var state: (frames: Int, peak: Float, first: Double?) { lock.lock(); defer { lock.unlock() }; return (frames, peak, first) }
+    }
+
+    func askForAccess() async -> Bool { await AVAudioApplication.requestRecordPermission() }
+
+    func start(writingTo url: URL) throws {
+        try AudioSession.record()
+        let input = engine.inputNode, format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw RecordingSession.Failure.couldNotStart }
+        let sink = try Sink(url, format)
+        Self.listen(input, format, sink)
+        self.sink = sink
+        engine.prepare()
+        try engine.start()
+    }
+
+    /// Outside the main actor, because the block runs on a thread of the system.
+    private nonisolated static func listen(_ input: AVAudioInputNode, _ format: AVAudioFormat, _ sink: Sink) {
+        input.installTap(onBus: 0, bufferSize: 2_048, format: format) { sound, time in sink.take(sound, time) }
+    }
+
+    func stop() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        sink?.close()
+    }
+
+    var isRecording: Bool { engine.isRunning }
+    var time: Double { Double(sink?.state.frames ?? 0) / max(1, engine.inputNode.outputFormat(forBus: 0).sampleRate) }
+    var level: Float { sink?.state.peak ?? 0 }
+    var startedAt: Double? { sink?.state.first }
+}
+
 #if DEBUG || targetEnvironment(simulator)
 /// Records the synthetic voice, for a simulator without a microphone.
 @MainActor
@@ -91,6 +168,7 @@ final class DemoMicrophone: Microphone {
     func start(writingTo url: URL) throws {
         self.url = url
         started = Date()
+        startedAt = AVAudioTime.seconds(forHostTime: mach_absolute_time())
     }
 
     func stop() {
@@ -103,6 +181,7 @@ final class DemoMicrophone: Microphone {
         url = nil
     }
 
+    var startedAt: Double?
     var isRecording: Bool { started != nil && time < breaksAfter ?? .infinity }
     var time: Double { started.map { min(voice.duration, breaksAfter ?? .infinity, Date().timeIntervalSince($0) * speed) } ?? 0 }
 

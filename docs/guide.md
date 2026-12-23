@@ -86,6 +86,17 @@ Open **Effects** and tap a card to hear it. Tap it again to turn it off.
 - *Tuned Pop*, *Hard Tune* and *Robot* bring their own Tune. You can change it afterwards.
 - *Deep Voice* and *Bright Voice* change your voice and leave the notes where they are.
 
+### Tracks
+
+Tap **Tracks** at the top to see the whole song.
+
+- **Add** records another part, imports a sound, or keeps the harmonies of now as tracks. Recording starts at the playhead after one bar of clicks. Use headphones.
+- Tap a clip to choose it. Then drag it to move it, or drag its edges to trim it. The buttons below do the same, and also split, copy and fade it.
+- **Snap** moves clips to the nearest beat. **Loop** repeats four bars around the playhead. **Click** is a metronome that never gets into an export.
+- Tap the name of a track for its level, place and effect. **Harmonise this** makes the harmonies from that track. Your first take stays in the song.
+- **Undo** and **Redo** work for everything you change in a take.
+- When your parts always come too late or too early, correct that at the end of the tempo sheet.
+
 ### Export
 
 Open the share menu and choose **Export**:

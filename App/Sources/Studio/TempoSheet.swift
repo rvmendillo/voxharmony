@@ -9,6 +9,7 @@ struct TempoSheet: View {
     let choice: BeatChoice?
     let choose: (BeatChoice?) -> Void
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(OverdubSession.correctionKey) private var correction = 0
     @State private var taps = TapTempo()
     @State private var start: ContinuousClock.Instant?
 
@@ -40,6 +41,9 @@ struct TempoSheet: View {
                                 value: Binding { inUse?.beatsPerBar ?? 4 } set: { count in change { $0.beatsPerBar = count } }, in: 2...12)
                         Button("A bar starts at the playhead") { change { $0.downbeat = player.position } }
                     }
+                    Section {
+                        Stepper("Recordings \(correction == 0 ? "in time" : correction > 0 ? "\(correction) ms earlier" : "\(-correction) ms later")", value: $correction, in: -200...200, step: 5)
+                    } footer: { Text("When a part that you sang over the music lies beside the beat, move the next ones here.") }
                     Section {
                         Button { player.isPlaying ? player.pause() : player.play() } label: {
                             Label(player.isPlaying ? "Pause" : "Play the take", systemImage: player.isPlaying ? "pause.fill" : "play.fill")

@@ -5,6 +5,7 @@ import VoxCore
 struct ExportSheet: View {
     let title: String
     let names: [String]
+    var tracks: [String] = []
     let mixer: Mixer
     let controls: MixControls
     @Environment(\.dismiss) private var dismiss
@@ -47,7 +48,7 @@ struct ExportSheet: View {
         } message: { Text($0.message) }
     }
 
-    private var isSilent: Bool { !names.indices.contains { controls.isAudible($0) } }
+    private var isSilent: Bool { !names.indices.contains { controls.isAudible($0) } && !tracks.indices.contains { controls.isTrackAudible($0) } }
 
     private func row(_ kind: Exporter.Kind, _ name: String, _ detail: String, _ symbol: String) -> some View {
         Button { export(kind) } label: {
@@ -68,11 +69,11 @@ struct ExportSheet: View {
 
     private func export(_ kind: Exporter.Kind) {
         running = kind
-        let mixer = mixer, controls = controls, names = names, title = title, stop = StopSign()
+        let mixer = mixer, controls = controls, names = names, tracks = tracks, title = title, stop = StopSign()
         self.stop = stop
         Task {
             let result = await Task.detached(priority: .userInitiated) {
-                Result { try Exporter.export(kind, mixer, controls, names: names, title: title, to: Exporter.freshFolder(), stop: stop) }
+                Result { try Exporter.export(kind, mixer, controls, names: names, tracks: tracks, title: title, to: Exporter.freshFolder(), stop: stop) }
             }.value
             running = nil
             self.stop = nil

@@ -23,6 +23,15 @@ enum AudioImporter {
         try await withSound(of: url, longest: longest) { sound, _ in try store.addSong(sound, to: take) }
     }
 
+    /// Copies a sound for an added track.
+    static func importClip(_ url: URL, to take: Take, in store: TakeStore, at start: Double, longest: Double = TakeLibrary.longestTake) async throws -> Clip {
+        try await withSound(of: url, longest: longest) { sound, length in
+            let new = try store.newClip(of: take, fileExtension: sound.pathExtension.lowercased())
+            try FileManager.default.copyItem(at: sound, to: new.url)
+            return Clip(file: new.file, start: start, length: length)
+        }
+    }
+
     /// Gives `use` a file with the sound and its length: an audio file as it is, or the sound track of a video.
     private static func withSound<Result: Sendable>(of url: URL, longest: Double, use: (URL, Double) throws -> Result) async throws -> Result {
         let isScoped = url.startAccessingSecurityScopedResource()

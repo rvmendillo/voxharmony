@@ -36,7 +36,7 @@ enum Exporter {
 
     /// `names` belong to the channels: the lead first, then the voices. When anything fails, or `stop` is
     /// raised, no file is left behind.
-    static func export(_ kind: Kind, _ mixer: Mixer, _ controls: MixControls, names: [String], title: String, to folder: URL, stop: StopSign? = nil) throws -> [URL] {
+    static func export(_ kind: Kind, _ mixer: Mixer, _ controls: MixControls, names: [String], tracks: [String] = [], title: String, to folder: URL, stop: StopSign? = nil) throws -> [URL] {
         let title = FileName.safe(title)
         var written: [URL] = []
         do {
@@ -46,11 +46,17 @@ enum Exporter {
                 written.append(url)
                 try writeMix(mixer.copy(), controls, to: url, asM4A: kind == .m4a, stop: stop)
             case .stems:
-                for (channel, name) in names.enumerated() where channel < mixer.channelCount && controls.isAudible(channel) {
+                let voices = names.indices.filter { $0 < mixer.channelCount && controls.isAudible($0) }.map { i in (names[i], { mixer.stem(i, controls) }) }
+                let added = tracks.indices.filter { $0 < mixer.trackCount && controls.isTrackAudible($0) }.map { i in (tracks[i], { mixer.trackStem(i, controls) }) }
+                var used: Set<String> = []
+                for (name, make) in voices + added {
                     if stop?.isUp == true { throw Cancelled() }
-                    let url = folder.appendingPathComponent("\(title) - \(FileName.safe(name)).wav")
+                    // Two tracks can have the same name.
+                    var unique = FileName.safe(name), k = 2
+                    while !used.insert(unique.lowercased()).inserted { unique = "\(FileName.safe(name)) \(k)"; k += 1 }
+                    let url = folder.appendingPathComponent("\(title) - \(unique).wav")
                     written.append(url)
-                    let stem = mixer.stem(channel, controls)
+                    let stem = make()
                     let file = try makeFile(url, sampleRate: stem.sampleRate, asM4A: false, isFloat: true)
                     try append(stem, to: file)
                 }

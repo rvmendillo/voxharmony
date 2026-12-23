@@ -22,8 +22,12 @@ final class TakePlayer {
     /// Keeps replaced sounds until the audio thread has let go of them, so it never frees memory.
     @ObservationIgnored private var recent: [any PlayableSound] = []
 
-    init(engine: AVAudioEngine = AVAudioEngine()) {
+    /// Plays along with a recording, so it leaves the session alone and does not stop for it.
+    @ObservationIgnored private let isWithRecording: Bool
+
+    init(engine: AVAudioEngine = AVAudioEngine(), isWithRecording: Bool = false) {
         self.engine = engine
+        self.isWithRecording = isWithRecording
         watchTheSystem()
     }
 
@@ -48,6 +52,13 @@ final class TakePlayer {
         recent.removeFirst(at)
     }
 
+    /// A moment on the clock of the device, in seconds, and the place in the sound that the system took then.
+    var clock: (time: Double, position: Double)? {
+        let report = deck.report()
+        guard isPlaying, let started = report.started, sampleRate > 0 else { return nil }
+        return (AVAudioTime.seconds(forHostTime: started.host), Double(started.frame) / sampleRate)
+    }
+
     /// The place that the singer hears now. Headphones without a wire are late.
     var heardPosition: Double {
         guard isPlaying, !engine.isInManualRenderingMode else { return position }
@@ -62,7 +73,7 @@ final class TakePlayer {
         guard !isPlaying, duration > 0 else { return }
         if position >= duration - 0.02 { seek(to: 0) }
         do {
-            if !engine.isInManualRenderingMode { try AudioSession.listen() }
+            if !engine.isInManualRenderingMode, !isWithRecording { try AudioSession.listen() }
             try engine.start()
         } catch {
             hasFailed = true
@@ -133,12 +144,12 @@ final class TakePlayer {
 
     /// Outside the main actor, because the block runs on the audio thread.
     private nonisolated static func makeNode(_ deck: Deck, _ format: AVAudioFormat) -> AVAudioSourceNode {
-        AVAudioSourceNode(format: format) { silence, _, count, list -> OSStatus in
+        AVAudioSourceNode(format: format) { silence, time, count, list -> OSStatus in
             let buffers = UnsafeMutableAudioBufferListPointer(list)
             guard buffers.count == 2,
                   let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
                   let right = buffers[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
-            deck.render(count: Int(count), left: left, right: right)
+            deck.render(count: Int(count), left: left, right: right, host: time.pointee.mFlags.contains(.hostTimeValid) ? time.pointee.mHostTime : 0)
             silence.pointee = false
             return noErr
         }
@@ -147,9 +158,9 @@ final class TakePlayer {
     /// Pulling out headphones stops the sound, and so do a call and a new recording.
     private func watchTheSystem() {
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: .voxWillRecord, object: nil, queue: .main) { [weak self] _ in
+        if !isWithRecording { observers.append(center.addObserver(forName: .voxWillRecord, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.pause() }
-        })
+        }) }
         // After a crash of the system's audio service every audio object is dead and has to be made again.
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.startOver() }
@@ -176,8 +187,8 @@ final class TakePlayer {
 /// Shared by the screen and the audio thread.
 private final class Deck: @unchecked Sendable {
     /// `isCurrent` is false while a jump or another sound is still waiting. `sound` is the only one that the audio thread holds.
-    struct Report { var frame = 0; var reachedEnd = false; var isCurrent = false; var sound: ObjectIdentifier? }
-    private struct Told { var frame = 0; var reachedEnd = false; var jump = 0; var sound: ObjectIdentifier? }
+    struct Report { var frame = 0; var reachedEnd = false; var isCurrent = false; var sound: ObjectIdentifier?; var started: (host: UInt64, frame: Int)? }
+    private struct Told { var frame = 0; var reachedEnd = false; var jump = 0; var sound: ObjectIdentifier?; var started: (host: UInt64, frame: Int)? }
 
     private let wished = OSAllocatedUnfairLock(uncheckedState: PlaybackWish())
     private let told = OSAllocatedUnfairLock(initialState: Told())
@@ -191,7 +202,7 @@ private final class Deck: @unchecked Sendable {
 
     func report() -> Report {
         let (jump, sound) = wished.withLockUnchecked { ($0.jump, $0.sound.map { ObjectIdentifier($0) }) }
-        return told.withLock { Report(frame: $0.frame, reachedEnd: $0.reachedEnd, isCurrent: $0.jump == jump && $0.sound == sound, sound: $0.sound) }
+        return told.withLock { Report(frame: $0.frame, reachedEnd: $0.reachedEnd, isCurrent: $0.jump == jump && $0.sound == sound, sound: $0.sound, started: $0.started) }
     }
 
     /// Follows the last wish without a sound. Only while the engine rests.
@@ -202,15 +213,17 @@ private final class Deck: @unchecked Sendable {
     }
 
     /// Runs on the audio thread. When the screen holds a lock, the last wish still counts for this block.
-    func render(count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
+    func render(count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, host: UInt64 = 0) {
+        let before = head.frame, wasSteady = head.isSteady
         _ = wished.withLockIfAvailableUnchecked { if $0.revision != following.revision { following = $0 } }
         head.render(following, count: count, left: left, right: right)
-        tell()
+        // Only a block that ran on evenly says which frame was taken when.
+        tell(host > 0 && wasSteady && head.frame == before + count ? (host, before) : nil)
     }
 
-    private func tell() {
+    private func tell(_ started: (host: UInt64, frame: Int)? = nil) {
         let held = head.soundInUse.map { ObjectIdentifier($0) }, isOnly = held == following.sound.map { ObjectIdentifier($0) }
-        let now = Told(frame: head.frame, reachedEnd: head.reachedEnd, jump: isOnly ? following.jump : -1, sound: isOnly ? held : nil)
-        _ = told.withLockIfAvailable { $0 = now }
+        let now = Told(frame: head.frame, reachedEnd: head.reachedEnd, jump: isOnly ? following.jump : -1, sound: isOnly ? held : nil, started: started)
+        _ = told.withLockIfAvailable { $0 = Told(frame: now.frame, reachedEnd: now.reachedEnd, jump: now.jump, sound: now.sound, started: now.started ?? $0.started) }
     }
 }

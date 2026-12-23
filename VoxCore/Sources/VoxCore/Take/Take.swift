@@ -6,7 +6,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public enum Origin: String, Codable, Sendable { case recorded, imported }
 
     /// Raised whenever a field is added. An older build then knows that it cannot read everything, and `TakeStore` keeps a copy.
-    public static let currentVersion = 3
+    public static let currentVersion = 4
 
     public var version: Int
     public let id: UUID
@@ -30,6 +30,11 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public var adLibSeed: UInt64?
     /// The pattern of the beat made with the mouth. Nil for none.
     public var beatbox: String?
+    /// Added tracks. Nil for a take that is only a melody with its harmonies (AD-15).
+    public var tracks: [Track]?
+    /// The added track that the harmonies are made from. Nil for the first recording.
+    public var leadTrack: UUID?
+    public var loop: LoopRange?
     /// 0 for voices like a machine, 1 for a relaxed choir.
     public var looseness: Double?
     /// Where the small differences between voices come from (AD-8). Nil until the singer asks for others.
@@ -65,7 +70,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         audioPath = try c.decode(String.self, forKey: .audioPath)
         chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
-        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
+        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); tracks = choice(.tracks); leadTrack = choice(.leadTrack); loop = choice(.loop); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
     }
 
     public static let usualLooseness = 0.5
@@ -101,7 +106,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var tuneInUse: Tune { tune ?? leadEffect?.tune ?? .off }
-    public var controls: MixControls { MixControls(strips, effects: [leadEffect, harmonyEffect]) }
+    public var controls: MixControls { MixControls(strips, effects: [leadEffect, harmonyEffect], tracks: trackList) }
 
     /// The lead first, then the voices of the style in use.
     public var strips: [Strip] {

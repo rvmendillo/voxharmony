@@ -27,11 +27,21 @@ final class StudioModel {
     /// Made when it is first needed: SwiftUI builds many models that it throws away at once.
     @ObservationIgnored private(set) lazy var player = TakePlayer()
 
+    /// The added tracks as the player has them, and the outlines of their recordings for drawing.
+    let tracks = TrackRoom()
+    /// Clicks on every beat, only for the ears.
+    var isClicking = false { didSet { if isClicking != oldValue { play() } } }
+    @ObservationIgnored private weak var library: TakeLibrary?
+    /// The added track that leads, as it was when its sound was read.
+    private(set) var lead: Track?
+
     /// The mix that the player has, without the song. It changes only in `load`, so sound, names and balance always belong
     /// together. Exports use it.
     @ObservationIgnored private(set) var mixer: Mixer?
     private(set) var soundingStyle = Style.solo
     @ObservationIgnored private var sounding: Arrangement?
+    /// Lead and voices, before the added tracks join.
+    @ObservationIgnored private var base: Mixer?
     /// The recording without voices.
     @ObservationIgnored private var plain: Mixer?
     /// The voices before these, for a singer who compares two styles. Only of short takes, because of their size.
@@ -51,6 +61,7 @@ final class StudioModel {
 
     func open(_ take: Take, in library: TakeLibrary) async {
         self.take = take
+        self.library = library
         if leaving.isUp {
             // Back again, for example after the recorder covered this screen. What was stopped starts anew.
             leaving = StopSign()
@@ -62,8 +73,10 @@ final class StudioModel {
         // Listening goes on when the singer leaves, and its result is kept for the next time.
         let leaving = leaving
         if analysis == nil {
-            let heard = await library.analysis(of: take, audio: audio)
-            guard !leaving.isUp else { return }
+            let lead = lead
+            let heard = await library.analysis(of: take, audio: audio, lead: lead)
+            // Another track may lead by now, and then this belongs to the old one.
+            guard !leaving.isUp, self.audio == nil ? false : lead == self.lead else { return }
             analysis = heard
             song = library.store.song(of: take)
         }
@@ -71,18 +84,47 @@ final class StudioModel {
     }
 
     private func read(_ take: Take, _ store: TakeStore) async {
-        let leaving = leaving
+        let leaving = leaving, lead = take.leadTrack.flatMap { id in take.trackList.first { $0.id == id } }
         let opened = await Task.detached(priority: .userInitiated) { () -> (AudioSamples, Waveform, Mixer)? in
-            guard let audio = try? AudioImporter.read(store.audioURL(of: take)) else { return nil }
+            guard var audio = try? AudioImporter.read(store.audioURL(of: take)) else { return nil }
+            if let lead {
+                let sound = TrackSound.make(lead, recordings: TrackRoom.recordings(of: [lead], take, store, sampleRate: audio.sampleRate), sampleRate: audio.sampleRate).lead()
+                // An empty track would leave nothing to play.
+                audio.channels = [sound.isEmpty ? [Float](repeating: 0, count: Int(audio.sampleRate)) : sound]
+            }
             return (audio, Waveform(audio.voice(), sampleRate: audio.sampleRate), Mixer(lead: audio))
         }.value
         guard !leaving.isUp else { return }
         guard let (audio, outline, mixer) = opened else { phase = .unreadable; return }
+        self.lead = lead
         self.audio = audio
         waveform = outline
         plain = mixer
         load(mixer, nil, .solo)
+        updateTracks()
         phase = .ready
+    }
+
+    /// Another track leads now. Everything that came from the old one is made again.
+    private func switchLead() {
+        guard let take, let library else { return }
+        stop?.raise()
+        stop = nil
+        isSinging = false
+        (analysis, audio, shifter, arrangement, sounding, earlier) = (nil, nil, nil, nil, nil, nil)
+        lead = take.leadTrack.flatMap { id in take.trackList.first { $0.id == id } }
+        let wanted = lead
+        Task {
+            await read(take, library.store)
+            // It may have changed again while this one was read.
+            guard lead == wanted || self.take?.leadTrack == take.leadTrack else { return }
+            await open(self.take ?? take, in: library)
+        }
+    }
+
+    private func updateTracks() {
+        guard let take, let library, let audio, base != nil else { return }
+        tracks.update(take.trackList.filter { $0.id != take.leadTrack }, of: take, in: library.store, sampleRate: audio.sampleRate) { [weak self] in self?.join() }
     }
 
     /// The singer leaves. Nothing that nobody will hear is made any longer.
@@ -97,6 +139,9 @@ final class StudioModel {
     func update(_ take: Take) {
         let nudge = self.take?.chordChoice?.nudge
         self.take = take
+        let wantedLead = take.leadTrack.flatMap { id in take.trackList.first { $0.id == id } }
+        if phase == .ready, wantedLead?.id != lead?.id || wantedLead?.clips != lead?.clips { return switchLead() }
+        updateTracks()
         guard let audio, let analysis, let plain, !leaving.isUp else { player.set(controls); return }
         let sheet = ChordSheet(take, analysis, song: song)
         if sheet != chords { chords = sheet }
@@ -114,7 +159,7 @@ final class StudioModel {
         stop = nil
         isSinging = false
         guard let wanted else {
-            if mixer === plain { player.set(controls) } else { load(plain, nil, .solo) }
+            if base === plain { player.set(controls) } else { load(plain, nil, .solo) }
             return
         }
         if wanted == sounding {
@@ -154,27 +199,59 @@ final class StudioModel {
         take.styleID = soundingStyle.id
         take.adLibSeed = soundingStyle.voices.contains { $0.rule == .improvised } ? take.adLibSeed ?? 0 : nil
         take.beatbox = soundingStyle.voices.contains { $0.rule == .percussion } ? take.beatbox ?? "" : nil
-        return MixControls(take.strips, effects: [take.leadEffect, take.harmonyEffect])
+        // A track that was removed is silent at once.
+        let heard = tracks.order.map { id in take.trackList.first { $0.id == id } ?? Track(name: "", strip: Strip(level: 0)) }
+        return MixControls(take.strips, effects: [take.leadEffect, take.harmonyEffect], tracks: heard).looping(take.loop, sampleRate: mixer?.sampleRate ?? 44_100)
     }
 
     private func load(_ mixer: Mixer, _ arrangement: Arrangement?, _ style: Style) {
-        if let sounding, let old = self.mixer, waveform.duration < 180 { earlier = (sounding, soundingStyle, old) }
-        self.mixer = mixer
+        if let sounding, let old = base, waveform.duration < 180 { earlier = (sounding, soundingStyle, old) }
+        base = mixer
         sounding = arrangement
         soundingStyle = arrangement == nil ? .solo : style
         voices = arrangement?.plan ?? []
         leadLine = arrangement.flatMap { made in analysis.map { made.leadLine($0) } } ?? .still
+        join()
+    }
+
+    private func join() {
+        guard let base else { return }
+        let sounds = tracks.sounds
+        mixer = sounds.isEmpty ? base : base.with(sounds)
         play()
+    }
+
+    /// Seconds of the whole song, for the timeline.
+    var songLength: Double { max(1, take?.songLength(waveform.duration) ?? waveform.duration) }
+
+    /// Writes the voices that sound now as tracks of their own. Another track can lead then, and these stay (E09).
+    func keepVoices(in library: TakeLibrary) async {
+        guard let take, let base, !soundingStyle.voices.isEmpty else { return }
+        let parts = soundingStyle.voices, strips = Array(take.strips.dropFirst()), store = library.store, rate = base.sampleRate
+        guard take.trackList.count + parts.count <= Track.most else { library.problem = .tooManyTracks; return }
+        let made = await Task.detached(priority: .userInitiated) { () -> [Track]? in
+            var out: [Track] = []
+            for (i, part) in parts.enumerated() {
+                let voice = base.voice(i)
+                guard let new = try? store.newClip(of: take), (try? WAVFile.write(AudioSamples(sampleRate: rate, channels: [voice]), to: new.url)) != nil else { return nil }
+                out.append(Track(name: part.name, clips: [Clip(file: new.file, start: 0, length: Double(voice.count) / rate)], strip: i < strips.count ? strips[i] : part.strip, effect: take.harmonyEffect))
+            }
+            return out
+        }.value
+        guard let made else { library.problem = .notCopied; return }
+        library.change(take.id) { take in
+            for track in made { take.addTrack(track) }
+            take.styleID = Style.solo.id; take.adLibSeed = nil; take.beatbox = nil
+        }
     }
 
     /// Hands the mix to the player, with the song when it should play along.
     private func play() {
         guard let mixer else { return }
-        if isSongPlaying, let guide, let song {
-            player.load(GuideSound(mixer, song: guide, offset: song.place.offset + (take?.chordChoice?.nudge ?? 0)), controls)
-        } else {
-            player.load(mixer, controls)
-        }
+        var sound: any PlayableSound = mixer
+        if isSongPlaying, let guide, let song { sound = GuideSound(mixer, song: guide, offset: song.place.offset + (take?.chordChoice?.nudge ?? 0)) }
+        if isClicking, let take, let beats = beats(take) { sound = StudioSound(sound, beats: beats, isClicking: true) }
+        player.load(sound, controls)
     }
 
     // MARK: The song for the chords
