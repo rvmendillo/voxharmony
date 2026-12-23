@@ -1,0 +1,144 @@
+import Foundation
+
+/// Keeps takes on disk (AD-5, AD-10).
+///
+///     <root>/Takes/<id>/take.json      the document
+///     <root>/Takes/<id>/audio.<ext>    the recording
+///     <root>/Vocal-*.m4a, Imported-*   recordings that version 0.3.0 left; used where they are
+///
+/// Only `delete` ever removes a recording.
+public struct TakeStore: Sendable {
+    public enum Failure: Error, Equatable { case badPath(String), missingRecording }
+
+    public let root: URL
+    private var takesFolder: URL { root.appendingPathComponent("Takes", isDirectory: true) }
+
+    public init(root: URL) throws {
+        self.root = root
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Takes", isDirectory: true),
+                                                withIntermediateDirectories: true)
+    }
+
+    public func folder(of take: Take) -> URL {
+        takesFolder.appendingPathComponent(take.id.uuidString, isDirectory: true)
+    }
+
+    public func audioURL(of take: Take) throws -> URL {
+        let parts = take.audioPath.split(separator: "/", omittingEmptySubsequences: false)
+        guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
+            throw Failure.badPath(take.audioPath)
+        }
+        return root.appendingPathComponent(take.audioPath)
+    }
+
+    // MARK: Reading
+
+    /// Every take, newest first. Finds recordings without a document too, so nothing sung is ever hidden.
+    public func load() -> [Take] {
+        let files = FileManager.default
+        var takes: [Take] = []
+        for folder in (try? files.contentsOfDirectory(at: takesFolder, includingPropertiesForKeys: nil)) ?? [] {
+            if let take = readDocument(in: folder) ?? recover(from: folder) { takes.append(take) }
+        }
+        let known = Set(takes.map(\.audioPath))
+        for name in ((try? files.contentsOfDirectory(atPath: root.path)) ?? []).sorted() where !known.contains(name) {
+            if let take = adopt(name) { takes.append(take) }
+        }
+        return takes.sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+    }
+
+    private func readDocument(in folder: URL) -> Take? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("take.json")),
+              let take = try? Self.decoder.decode(Take.self, from: data),
+              take.id.uuidString == folder.lastPathComponent,
+              let audio = try? audioURL(of: take), FileManager.default.fileExists(atPath: audio.path) else { return nil }
+        return take
+    }
+
+    /// A folder with a recording but no readable document: the app was closed while recording, or the document is damaged.
+    private func recover(from folder: URL) -> Take? {
+        guard let id = UUID(uuidString: folder.lastPathComponent),
+              let audio = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))?
+                .first(where: { $0.deletingPathExtension().lastPathComponent == "audio" }),
+              size(of: audio) > 0 else { return nil }
+        if audio.pathExtension.lowercased() == "wav" { _ = try? WAVFile.repair(url: audio) }
+        return Take(id: id, name: "Recovered take", createdAt: created(audio), origin: .recorded,
+                    audioPath: "Takes/\(folder.lastPathComponent)/\(audio.lastPathComponent)")
+    }
+
+    /// A recording that 0.3.0 made. Its exports (`VoxHarmony-…`) are results, not takes.
+    private func adopt(_ name: String) -> Take? {
+        let url = root.appendingPathComponent(name)
+        let isRecording = name.hasPrefix("Vocal-")
+        guard isRecording || name.hasPrefix("Imported-"), size(of: url) > 0 else { return nil }
+        let stamp = isRecording ? Self.stamp(in: name) : nil
+        return Take(id: Self.stableID(for: name), name: isRecording ? "Earlier recording" : "Earlier import",
+                    createdAt: stamp ?? created(url), origin: isRecording ? .recorded : .imported, audioPath: name)
+    }
+
+    // MARK: Writing
+
+    /// Makes a folder for a new take. The caller puts the recording at the returned URL, then calls `save`.
+    public func prepare(name: String, origin: Take.Origin, fileExtension: String, now: Date = Date()) throws -> (take: Take, audio: URL) {
+        let id = UUID()
+        let take = Take(id: id, name: name, createdAt: now, origin: origin,
+                        audioPath: "Takes/\(id.uuidString)/audio.\(fileExtension)")
+        try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
+        return (take, try audioURL(of: take))
+    }
+
+    public func save(_ take: Take) throws {
+        guard FileManager.default.fileExists(atPath: try audioURL(of: take).path) else { throw Failure.missingRecording }
+        try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
+        try Self.encoder.encode(take).write(to: folder(of: take).appendingPathComponent("take.json"), options: .atomic)
+    }
+
+    /// Removes the recording with every file made from it. Call only after the singer has confirmed.
+    public func delete(_ take: Take) throws {
+        let files = FileManager.default
+        let audio = try audioURL(of: take)
+        if files.fileExists(atPath: audio.path) { try files.removeItem(at: audio) }
+        if files.fileExists(atPath: folder(of: take).path) { try files.removeItem(at: folder(of: take)) }
+    }
+
+    // MARK: Helpers
+
+    private func size(of url: URL) -> Int {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.intValue ?? 0
+    }
+
+    private func created(_ url: URL) -> Date {
+        let a = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (a?[.creationDate] as? Date) ?? (a?[.modificationDate] as? Date) ?? Date(timeIntervalSince1970: 0)
+    }
+
+    /// The time in `Vocal-20260904-025901.m4a`, in the device's time zone, as 0.3.0 wrote it.
+    static func stamp(in name: String) -> Date? {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyyMMdd-HHmmss"
+        return format.date(from: String(name.dropFirst("Vocal-".count).prefix(15)))
+    }
+
+    /// The same file always gets the same id, so an adopted take keeps its document.
+    static func stableID(for name: String) -> UUID {
+        var random = SeededRandom(string: name, salt: 0x0300)
+        let a = random.next(), b = random.next()
+        func byte(_ v: UInt64, _ i: Int) -> UInt8 { UInt8(truncatingIfNeeded: v >> (8 * UInt64(i))) }
+        return UUID(uuid: (byte(a, 0), byte(a, 1), byte(a, 2), byte(a, 3), byte(a, 4), byte(a, 5), byte(a, 6) & 0x0F | 0x80, byte(a, 7),
+                           byte(b, 0) & 0x3F | 0x80, byte(b, 1), byte(b, 2), byte(b, 3), byte(b, 4), byte(b, 5), byte(b, 6), byte(b, 7)))
+    }
+
+    static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
+        e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return e
+    }()
+
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+}

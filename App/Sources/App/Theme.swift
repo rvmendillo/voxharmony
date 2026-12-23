@@ -1,0 +1,79 @@
+import SwiftUI
+import UIKit
+
+/// The tokens of DESIGN.md.
+enum Theme {
+    static let surface = color(0xFFFFFF, dark: 0x17151F)
+    static let raised = color(0xF4F2FB, dark: 0x221F2E)
+    static let ink = color(0x1B1826, dark: 0xF4F2FB)
+    static let secondary = color(0x5D586E, dark: 0xB6B0C8)
+    static let indigo = color(0x4F46C8, dark: 0x8F88FF)
+    static let purple = color(0x8E3BC4, dark: 0xC98BF2)
+    static let lead = color(0x4F46C8, dark: 0xA9A3FF)
+    static let danger = color(0xC4271B, dark: 0xFF8A7F)
+    /// Behind white text, the same in light and dark.
+    static let button = Color(UIColor(rgb: 0x4F46C8))
+    static let stopButton = Color(UIColor(rgb: 0xC4271B))
+    static let brand = LinearGradient(colors: [Color(UIColor(rgb: 0x4F46C8)), Color(UIColor(rgb: 0x8E3BC4))],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    static let cardRadius: CGFloat = 22
+    static let controlRadius: CGFloat = 14
+
+    private static func color(_ light: UInt32, dark: UInt32) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
+    }
+}
+
+extension UIColor {
+    convenience init(rgb: UInt32) {
+        self.init(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+    }
+}
+
+/// A large button with an icon, for the main actions.
+struct MainButtonStyle: ButtonStyle {
+    var fill = Theme.button
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .opacity(configuration.isPressed ? 0.75 : isEnabled ? 1 : 0.45)
+            .contentShape(Rectangle())
+    }
+}
+
+/// The quieter partner of `MainButtonStyle`.
+struct SecondButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(Theme.indigo)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous).stroke(Theme.indigo.opacity(0.35)))
+            .opacity(configuration.isPressed ? 0.75 : isEnabled ? 1 : 0.45)
+            .contentShape(Rectangle())
+    }
+}
+
+enum Format {
+    /// 1:05
+    static func clock(_ seconds: Double) -> String {
+        let s = Int(max(0, seconds).rounded(.down))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// The same, for VoiceOver.
+    static func spoken(_ seconds: Double) -> String {
+        Duration.seconds(max(0, seconds).rounded()).formatted(.units(allowed: [.minutes, .seconds], width: .wide))
+    }
+}

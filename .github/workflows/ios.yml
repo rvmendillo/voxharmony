@@ -1,0 +1,145 @@
+# Tests the core on Linux, builds and tests the app on macOS, checks the IPA and publishes it as a test build.
+# The IPA is unsigned: no signing secret is used or needed.
+name: Build and test
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core and repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        with:
+          enable-cache: false
+      - run: swift --version
+      - run: scripts/check.sh
+
+  ipa:
+    name: Unsigned IPA
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Newest Xcode 26
+        run: |
+          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+      - run: xcodebuild -version && brew install xcodegen && xcodegen generate
+      - name: Archive
+        run: |
+          set -o pipefail
+          mkdir -p ci-out
+          xcodebuild archive -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VoxHarmony.xcarchive" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > ci-out/archive.log 2>&1 || { grep -E "error:|warning: .*App/|failed" ci-out/archive.log | sort -u | head -80; tail -n 30 ci-out/archive.log; exit 1; }
+          grep -E "warning: " ci-out/archive.log | grep -E "/App/|/VoxCore/" | sort -u | head -40 || true
+      - name: Package
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/VoxHarmony.xcarchive/Products/Applications/VoxHarmony.app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/ci-out/VoxHarmony-unsigned.ipa" Payload)
+          ls -l ci-out
+      - name: Check
+        run: |
+          version=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
+          python3 scripts/check_ipa.py ci-out/VoxHarmony-unsigned.ipa "$version"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: VoxHarmony-unsigned-ipa
+          path: ci-out/VoxHarmony-unsigned.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: archive-log
+          path: ci-out/archive.log
+          if-no-files-found: ignore
+
+  app:
+    name: App on ${{ matrix.device }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone 17 Pro
+            short: iphone
+          - device: iPad Air 11-inch (M4)
+            short: ipad
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Newest Xcode 26
+        run: |
+          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+      - run: xcodebuild -version && brew install xcodegen && xcodegen generate
+      - name: Start the simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+          id=$(xcrun simctl create "Test device" "${{ matrix.device }}" "$runtime")
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+      - name: Build
+        run: |
+          set -o pipefail
+          mkdir -p ci-out
+          xcodebuild build-for-testing -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
+            -destination "id=$SIMULATOR" -derivedDataPath build ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO \
+            > ci-out/build.log 2>&1 || { grep -E "error:" ci-out/build.log | sort -u | head -80; tail -n 30 ci-out/build.log; exit 1; }
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
+            -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath ci-out/Tests.xcresult -parallel-testing-enabled NO \
+            2>&1 | tee ci-out/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING"
+      - name: Pictures
+        if: always()
+        run: python3 scripts/export_screenshots.py ci-out/Tests.xcresult "ci-out/pictures"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: pictures-${{ matrix.short }}
+          path: |
+            ci-out/pictures
+            ci-out/*.log
+          if-no-files-found: ignore
+
+  publish:
+    name: Test build
+    needs: [core, ipa, app]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: VoxHarmony-unsigned-ipa
+      - name: Replace the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
+          {
+            echo "Test build of VoxHarmony Studio $version, build $GITHUB_RUN_NUMBER. Every check passed."
+            echo
+            echo "The IPA is unsigned. Sign it with your own certificate or sideloading tool. It replaces 0.3.0 and keeps its recordings."
+            echo
+            awk '/^## /{n++} n==1' CHANGELOG.md
+          } > notes.md
+          gh release delete nightly --yes --cleanup-tag || true
+          gh release create nightly VoxHarmony-unsigned.ipa --prerelease --target "$GITHUB_SHA" --title "Test build $version ($GITHUB_RUN_NUMBER)" --notes-file notes.md

@@ -1,0 +1,97 @@
+import XCTest
+
+/// Walks through the app as a singer would, and keeps a picture of every screen.
+@MainActor
+final class ScreenTests: XCTestCase {
+    override func setUp() async throws { continueAfterFailure = false }
+
+    override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
+
+    private func open(_ arguments: String...) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+
+    private func picture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")-\(name)"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testFirstLaunch() {
+        let app = open("-fresh")
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'by Rey'")).firstMatch.exists
+                      || app.otherElements.matching(NSPredicate(format: "label CONTAINS 'by Rey'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Sing something. Your takes appear here."].exists)
+        picture("takes-empty")
+    }
+
+    func testTakesAndStudio() {
+        let app = open("-demo")
+        let take = app.staticTexts["Mary Had a Little Lamb"].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Earlier recording"].exists, "recordings of 0.3.0 are listed")
+        picture("takes")
+        take.tap()
+        let play = app.buttons["play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 20))
+        play.tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
+        let time = app.staticTexts["time"]
+        let start = time.value as? String
+        let moved = expectation(for: NSPredicate { _, _ in (time.value as? String) != start }, evaluatedWith: nil)
+        wait(for: [moved], timeout: 10)
+        picture("studio")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        picture("studio-landscape")
+    }
+
+    func testRecording() {
+        let app = open("-fresh", "-demo-microphone")
+        app.buttons["record"].tap()
+        let stop = app.buttons["stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: stop)
+        wait(for: [ready], timeout: 10)
+        sleep(2)
+        picture("recorder")
+        stop.tap()
+        XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 20), "a finished recording opens in the Studio")
+    }
+
+    func testARefusedMicrophoneOffersSettings() {
+        let app = open("-fresh", "-refuse-microphone")
+        app.buttons["record"].tap()
+        XCTAssertTrue(app.buttons["Open Settings"].waitForExistence(timeout: 10))
+        picture("microphone-refused")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["import"].isEnabled)
+    }
+
+    func testRenameAndDelete() {
+        let app = open("-demo")
+        let take = app.staticTexts["Mary Had a Little Lamb"].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 20))
+        take.swipeLeft()
+        app.buttons["Rename"].tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText(" 2")
+        app.buttons["Save"].tap()
+        let renamed = app.staticTexts["Mary Had a Little Lamb 2"].firstMatch
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        renamed.swipeLeft()
+        app.buttons["Delete"].tap()
+        let confirm = app.buttons["Delete “Mary Had a Little Lamb 2”"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        picture("delete")
+        XCTAssertTrue(renamed.exists, "nothing is deleted before the singer confirms")
+        confirm.tap()
+        XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))
+    }
+}
