@@ -1,0 +1,51 @@
+# Epics in build order. Status lives in the plans beside each story.
+
+[[epic]]
+id = 1
+slug = "epic-studio-base"
+title = "Studio base"
+description = "A singer records or imports a take, plays it back and finds it again later, in the branded app. Every push produces an IPA that can be installed."
+covers = ["CAP-1"]
+
+[[epic]]
+id = 2
+slug = "epic-listening"
+title = "Listening"
+description = "A singer sees the notes they sang, by name and in solfège, with the key and the tempo, and can correct both."
+covers = ["CAP-2"]
+okrs = ["OKR-4", "OKR-5", "OKR-7"]
+after = [{ epic = 1, needs = "takes to analyse" }]
+
+[[epic]]
+id = 3
+slug = "epic-your-voice-in-harmony"
+title = "Your voice in harmony"
+description = "A singer hears the melody with harmonies in their own voice, balances the voices and shares the result."
+covers = ["CAP-3", "CAP-4", "CAP-5"]
+okrs = ["OKR-1", "OKR-2", "OKR-3", "OKR-7"]
+after = [{ epic = 2, needs = "sung notes, tuning and key" }]
+
+[[epic]]
+id = 4
+slug = "epic-chords"
+title = "Chords"
+description = "A singer sees chords for the melody, corrects them, or takes them from the real song. The harmony follows the chords."
+covers = ["CAP-6"]
+okrs = ["OKR-6"]
+after = [{ epic = 3, needs = "the harmony planner" }]
+
+[[epic]]
+id = 5
+slug = "epic-styles"
+title = "Styles"
+description = "A singer chooses among ten styles, four of them learned from the owner's samples, and can add improvised jazz lines."
+covers = ["CAP-3", "CAP-7"]
+after = [{ epic = 4, needs = "the chord lane" }]
+
+[[epic]]
+id = 6
+slug = "epic-release"
+title = "Release 1.0"
+description = "The app works on every iPhone and iPad size, with VoiceOver and large text, and comes with a guide. Version 1.0.0 is published as an IPA."
+covers = ["CAP-8"]
+after = [{ epic = 5, needs = "every style" }]

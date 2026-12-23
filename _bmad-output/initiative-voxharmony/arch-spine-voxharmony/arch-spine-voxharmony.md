@@ -1,0 +1,211 @@
+---
+title: "VoxHarmony Studio architecture spine"
+template: arch-spine
+status: final
+created: 2026-12-23
+updated: 2026-12-23
+sources:
+  - ../prd-voxharmony/prd-voxharmony.md
+  - "github.com/rvmendillo/maichart, MaiCore (branch claude/happy-goodall-mhg8ol, commit 5c3fe04)"
+  - "github.com/rvmendillo/portfolio, ios/VoiceHarmony"
+---
+
+# VoxHarmony Studio architecture spine
+
+## Table of Contents
+
+- [Context and inherited invariants](#context-and-inherited-invariants)
+- [Coupling radar](#coupling-radar)
+- [Design paradigm and boundaries](#design-paradigm-and-boundaries)
+- [AI and probabilistic boundaries](#ai-and-probabilistic-boundaries)
+- [Invariants and decisions](#invariants-and-decisions)
+- [Consistency conventions](#consistency-conventions)
+- [Stack](#stack)
+- [Structural seed and operations](#structural-seed-and-operations)
+- [Capability map](#capability-map)
+- [Explicitly deferred decisions](#explicitly-deferred-decisions)
+
+## Context and inherited invariants
+
+The [PRD](../prd-voxharmony/prd-voxharmony.md) sets nine invariants. The ones that shape the code are own voice (INV-1), on the device (INV-2), one choice per note (INV-4), heard is exported (INV-5) and the singer decides (INV-6). Its tightest numbers are vowel colour within 10 % passable and 8 % good (OKR-1), delay within 2 ms and 1 ms (OKR-2) and pitch within 10 and 5 cents (OKR-3).
+
+The [constitution](../../../.specify/memory/constitution.md) adds two rules for the code: logic lives in a package without Apple-only code, and tests make their own voices.
+
+## Coupling radar
+
+- Key, tempo and chords are used by the note view, the planner and the jazz lines. One `Take` document holds the value in use, whether estimated or chosen (AD-5, AD-7).
+- Every epic draws or renders against time. There is one clock (AD-2).
+- Four epics change what is heard. All of them end in the same planner output and the same renderer (AD-4, AD-6).
+
+## Design paradigm and boundaries
+
+A pure core with a thin app around it. `VoxCore` is a set of functions from values to values: samples in, analysis, arrangement and samples out. The app owns time, files, the microphone, the speaker and the screen.
+
+```mermaid
+flowchart LR
+  Mic[Microphone or file] --> App
+  subgraph App[App target: SwiftUI, AVFoundation, Core ML]
+    Library[Take library] --> Studio[Studio model]
+    Studio --> Player[Player]
+  end
+  Studio -->|samples, note events| Core
+  subgraph Core[VoxCore: Foundation only]
+    Listen --> Chords --> Harmony --> Voice
+    Music[Music theory] --> Listen & Chords & Harmony
+    DSP --> Listen & Voice
+  end
+  Voice -->|stems, mixed blocks| Player
+```
+
+Arrows point the way data moves. `VoxCore` never imports the app or an Apple framework.
+
+## AI and probabilistic boundaries
+
+Basic Pitch is the only learned model. It proposes note events with onsets. It never decides alone:
+
+- Pitch comes from VoxCore's own tracker. Basic Pitch adds onsets for repeated notes and tells when several voices sound at once.
+- If the model fails to load or run, the analysis continues without it (E02-REQ-08).
+- Key, tempo and chords are estimates with a confidence and alternatives, and the singer's choice always wins (AD-7).
+- Quality gates are the OKR-4, OKR-5 and OKR-6 tests. They run on every push and need no model, because CI on Linux has none.
+
+## Invariants and decisions
+
+### AD-1 — A core without Apple frameworks
+
+- **Binds:** all
+- **Prevents:** musical logic that can only be checked on a Mac.
+- **Rule:** `VoxCore` imports only Foundation. Anything that needs AVFoundation, Core ML or UIKit sits in the app and passes plain values.
+- **Why:** the builder has no Mac; the core must be testable on Linux.
+
+### AD-2 — One clock
+
+- **Binds:** all
+- **Prevents:** voices, notes and chords that drift apart.
+- **Rule:** time is seconds from the first sample of the take. Every stem has the take's sample rate and length. A sample index is `round(time * sampleRate)`.
+
+### AD-3 — One pitch space
+
+- **Binds:** E02, E03, E04, E05
+- **Prevents:** harmonies tuned to a piano while the singer is not.
+- **Rule:** pitch is a MIDI number, with fractions, where 69 is 440 Hz. A sung note is a whole number after the take's tuning is removed. A harmony sounds at the lead's own pitch moved by the planned interval, so the singer's tuning and vibrato carry over.
+
+### AD-4 — One planner output
+
+- **Binds:** E03, E04, E05
+- **Prevents:** each style bringing its own renderer.
+- **Rule:** every style, jazz lines included, produces the same thing: for each voice, a list of planned notes with start, end, lead pitch and target pitch. The renderer knows nothing about keys, chords or styles.
+
+### AD-5 — The take document is the truth
+
+- **Binds:** all
+- **Prevents:** choices lost on restart, and stale renders shown as current.
+- **Rule:** `Take` is a versioned Codable document with the singer's choices and the analysis. Stems are a cache keyed by what they were made from. Rendering is a pure function of the recording and the document.
+
+### AD-6 — One mixer
+
+- **Binds:** E03, E05
+- **Prevents:** an export that differs from the preview.
+- **Rule:** the audio callback and the exporter call the same `Mixer`. Inside the callback there is no allocation, lock, file or Objective-C call.
+- **Why:** INV-5.
+
+### AD-7 — Chosen beats estimated
+
+- **Binds:** E02, E04
+- **Prevents:** a new analysis wiping the singer's correction.
+- **Rule:** each estimated value is stored next to an optional chosen value. Code reads the chosen one first. Re-analysis writes only estimates.
+
+### AD-8 — Randomness has a seed
+
+- **Binds:** E03, E05
+- **Prevents:** a different sound each time the same take is opened.
+- **Rule:** humanising and improvisation draw only from `SeededRandom`, with a seed kept in the take. Re-roll stores a new seed.
+
+### AD-9 — Voices are shifted pitch by pitch period
+
+- **Binds:** E03, E05
+- **Prevents:** vowel colour that moves with pitch (OKR-1) and delay (OKR-2).
+- **Rule:** a voice is made by TD-PSOLA: mark every pitch period of the lead, then lay the same periods down again at the planned spacing. Sounds without a clear pitch are copied, not shifted.
+- **Why:** checked with Praat on a synthetic vowel from −12 to +12 semitones: pitch within 1 cent, first two formants within 8 %.
+
+### AD-10 — The 0.3.0 folder is a guest
+
+- **Binds:** E01, E06
+- **Prevents:** losing recordings when 1.0 replaces 0.3.0.
+- **Rule:** new takes live in `Documents/VoxHarmony/Takes/<id>/`. Files that 0.3.0 left in `Documents/VoxHarmony/` are listed as takes where they are, never moved, and deleted only when the singer deletes that take.
+
+### AD-11 — No third-party packages
+
+- **Binds:** all
+- **Prevents:** licence and supply surprises in an app that handles private singing.
+- **Rule:** the app links Apple frameworks and `VoxCore` only. The Basic Pitch model is vendored with its licence.
+
+## Consistency conventions
+
+| Concern | Convention |
+|---|---|
+| Names | Types and files share a name. The PRD's nouns are used as written: `Take`, `SungNote`, `Key`, `Chord`, `Style`, `Voice`, `Stem` |
+| Intervals | Whole semitones, positive upwards |
+| Voices | Up to four per style, in the order shown, `voice-1` to `voice-4` |
+| Pan and level | Pan −1 (left) to 1 (right), constant power. Levels are linear gains; the screen shows percent |
+| Errors | `VoxCore` returns empty results or throws typed errors. The app turns them into the sentences in `EXPERIENCE.md#state-patterns` |
+| Threads | Analysis and rendering run off the main actor and can be cancelled. The screen state is `@Observable` on the main actor |
+| Dates and ids | ISO 8601, UUID |
+| Text | All user-facing text sits in the views and is written in English |
+
+## Stack
+
+| Name | Version |
+|---|---|
+| Swift | tools 5.9, language mode 5; tested with 6.1.2 on Linux and the Xcode toolchain on macOS |
+| Xcode | newest 26.x on the `macos-26` image (26.6 on 2026-12-23) |
+| iOS | 17.0 and later |
+| XcodeGen | current Homebrew release |
+| Basic Pitch | `nmp` Core ML model, Apache-2.0, as vendored in maichart |
+| OpenSpec | 2.4.1 |
+
+## Structural seed and operations
+
+```
+VoxCore/
+  Package.swift
+  Sources/VoxCore/
+    Audio/     AudioSamples, WAVFile
+    DSP/       FFT, Spectral
+    Music/     Key, Scale, Chord, Solfege
+    Listen/    PitchTracker, Tuning, NoteFinder, BasicPitch, KeyFinder, BeatFinder
+    Chords/    MelodyChords, SongChords, SongAligner
+    Harmony/   Style, HarmonyPlanner, JazzLine
+    Voice/     PeriodMarks, VoiceShifter, Humanizer, Mixer
+    Take/      Take, the document
+  Sources/voxcli/        analyse and render a WAV from the command line
+  Tests/VoxCoreTests/    includes SyntheticVoice
+App/
+  Sources/   App, Takes, Studio, Audio, Support
+  Models/    NMPModel.mlpackage
+  Resources/ Assets.xcassets, Licenses
+  Tests/, UITests/
+project.yml, scripts/, .github/workflows/ios.yml
+```
+
+There is no server and no metered cost. Delivery is an unsigned IPA from GitHub Actions: a Linux job tests `VoxCore` and the repository, then a macOS job builds, tests, takes screenshots and checks the IPA. A passing push updates one pre-release, `nightly`. The owner signs and installs it.
+
+Before a release, `scripts/check.sh` and CI are green, the OKR tests are at least passable, and the owner has gone through the listening checklist.
+
+## Capability map
+
+| Epic | Lives in | Governed by |
+|---|---|---|
+| E01 Studio base | `Audio/`, `Take/`, `App/Takes`, `App/Audio` | AD-1, AD-2, AD-5, AD-10, AD-11 |
+| E02 Listening | `Listen/`, `Music/`, `App/Studio` | AD-2, AD-3, AD-7 |
+| E03 Your voice in harmony | `Harmony/`, `Voice/`, `App/Audio` | AD-3, AD-4, AD-6, AD-8, AD-9 |
+| E04 Chords | `Chords/`, `App/Studio` | AD-2, AD-7 |
+| E05 Styles | `Harmony/` | AD-4, AD-8 |
+| E06 Release 1.0 | `App/`, `docs/` | AD-10, AD-11 |
+
+## Explicitly deferred decisions
+
+| Decision | Owner | Revisit when |
+|---|---|---|
+| How notes, keys and chords are scored | E02, E04 | their tests miss a passable band |
+| How much each voice is humanised | E03 | the owner has listened (OQ-1) |
+| Signing and TestFlight | the owner | the owner wants installs without a sideloading tool |

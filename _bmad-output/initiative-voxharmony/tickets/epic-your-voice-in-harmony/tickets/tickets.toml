@@ -1,0 +1,32 @@
+# Stories of epic-your-voice-in-harmony in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer hears harmonies in their own voice"
+description = "Tapping a style plays the melody with harmony voices made from the same recording, in tune, in time and with the same vowels."
+verify = "Render the demo take with Pop + Pentatonic and measure the voices with Praat: pitch, formants and delay are inside the limits."
+covers = ["E03-REQ-01", "E03-REQ-02", "E03-REQ-03", "E03-REQ-04", "E03-REQ-05", "E03-REQ-06", "E03-REQ-07", "E03-REQ-08", "E03-REQ-09", "E03-REQ-10", "E03-REQ-11", "E03-REQ-12"]
+okrs = ["OKR-1", "OKR-2", "OKR-3", "OKR-7"]
+invariants = ["INV-1", "INV-4", "INV-5", "INV-7", "INV-8"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#studio", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-3, AD-4, AD-8, AD-9)"]
+after = ["2.2"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A singer balances the voices and shares the result"
+description = "Each voice has a level, a pan, mute and solo that work while playing. The result leaves the app as M4A, WAV or stems."
+verify = "Export the demo take as WAV and compare it with the preview render: every sample is equal."
+covers = ["E03-REQ-13", "E03-REQ-14", "E03-REQ-15", "E03-REQ-16", "E03-REQ-17", "E03-REQ-18"]
+invariants = ["INV-1", "INV-4", "INV-5", "INV-7", "INV-8"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-5, AD-6)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

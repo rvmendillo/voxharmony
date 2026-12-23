@@ -1,0 +1,31 @@
+# Stories of epic-styles in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer uses the styles learned from the samples"
+description = "Acapella Triad, Choir Stack, Open Tides, Pentatonic Parallel and Wide Halo join the style list and follow the chords."
+verify = "Render the demo take in each style: the interval table printed by voxcli matches the measured table."
+covers = ["E05-REQ-01", "E05-REQ-02", "E05-REQ-03", "E05-REQ-04", "E05-REQ-05", "E05-REQ-06"]
+invariants = ["INV-1", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-4, AD-8)"]
+after = ["4.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A singer adds jazz colour and improvised lines"
+description = "Jazz Color and Pop + Jazz sing chord colours, and held notes grow improvised runs that the singer can re-roll."
+verify = "Tap Re-roll twice on the demo take: the line changes both times and every run ends on a chord note."
+covers = ["E05-REQ-07", "E05-REQ-08", "E05-REQ-09", "E05-REQ-10", "E05-REQ-11"]
+invariants = ["INV-1", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#key-flows", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-4, AD-8)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

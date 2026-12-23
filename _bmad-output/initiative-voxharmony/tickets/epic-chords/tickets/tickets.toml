@@ -1,0 +1,32 @@
+# Stories of epic-chords in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer gets chords from the melody alone"
+description = "The Studio proposes three progressions for the melody. The singer picks one, replaces single chords, and the harmony follows."
+verify = "In the demo take, replace one chord and play: only the harmony under that chord changes."
+covers = ["E04-REQ-01", "E04-REQ-02", "E04-REQ-03", "E04-REQ-04", "E04-REQ-05", "E04-REQ-06"]
+okrs = ["OKR-6"]
+invariants = ["INV-4", "INV-6"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#studio", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-2, AD-4, AD-7)"]
+after = ["3.2"]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A singer takes the chords from the real song"
+description = "The singer imports the song. The app lines it up with the take, reads its chords and beat, and uses them for the harmony."
+verify = "Import a synthetic song that contains the demo vocal 2.5 seconds later: the chords land on the right notes."
+covers = ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11"]
+invariants = ["INV-4", "INV-6"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#key-flows", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-2, AD-7)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

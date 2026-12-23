@@ -1,0 +1,16 @@
+# Stories of epic-studio-base in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer keeps takes in the app"
+description = "A singer records or imports a take, plays, renames and deletes it, and sees the recordings of 0.3.0. The build comes out of this repository as an installable IPA."
+verify = "In the simulator, import a file, play it, rename it, restart the app and find it under the new name. Download the IPA from the CI run and list its contents."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13"]
+invariants = ["INV-2", "INV-3", "INV-9"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#information-architecture", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#state-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-1, AD-2, AD-5, AD-10, AD-11)"]
+after = []
+hitl = false
+risk = "medium"
+refine = true
