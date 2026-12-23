@@ -84,16 +84,24 @@ enum AudioImporter {
     }
 
     /// Decodes a recording for listening and analysis.
-    static func read(_ url: URL) throws -> AudioSamples {
+    ///
+    /// Reads in blocks, so the sound is in memory only once, and stops after `longest` seconds. Version 0.3.0 set no limit.
+    static func read(_ url: URL, longest: Double = TakeLibrary.longestTake) throws -> AudioSamples {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
-        guard file.length > 0, let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)) else {
-            throw Failure.noSound
+        guard let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 65_536) else { throw Failure.noSound }
+        let most = Int(min(Double(file.length), longest * format.sampleRate))
+        var channels = [[Float]](repeating: [], count: Int(min(2, format.channelCount)))
+        for c in channels.indices { channels[c].reserveCapacity(most) }
+        while channels[0].count < most {
+            do { try file.read(into: block, frameCount: AVAudioFrameCount(min(65_536, most - channels[0].count))) } catch {
+                if channels[0].isEmpty { throw error }
+                break // the end of a damaged file: what came before still counts
+            }
+            guard block.frameLength > 0, let data = block.floatChannelData else { break }
+            for c in channels.indices { channels[c].append(contentsOf: UnsafeBufferPointer(start: data[c], count: Int(block.frameLength))) }
         }
-        try file.read(into: block)
-        guard block.frameLength > 0, let data = block.floatChannelData else { throw Failure.noSound }
-        return AudioSamples(sampleRate: format.sampleRate, channels: (0..<Int(min(2, format.channelCount))).map {
-            Array(UnsafeBufferPointer(start: data[$0], count: Int(block.frameLength)))
-        })
+        guard !channels[0].isEmpty else { throw Failure.noSound }
+        return AudioSamples(sampleRate: format.sampleRate, channels: channels)
     }
 }

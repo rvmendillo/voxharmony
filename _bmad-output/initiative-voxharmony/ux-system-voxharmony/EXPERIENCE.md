@@ -56,7 +56,7 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 |---|---|
 | Record button | Asks for the microphone the first time. While recording, Stop is the only action |
 | Import | Accepts any audio or video file the system can read. Copies the sound and leaves the original alone |
-| Take row | Opens the take. Swipe or context menu to rename, share the original, delete |
+| Take row | Opens the take. Swipe or context menu to rename and delete. The original is shared from the Studio or the context menu |
 | Key chip | Shows the key in use. A lock symbol means the singer chose it |
 | Tempo chip | Shows beats per minute. "Free" when the app is not sure of a beat |
 | Chord chip | Tap to see the three best chords for that spot, then every chord in the key, then any chord |
@@ -78,7 +78,11 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 | Several voices heard | Studio | A note above the chips. Nothing is blocked |
 | No melody found | Studio | An explanation and Play for the original. Styles are off |
 | Unsure key or chord | Studio | The confidence in words and numbers, dotted outline |
-| Recording interrupted | Recorder | The sound so far is kept as a take, with "Recording stopped by a call or another app." |
+| Recording interrupted | Takes, once the recorder has closed | The sound so far is kept as a take, with "Recording stopped by a call or another app." |
+| Ten minutes recorded | Takes, once the recorder has closed | Recording stops there and the take is kept |
+| File longer than ten minutes | Takes | Nothing is added; the singer is asked for a shorter part |
+| No space for an import | Takes | "The sound could not be copied. Check the space on this device." |
+| Sound cannot start | Studio | "Another app or a call may be using it. Try again in a moment." |
 | File cannot be read | Takes | "That file has no sound VoxHarmony can read." |
 | Storage full | Export | "Not enough space on this device." No partial file is left |
 

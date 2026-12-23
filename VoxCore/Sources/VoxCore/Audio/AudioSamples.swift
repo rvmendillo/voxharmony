@@ -16,24 +16,6 @@ public struct AudioSamples: Equatable, Sendable {
         self.channels = Array(repeating: [Float](repeating: 0, count: frames), count: channelCount)
     }
 
-    public init(sampleRate: Double, interleaved: [Float], channelCount: Int) {
-        self.sampleRate = sampleRate
-        let frames = channelCount > 0 ? interleaved.count / channelCount : 0
-        var chans = Array(repeating: [Float](repeating: 0, count: frames), count: channelCount)
-        interleaved.withUnsafeBufferPointer { src in
-            for c in 0..<channelCount {
-                chans[c].withUnsafeMutableBufferPointer { dst in
-                    var i = c
-                    for f in 0..<frames {
-                        dst[f] = src[i]
-                        i += channelCount
-                    }
-                }
-            }
-        }
-        self.channels = chans
-    }
-
     public var channelCount: Int { channels.count }
     public var frameCount: Int { channels.first?.count ?? 0 }
     public var duration: Double { sampleRate > 0 ? Double(frameCount) / sampleRate : 0 }
@@ -54,23 +36,6 @@ public struct AudioSamples: Equatable, Sendable {
         return out
     }
 
-    public func interleaved() -> [Float] {
-        let n = frameCount, c = channelCount
-        var out = [Float](repeating: 0, count: n * c)
-        out.withUnsafeMutableBufferPointer { dst in
-            for ci in 0..<c {
-                channels[ci].withUnsafeBufferPointer { src in
-                    var j = ci
-                    for f in 0..<n {
-                        dst[j] = src[f]
-                        j += c
-                    }
-                }
-            }
-        }
-        return out
-    }
-
     public var peak: Float {
         var p: Float = 0
         for ch in channels { for v in ch { let a = abs(v); if a > p { p = a } } }
@@ -82,20 +47,6 @@ public struct AudioSamples: Equatable, Sendable {
         var n = 0
         for ch in channels { for v in ch { s += Double(v) * Double(v) }; n += ch.count }
         return n > 0 ? Float((s / Double(n)).squareRoot()) : 0
-    }
-
-    /// Returns a copy with `frames` of silence prepended (positive) or frames removed from the start (negative).
-    public func shifted(byFrames frames: Int) -> AudioSamples {
-        var out = self
-        for c in 0..<channelCount {
-            if frames >= 0 {
-                out.channels[c] = [Float](repeating: 0, count: frames) + channels[c]
-            } else {
-                let k = min(-frames, channels[c].count)
-                out.channels[c] = Array(channels[c][k...])
-            }
-        }
-        return out
     }
 
     public mutating func applyGain(_ g: Float) {
@@ -118,16 +69,5 @@ public struct AudioSamples: Equatable, Sendable {
         if channelCount == 1 { return AudioSamples(sampleRate: sampleRate, channels: [channels[0], channels[0]]) }
         let m = mono()
         return AudioSamples(sampleRate: sampleRate, channels: [m, m])
-    }
-
-    /// Number of leading frames whose absolute value on every channel stays below `threshold`.
-    public func leadingSilenceFrames(threshold: Float = 0.0005) -> Int {
-        let n = frameCount
-        var i = 0
-        while i < n {
-            for ch in channels where abs(ch[i]) > threshold { return i }
-            i += 1
-        }
-        return n
     }
 }

@@ -24,7 +24,16 @@ __pycache__/
 *.m4a
 *.mp3
 *.mp4
+*.mov
 *.wav
 *.caf
 *.aac
+*.aif
+*.aiff
+*.amr
 *.flac
+*.ogg
+*.opus
+*.webm
+*.wma
+*.mkv

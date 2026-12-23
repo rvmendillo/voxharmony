@@ -9,6 +9,7 @@ struct Problem: Equatable {
 
     static let noSound = Problem(title: "Nothing imported", message: "That file has no sound VoxHarmony can read.")
     static let tooLong = Problem(title: "Nothing imported", message: "VoxHarmony works with takes of up to 10 minutes. Import a shorter part.")
+    static let notCopied = Problem(title: "Nothing imported", message: "The sound could not be copied. Check the space on this device.")
     static let notSaved = Problem(title: "Not saved", message: "The change could not be saved. Check the space on this device.")
     static let notDeleted = Problem(title: "Not deleted", message: "The take could not be deleted. Try again.")
     static let interrupted = Problem(title: "Recording kept", message: "Recording stopped by a call or another app. The take so far is in your list.")
@@ -22,7 +23,8 @@ final class TakeLibrary {
     nonisolated static let longestTake = 600.0
 
     private(set) var takes: [Take] = []
-    private(set) var isImporting = false
+    private var importing = 0
+    var isImporting: Bool { importing > 0 }
     var selection: Take.ID?
     var problem: Problem?
     let store: TakeStore
@@ -53,16 +55,17 @@ final class TakeLibrary {
     }
 
     func importFile(_ url: URL) async {
-        guard !isImporting else { return }
-        isImporting = true
-        defer { isImporting = false }
+        importing += 1
+        defer { importing -= 1 }
         do {
             let store = store
             add(try await Task.detached(priority: .userInitiated) { try await AudioImporter.importFile(url, into: store) }.value)
         } catch AudioImporter.Failure.tooLong {
             problem = .tooLong
-        } catch {
+        } catch AudioImporter.Failure.noSound {
             problem = .noSound
+        } catch {
+            problem = .notCopied
         }
     }
 

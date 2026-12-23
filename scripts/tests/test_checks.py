@@ -38,8 +38,11 @@ class Repository(unittest.TestCase):
     def test_audio_is_found_by_name_and_by_content(self):
         self.write("take.m4a", b"")
         self.write("Tests/data.bin", b"RIFF\0\0\0\0WAVEfmt ")
+        self.write("raw", b"\xff\xf1\x50\x80")
+        self.write("memo.amr", b"#!AMR\n")
         self.assertIn("take.m4a: an audio file", self.found())
-        self.assertIn("Tests/data.bin: an audio file", self.found())
+        for name in ("Tests/data.bin", "raw", "memo.amr"):
+            self.assertIn(f"{name}: an audio file", self.found())
 
     def test_apple_frameworks_stay_out_of_the_core(self):
         self.write("VoxCore/Sources/VoxCore/A.swift", "import Foundation\n@preconcurrency import AVFoundation\n")
@@ -90,6 +93,9 @@ class Package(unittest.TestCase):
 
     def test_audio_inside_is_refused(self):
         self.assertIn("audio file", self.ipa(extra={"song.mp3": b"x"}))
+
+    def test_the_test_voice_is_refused(self):
+        self.assertIn("test voice", self.ipa(extra={"VoxHarmony": struct.pack("<II", 0xFEEDFACF, 0x0100000C) + b"...SyntheticVoice..."}))
 
 
 if __name__ == "__main__":

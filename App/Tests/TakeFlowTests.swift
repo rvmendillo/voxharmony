@@ -28,12 +28,46 @@ final class TakeFlowTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertGreaterThan(session.time, 1)
         XCTAssertGreaterThan(session.levels.count, 2)
+        let sungFor = microphone.time
         session.stop()
         guard case .finished(let take, nil) = session.phase else { return XCTFail("\(session.phase)") }
         XCTAssertEqual(store.load(), [take])
+        XCTAssertEqual(try XCTUnwrap(take.duration), sungFor, accuracy: 0.5, "as long as the singing, at ten times the speed")
         let audio = try AudioImporter.read(store.audioURL(of: take))
         XCTAssertEqual(audio.duration, try XCTUnwrap(take.duration), accuracy: 0.01)
-        XCTAssertGreaterThan(audio.rms, 0.05, "the take holds the sung sound")
+        for (heard, sung) in zip(audio.channels[0], microphone.voice.channels[0]) { XCTAssertEqual(heard, sung, accuracy: 1e-5) }
+    }
+
+    /// The system can end a recorder by force. Its file then says that it holds nothing, which is not true.
+    func testARecorderThatBreaksOffLosesNothing() async throws {
+        let microphone = DemoMicrophone()
+        microphone.speed = 10
+        microphone.breaksAfter = 2
+        let session = RecordingSession(store: store, microphone: microphone)
+        await session.start()
+        for _ in 0..<40 where session.phase == .recording { try await Task.sleep(for: .milliseconds(25)) }
+        guard case .finished(let take, let reason) = session.phase else { return XCTFail("\(session.phase)") }
+        XCTAssertEqual(reason, .interrupted)
+        XCTAssertEqual(try XCTUnwrap(take.duration), 2, accuracy: 0.01)
+        XCTAssertEqual(try AudioImporter.read(store.audioURL(of: take)).duration, 2, accuracy: 0.01)
+    }
+
+    func testRecordingPausesThePlayer() async throws {
+        let player = TakePlayer(engine: try offlineEngine())
+        player.load(RecordedSound(tone))
+        player.play()
+        XCTAssertTrue(player.isPlaying)
+        let session = RecordingSession(store: store, microphone: DemoMicrophone())
+        await session.start()
+        XCTAssertFalse(player.isPlaying, "or it would sing into the new take")
+        session.stop()
+    }
+
+    private func offlineEngine(_ rate: Double = 44_100) throws -> AVAudioEngine {
+        let engine = AVAudioEngine()
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4_096)
+        return engine
     }
 
     func testACallKeepsWhatWasSung() async throws {
@@ -89,12 +123,35 @@ final class TakeFlowTests: XCTestCase {
         try file.write(from: block)
     }
 
-    /// A movie file whose only track is the sound of an M4A file.
-    private func writeMovie(from m4a: URL, to url: URL) async throws {
-        let source = AVURLAsset(url: m4a)
-        let export = try XCTUnwrap(AVAssetExportSession(asset: source, presetName: AVAssetExportPresetPassthrough))
+    /// A video of ten grey pictures with the sound of an M4A file.
+    private func writeVideo(from m4a: URL, to url: URL) async throws {
+        let silent = folder.appendingPathComponent("pictures.mp4")
+        let writer = try AVAssetWriter(outputURL: silent, fileType: .mp4)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64])
+        let pictures = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
+        writer.add(input)
+        XCTAssertTrue(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        var picture: CVPixelBuffer?
+        CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &picture)
+        for k in 0..<10 {
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            XCTAssertTrue(pictures.append(try XCTUnwrap(picture), withPresentationTime: CMTime(value: Int64(k), timescale: 5)))
+        }
+        input.markAsFinished()
+        writer.endSession(atSourceTime: CMTime(value: 10, timescale: 5))
+        await writer.finishWriting()
+
+        let both = AVMutableComposition()
+        for (file, type) in [(silent, AVMediaType.video), (m4a, .audio)] {
+            let asset = AVURLAsset(url: file)
+            let track = try XCTUnwrap(try await asset.loadTracks(withMediaType: type).first)
+            let range = try await track.load(.timeRange)
+            try both.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(range, of: track, at: .zero)
+        }
+        let export = try XCTUnwrap(AVAssetExportSession(asset: both, presetName: AVAssetExportPresetPassthrough))
         export.outputURL = url
-        export.outputFileType = .mov
+        export.outputFileType = .mp4
         await export.export()
         XCTAssertEqual(export.status, .completed, "\(String(describing: export.error))")
     }
@@ -107,10 +164,10 @@ final class TakeFlowTests: XCTestCase {
 
     func testSoundIsImportedFromAudioAndVideo() async throws {
         let wav = folder.appendingPathComponent("My idea.wav"), m4a = folder.appendingPathComponent("My idea.m4a"),
-            movie = folder.appendingPathComponent("My idea.mov")
+            movie = folder.appendingPathComponent("My idea.mp4")
         try WAVFile.write(tone, to: wav)
         try writeM4A(tone, to: m4a)
-        try await writeMovie(from: m4a, to: movie)
+        try await writeVideo(from: m4a, to: movie)
         for url in [wav, m4a, movie] {
             let take = try await AudioImporter.importFile(url, into: store)
             XCTAssertEqual(take.name, "My idea")
@@ -120,7 +177,20 @@ final class TakeFlowTests: XCTestCase {
             XCTAssertEqual(pitch(audio), 440, accuracy: 3, url.lastPathComponent)
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "the original is left alone")
         }
-        XCTAssertEqual(store.load().count, 3)
+        let takes = store.load()
+        XCTAssertEqual(takes.count, 3)
+        XCTAssertEqual(Set(takes.map { URL(fileURLWithPath: $0.audioPath).pathExtension }), ["wav", "m4a"], "no pictures are kept from a video")
+    }
+
+    func testTwoFilesOpenedTogetherAreBothImported() async throws {
+        let a = folder.appendingPathComponent("a.wav"), b = folder.appendingPathComponent("b.wav")
+        for url in [a, b] { try WAVFile.write(tone, to: url) }
+        let library = TakeLibrary(store: store)
+        async let first: Void = library.importFile(a)
+        async let second: Void = library.importFile(b)
+        _ = await (first, second)
+        XCTAssertEqual(Set(library.takes.map(\.name)), ["a", "b"])
+        XCTAssertFalse(library.isImporting)
     }
 
     func testAFileWithoutSoundAddsNothing() async throws {
@@ -173,9 +243,7 @@ final class TakeFlowTests: XCTestCase {
         // The sample value tells its own time: 0 at the start, 1 at two seconds.
         let samples = (0..<88_200).map { (n: Int) -> Float in Float(n) / 88_200 }
         let ramp = AudioSamples(sampleRate: rate, channels: [samples])
-        let engine = AVAudioEngine()
-        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2))
-        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4_096)
+        let engine = try offlineEngine()
         let player = TakePlayer(engine: engine)
         player.load(RecordedSound(ramp))
         XCTAssertEqual(player.duration, 2, accuracy: 1e-6)

@@ -108,7 +108,7 @@ Cards are 22 points round, controls 14, notes 8 or half their height when that i
 - **Chord chip:** the chord name in bold, inside a tinted capsule. A dotted outline means the app is unsure.
 - **Style card:** symbol, name and one line that says what the listener hears. A check mark shows the choice.
 - **Voice strip:** symbol, name, level slider, pan slider, Mute and Solo.
-- **Level meter:** a horizontal bar that turns to `{colors.danger}` within 1 dB of full scale and shows the word "Loud".
+- **Level history:** the last seconds of loudness as thin bars that move to the left. Bars within 1 dB of full scale turn to `{colors.danger}`, and the text says "Loud. Move back a little."
 
 ## Do's and Don'ts
 

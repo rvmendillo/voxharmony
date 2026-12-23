@@ -18,10 +18,12 @@ struct VoxHarmonyApp: App {
 /// Takes on the left, the open take on the right. On a narrow screen the second slides over the first.
 struct RootView: View {
     @Environment(TakeLibrary.self) private var library
+    /// An iPad held upright would hide the takes, and with them the first screen.
+    @State private var columns = NavigationSplitViewVisibility.all
 
     var body: some View {
         @Bindable var library = library
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             TakesView()
         } detail: {
             NavigationStack {
@@ -32,6 +34,7 @@ struct RootView: View {
                 }
             }
         }
+        .navigationSplitViewStyle(.balanced)
         .alert(library.problem?.title ?? "", isPresented: $library.isShowingProblem, presenting: library.problem) { _ in
             Button("OK", role: .cancel) {}
         } message: { Text($0.message) }

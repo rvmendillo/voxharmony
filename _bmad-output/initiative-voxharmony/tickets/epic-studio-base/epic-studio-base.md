@@ -46,12 +46,14 @@ A singer keeps sung takes in VoxHarmony Studio and plays them back, from a build
 - **E01-REQ-11 — Brand:** The first screen shall show the VoxHarmony Studio mark, its name and the signature "by Rey".
 - **E01-REQ-12 — IPA:** WHEN a push passes every check, the pipeline shall publish an unsigned IPA.
 - **E01-REQ-13 — IPA check:** IF the IPA lacks an expected part, THEN the pipeline shall fail.
+- **E01-REQ-14 — Longest take:** WHEN a recording reaches 10 minutes, the app shall stop the recording and keep the take.
+- **E01-REQ-15 — Too long:** IF a picked file is longer than 10 minutes, THEN the app shall say so without adding a take.
 
 ## Story Coverage Matrix
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
-| **S1** | A singer keeps takes in the app | E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-11, E01-REQ-12, E01-REQ-13 | INV-2, INV-3, INV-9 | – |
+| **S1** | A singer keeps takes in the app | E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-11, E01-REQ-12, E01-REQ-13, E01-REQ-14, E01-REQ-15 | INV-2, INV-3, INV-9 | – |
 
 ## Done when
 

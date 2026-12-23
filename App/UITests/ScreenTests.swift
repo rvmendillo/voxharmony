@@ -67,10 +67,20 @@ final class ScreenTests: XCTestCase {
     func testARefusedMicrophoneOffersSettings() {
         let app = open("-fresh", "-refuse-microphone")
         app.buttons["record"].tap()
-        XCTAssertTrue(app.buttons["Open Settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.alerts.buttons["Open Settings"].waitForExistence(timeout: 10))
         picture("microphone-refused")
-        app.buttons["Close"].tap()
+        app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["import"].isEnabled)
+    }
+
+    func testARecordingThatACallEndsIsKeptAndExplained() {
+        let app = open("-fresh", "-microphone-breaks")
+        app.buttons["record"].tap()
+        let news = app.alerts["Recording kept"]
+        XCTAssertTrue(news.waitForExistence(timeout: 20))
+        picture("recording-kept")
+        news.buttons["OK"].tap()
+        XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 20))
     }
 
     func testRenameAndDelete() {
@@ -85,6 +95,11 @@ final class ScreenTests: XCTestCase {
         app.buttons["Save"].tap()
         let renamed = app.staticTexts["Mary Had a Little Lamb 2"].firstMatch
         XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        // After a restart the take is still there under its new name.
+        app.terminate()
+        app.launchArguments = ["-keep"]
+        app.launch()
+        XCTAssertTrue(renamed.waitForExistence(timeout: 20))
         renamed.swipeLeft()
         app.buttons["Delete"].tap()
         let confirm = app.buttons["Delete “Mary Had a Little Lamb 2”"]

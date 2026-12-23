@@ -47,12 +47,16 @@ final class AudioTests: XCTestCase {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: url) }
         try data.write(to: url)
+        XCTAssertTrue(WAVFile.holdsSound(url), "a header without a length does not mean an empty recording")
         XCTAssertTrue(try WAVFile.repair(url: url))
         XCTAssertFalse(try WAVFile.repair(url: url), "a repaired file needs no second repair")
         let fixed = try Data(contentsOf: url)
         let length = fixed[40..<44].enumerated().reduce(0) { $0 | Int($1.element) << (8 * $1.offset) }
         XCTAssertEqual(length, audio.frameCount * 3)
         XCTAssertEqual(try WAVFile.read(url: url).frameCount, audio.frameCount)
+        try WAVFile.encode(AudioSamples(sampleRate: 48_000, channels: [[]])).write(to: url)
+        XCTAssertFalse(WAVFile.holdsSound(url))
+        XCTAssertFalse(WAVFile.holdsSound(url.appendingPathExtension("missing")))
     }
 
     func testWaveformFollowsTheLoudness() {

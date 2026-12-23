@@ -10,10 +10,17 @@ protocol Microphone: AnyObject {
     func askForAccess() async -> Bool
     func start(writingTo url: URL) throws
     func stop()
+    /// False once the recorder has stopped, also when nobody asked it to.
+    var isRecording: Bool { get }
     /// Seconds recorded so far.
     var time: Double { get }
     /// Current level, 0 to 1, where 1 is the loudest the device can record.
     var level: Float { get }
+}
+
+extension Notification.Name {
+    /// Sent before the microphone opens, so that nothing plays into the recording.
+    static let voxWillRecord = Notification.Name("VoxHarmony.willRecord")
 }
 
 enum AudioSession {
@@ -56,6 +63,7 @@ final class DeviceMicrophone: Microphone {
         recorder = nil
     }
 
+    var isRecording: Bool { recorder?.isRecording ?? false }
     var time: Double { recorder?.currentTime ?? 0 }
 
     var level: Float {
@@ -70,11 +78,13 @@ final class DeviceMicrophone: Microphone {
 @MainActor
 final class DemoMicrophone: Microphone {
     var allowsAccess = true
+    /// Behaves like a recorder that the system ended by force: it stops by itself and leaves a header without lengths.
+    var breaksAfter: Double?
     /// Runs faster than life, so tests do not wait.
     var speed = 1.0
     private var started: Date?
     private var url: URL?
-    private let voice = SyntheticVoice().sing(Melody.mary.sung()).audio
+    let voice = SyntheticVoice().sing(Melody.mary.sung()).audio
 
     func askForAccess() async -> Bool { allowsAccess }
 
@@ -84,12 +94,17 @@ final class DemoMicrophone: Microphone {
     }
 
     func stop() {
-        if let url { try? WAVFile.write(voice.slice(from: 0, count: Int(time * voice.sampleRate)), to: url) }
+        if let url {
+            var file = WAVFile.encode(voice.slice(from: 0, count: Int(time * voice.sampleRate)))
+            if breaksAfter != nil { file.replaceSubrange(40..<44, with: [0, 0, 0, 0]) }
+            try? file.write(to: url)
+        }
         started = nil
         url = nil
     }
 
-    var time: Double { started.map { min(voice.duration, Date().timeIntervalSince($0) * speed) } ?? 0 }
+    var isRecording: Bool { started != nil && time < breaksAfter ?? .infinity }
+    var time: Double { started.map { min(voice.duration, breaksAfter ?? .infinity, Date().timeIntervalSince($0) * speed) } ?? 0 }
 
     var level: Float {
         voice.slice(from: Int((time - 0.05) * voice.sampleRate), count: Int(0.05 * voice.sampleRate)).peak

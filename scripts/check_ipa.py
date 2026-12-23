@@ -39,9 +39,12 @@ def problems(path, version):
         if program not in sizes:
             yield "Missing: the program itself"
         else:
-            magic, processor = struct.unpack("<II", ipa.read(program)[:8])
+            code = ipa.read(program)
+            magic, processor = struct.unpack("<II", code[:8])
             if (magic, processor) != (0xFEEDFACF, 0x0100000C):
                 yield "Wrong: the program is not built for iPhone and iPad (arm64)"
+            if b"SyntheticVoice" in code:
+                yield "Unexpected: the test voice is inside the app (AD-11)"
         for name, what in PARTS.items():
             inside = [f for f in sizes if f == APP + name or f.startswith(APP + name + "/")]
             if not any(sizes[f] for f in inside):

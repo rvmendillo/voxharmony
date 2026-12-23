@@ -9,9 +9,9 @@ extension TakeLibrary {
     static func start(_ options: LaunchOptions) -> TakeLibrary {
         let files = FileManager.default
         var root = files.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("VoxHarmony", isDirectory: true)
-        if options.freshLibrary {
+        if options.freshLibrary || options.keepLibrary {
             root = files.temporaryDirectory.appendingPathComponent("VoxHarmony-demo", isDirectory: true)
-            try? files.removeItem(at: root)
+            if options.freshLibrary { try? files.removeItem(at: root) }
         }
         do {
             let store = try TakeStore(root: root)

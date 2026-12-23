@@ -152,6 +152,15 @@ public enum WAVFile {
         try encode(audio, format: format).write(to: url, options: .atomic)
     }
 
+    /// True when the file holds sound, whatever its header says about the length.
+    public static func holdsSound(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url), let size = try? handle.seekToEnd() else { return false }
+        defer { try? handle.close() }
+        guard (try? handle.seek(toOffset: 0)) != nil, let head = try? handle.read(upToCount: 65_536) else { return false }
+        let found = try? head.withUnsafeBytes { try Self.layout($0.bindMemory(to: UInt8.self), fileSize: Int(size)) }
+        return (found?.realLength ?? 0) > 0
+    }
+
     /// Corrects the lengths in the header of a recording that was cut off. Returns true when the file was changed.
     @discardableResult
     public static func repair(url: URL) throws -> Bool {

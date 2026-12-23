@@ -67,8 +67,8 @@ IF a picked file holds no readable sound, THEN the app SHALL say so without addi
 IF a call or another app interrupts a recording, THEN the app SHALL keep the recorded sound as a take. (E01-REQ-10)
 
 #### Scenario: Interrupted recording
-- **GIVEN** an interruption during recording
-- **THEN** a take with the sound so far
+- **GIVEN** a call; a recorder that the system ends by force
+- **THEN** a take with the sound so far, and a message
 
 ### Requirement: Brand
 The first screen SHALL show the VoxHarmony Studio mark, its name and the signature "by Rey". (E01-REQ-11)
@@ -76,3 +76,17 @@ The first screen SHALL show the VoxHarmony Studio mark, its name and the signatu
 #### Scenario: Brand
 - **GIVEN** first launch
 - **THEN** mark, name and signature are on the screen
+
+### Requirement: Longest take
+WHEN a recording reaches 10 minutes, the app SHALL stop the recording and keep the take. (E01-REQ-14)
+
+#### Scenario: Longest take
+- **GIVEN** a limit of 2 s and a longer recording; a limit of 1 s and a longer file
+- **THEN** the take is kept; the file is refused with a reason
+
+### Requirement: Too long
+IF a picked file is longer than 10 minutes, THEN the app SHALL say so without adding a take. (E01-REQ-15)
+
+#### Scenario: Too long
+- **GIVEN** a limit of 2 s and a longer recording; a limit of 1 s and a longer file
+- **THEN** the take is kept; the file is refused with a reason

@@ -6,6 +6,16 @@ VoxHarmony Studio uses the work below. Each part keeps its own licence.
 
 Nothing yet.
 
+## Tools fetched while building, not kept here
+
+| Tool | Used for | Licence |
+|---|---|---|
+| [XcodeGen](https://github.com/yonaskolb/XcodeGen) | making the Xcode project | MIT |
+| [Pillow](https://github.com/python-pillow/Pillow) | drawing the app icon | MIT-CMU |
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) command line | checking the specs | MIT |
+| [uv](https://github.com/astral-sh/uv) | running the Python tools | Apache-2.0 or MIT |
+| GitHub Actions `checkout`, `upload-artifact`, `download-artifact`, `setup-uv` | the pipeline | MIT |
+
 ## Development tools kept in this repository
 
 These are instructions and scripts for building the project. They are not part of the app.

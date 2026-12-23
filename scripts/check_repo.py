@@ -8,8 +8,11 @@ import re
 import subprocess
 import sys
 
-AUDIO_ENDINGS = {".m4a", ".mp3", ".mp4", ".mov", ".wav", ".caf", ".aac", ".aif", ".aiff", ".flac", ".ogg", ".opus", ".mid"}
-AUDIO_STARTS = (b"ID3", b"\xff\xfb", b"\xff\xf3", b"fLaC", b"OggS", b"caff", b"FORM")
+AUDIO_ENDINGS = {".3gp", ".aac", ".ac3", ".aif", ".aiff", ".alac", ".amr", ".ape", ".au", ".caf", ".dts", ".flac", ".m4a", ".m4b", ".m4v", ".mid",
+                 ".mka", ".mkv", ".mov", ".mp2", ".mp3", ".mp4", ".oga", ".ogg", ".opus", ".ra", ".snd", ".tta", ".wav", ".weba", ".webm", ".wma", ".wv"}
+# First bytes of MP3 (with and without tags), raw AAC, FLAC, Ogg, CAF, AIFF, AMR, Matroska and WebM, Windows Media, Sun audio, WavPack, Monkey's Audio.
+AUDIO_STARTS = (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2", b"\xff\xf1", b"\xff\xf9", b"fLaC", b"OggS", b"caff", b"FORM", b"#!AMR",
+                b"\x1a\x45\xdf\xa3", b"\x30\x26\xb2\x75", b".snd", b"wvpk", b"MAC ")
 NETWORK = re.compile(r"\b(URLSession|URLRequest|URLProtocol|NWConnection|NWListener|NWBrowser|CFNetwork|CFSocket|CFStream\w*|"
                      r"WKWebView|SFSafariViewController|AsyncImage|MultipeerConnectivity|NSURLConnection|import Network)\b|https?://")
 IMPORT = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*import\s+(?:(?:struct|class|enum|protocol|func|var|let|typealias)\s+)?(\w+)", re.M)

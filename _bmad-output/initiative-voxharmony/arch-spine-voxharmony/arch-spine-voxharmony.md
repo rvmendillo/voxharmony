@@ -137,7 +137,7 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 
 - **Binds:** all
 - **Prevents:** licence and supply surprises in an app that handles private singing.
-- **Rule:** the app links Apple frameworks and `VoxCore` only. The Basic Pitch model is vendored with its licence.
+- **Rule:** the app links Apple frameworks and `VoxCore` only. The Basic Pitch model is vendored with its licence. `VoxDemo`, the test voice, is used only in debug and simulator builds; the IPA check fails when it is found in a build for devices.
 
 ### AD-12 — Effects sit in the mixer
 
@@ -169,16 +169,16 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 | Errors | `VoxCore` returns empty results or throws typed errors. The app turns them into the sentences in `EXPERIENCE.md#state-patterns` |
 | Threads | Analysis and rendering run off the main actor and can be cancelled. The screen state is `@Observable` on the main actor |
 | Dates and ids | ISO 8601, UUID |
-| Text | All user-facing text sits in the views and is written in English |
+| Text | English. Sentences for the singer sit in the app target. The take store only gives earlier and recovered takes a plain name |
 
 ## Stack
 
 | Name | Version |
 |---|---|
 | Swift | tools 5.9, language mode 5; tested with 6.1.2 on Linux and the Xcode toolchain on macOS |
-| Xcode | newest 26.x on the `macos-26` image (26.6 on 2026-12-23) |
+| Xcode | newest 26.x on the `macos-26-intel` image (26.6 on 2026-12-23) |
 | iOS | 17.0 and later |
-| XcodeGen | current Homebrew release |
+| XcodeGen | 2.49.1, fixed by checksum in `scripts/xcodegen.sh` |
 | Basic Pitch | `nmp` Core ML model, Apache-2.0, as vendored in maichart |
 | OpenSpec | 2.4.1 |
 

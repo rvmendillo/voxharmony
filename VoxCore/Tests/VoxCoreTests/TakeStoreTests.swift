@@ -52,7 +52,8 @@ final class TakeStoreTests: XCTestCase {
 
     func testEarlierRecordingsAppearWhereTheyAre() throws {
         try write("Vocal-20260904-025901.m4a")
-        try write("Imported-\(UUID().uuidString).mp3")
+        let imported = "Imported-\(UUID().uuidString).mp3"
+        try write(imported)
         try write("VoxHarmony-pop-solfege-C-Major-20260904-030000.m4a")
         try Data().write(to: root.appendingPathComponent("Vocal-20260904-030500.m4a")) // an empty file holds no singing
         let takes = store.load()
@@ -61,7 +62,7 @@ final class TakeStoreTests: XCTestCase {
         XCTAssertEqual(recording.audioPath, "Vocal-20260904-025901.m4a")
         let day = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: recording.createdAt)
         XCTAssertEqual([day.year, day.month, day.day, day.hour, day.minute, day.second], [2026, 9, 4, 2, 59, 1])
-        for name in ["Vocal-20260904-025901.m4a", "VoxHarmony-pop-solfege-C-Major-20260904-030000.m4a"] { XCTAssertTrue(exists(name)) }
+        for name in ["Vocal-20260904-025901.m4a", imported, "VoxHarmony-pop-solfege-C-Major-20260904-030000.m4a"] { XCTAssertTrue(exists(name)) }
     }
 
     func testAnEarlierRecordingKeepsItsChangesAndIsListedOnce() throws {
@@ -72,6 +73,7 @@ final class TakeStoreTests: XCTestCase {
         let again = try TakeStore(root: root).load()
         XCTAssertEqual(again.map(\.name), ["Bridge idea"])
         XCTAssertEqual(again[0].id, take.id)
+        XCTAssertTrue(store.isFromEarlierVersion(again[0]))
         XCTAssertTrue(exists("Vocal-20260904-025901.m4a"))
         try store.delete(again[0])
         XCTAssertFalse(exists("Vocal-20260904-025901.m4a"))
@@ -93,8 +95,30 @@ final class TakeStoreTests: XCTestCase {
 
     func testADamagedDocumentDoesNotHideTheRecording() throws {
         let take = try add("Verse", at: 100)
-        try Data("{ not json".utf8).write(to: store.folder(of: take).appendingPathComponent("take.json"))
-        XCTAssertEqual(store.load().map(\.id), [take.id])
+        let damaged = Data("{ \"name\": \"Verse".utf8)
+        try damaged.write(to: store.folder(of: take).appendingPathComponent("take.json"))
+        let found = store.load()
+        XCTAssertEqual(found.map(\.id), [take.id])
+        try store.save(found[0])
+        XCTAssertEqual(try Data(contentsOf: store.folder(of: take).appendingPathComponent("take-before-\(Take.currentVersion).json")), damaged,
+                       "what could not be read is kept")
+    }
+
+    /// Test builds of different ages replace each other on one phone.
+    func testADocumentOfANewerBuildIsCopiedBeforeItIsReplaced() throws {
+        let take = try add("Verse", at: 100)
+        let document = store.folder(of: take).appendingPathComponent("take.json")
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: document)) as? [String: Any])
+        fields["version"] = Take.currentVersion + 1
+        fields["somethingNew"] = 42
+        let newer = try JSONSerialization.data(withJSONObject: fields)
+        try newer.write(to: document)
+        var opened = store.load()[0]
+        opened.name = "Verse, renamed"
+        try store.save(opened); try store.save(opened)
+        XCTAssertEqual(try Data(contentsOf: store.folder(of: take).appendingPathComponent("take-before-\(Take.currentVersion).json")), newer)
+        XCTAssertEqual(store.load().map(\.name), ["Verse, renamed"])
+        XCTAssertFalse(store.isFromEarlierVersion(opened))
     }
 
     func testAnEmptyFolderIsNoTake() throws {

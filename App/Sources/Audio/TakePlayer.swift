@@ -10,8 +10,10 @@ final class TakePlayer {
     /// Seconds from the start of the take.
     private(set) var position = 0.0
     private(set) var duration = 0.0
+    /// True when the last attempt to play failed.
+    var hasFailed = false
 
-    @ObservationIgnored private let engine: AVAudioEngine
+    @ObservationIgnored private var engine: AVAudioEngine
     @ObservationIgnored private let deck = Deck()
     @ObservationIgnored private var node: AVAudioSourceNode?
     @ObservationIgnored private var sampleRate = 0.0
@@ -44,7 +46,10 @@ final class TakePlayer {
         do {
             if !engine.isInManualRenderingMode { try AudioSession.listen() }
             try engine.start()
-        } catch { return }
+        } catch {
+            hasFailed = true
+            return
+        }
         isPlaying = true
         deck.wish { $0.isPlaying = true }
         ticker = Task { [weak self] in
@@ -71,7 +76,7 @@ final class TakePlayer {
 
     func seek(to seconds: Double) {
         position = min(duration, max(0, seconds))
-        let frame = Int(position * sampleRate)
+        let frame = Int((position * sampleRate).rounded())
         deck.wish { $0.jump += 1; $0.jumpFrame = frame }
     }
 
@@ -84,6 +89,14 @@ final class TakePlayer {
         } else {
             position = min(duration, Double(report.frame) / sampleRate)
         }
+    }
+
+    private func startOver() {
+        pause()
+        engine = AVAudioEngine()
+        node = nil
+        if sampleRate > 0 { connect(at: sampleRate) }
+        seek(to: position)
     }
 
     private func connect(at rate: Double) {
@@ -112,9 +125,16 @@ final class TakePlayer {
         }
     }
 
-    /// Pulling out headphones stops the sound, and so does a call.
+    /// Pulling out headphones stops the sound, and so do a call and a new recording.
     private func watchTheSystem() {
         let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: .voxWillRecord, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pause() }
+        })
+        // After a crash of the system's audio service every audio object is dead and has to be made again.
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.startOver() }
+        })
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
             let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { MainActor.assumeIsolated { self?.pause() } }
@@ -124,9 +144,10 @@ final class TakePlayer {
             if began { MainActor.assumeIsolated { self?.pause() } }
         })
         // A new output, such as a headset with another sample rate, stops the engine.
-        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] note in
+            let changed = note.object as? AVAudioEngine
             MainActor.assumeIsolated {
-                guard let self, self.isPlaying, !self.engine.isRunning else { return }
+                guard let self, changed === self.engine, self.isPlaying, !self.engine.isRunning else { return }
                 do { try self.engine.start() } catch { self.pause() }
             }
         })

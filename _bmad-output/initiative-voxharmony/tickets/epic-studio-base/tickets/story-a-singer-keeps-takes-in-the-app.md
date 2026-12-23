@@ -3,7 +3,7 @@ id: 1
 type: story
 title: "A singer keeps takes in the app"
 parent: epic-studio-base
-covers: ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13"]
+covers: ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15"]
 okrs: []
 invariants: ["INV-2", "INV-3", "INV-9"]
 context: ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
@@ -34,6 +34,8 @@ A singer records or imports a take, plays, renames and deletes it, and sees the 
 - **E01-REQ-11 — Brand:** The first screen shall show the VoxHarmony Studio mark, its name and the signature "by Rey".
 - **E01-REQ-12 — IPA:** WHEN a push passes every check, the pipeline shall publish an unsigned IPA.
 - **E01-REQ-13 — IPA check:** IF the IPA lacks an expected part, THEN the pipeline shall fail.
+- **E01-REQ-14 — Longest take:** WHEN a recording reaches 10 minutes, the app shall stop the recording and keep the take.
+- **E01-REQ-15 — Too long:** IF a picked file is longer than 10 minutes, THEN the app shall say so without adding a take.
 
 ## Invariants & Boundaries
 
@@ -52,9 +54,10 @@ A singer records or imports a take, plays, renames and deletes it, and sees the 
 | E01-REQ-07 | A folder with `Vocal-*.m4a`, `Imported-*` and `VoxHarmony-*.m4a` | The first two are listed, the third is not, no file moved | App test |
 | E01-REQ-08 | Permission refused | Message with Open Settings; Import works | UI test with a launch argument |
 | E01-REQ-09 | A text file named `.m4a` | The message from EXPERIENCE.md; no new take | App test |
-| E01-REQ-10 | An interruption during recording | A take with the sound so far | App test that posts the system notification |
+| E01-REQ-10 | A call; a recorder that the system ends by force | A take with the sound so far, and a message | App tests and UI test |
+| E01-REQ-14, E01-REQ-15 | A limit of 2 s and a longer recording; a limit of 1 s and a longer file | The take is kept; the file is refused with a reason | App test |
 | E01-REQ-11 | First launch | Mark, name and signature are on the screen | Screenshot in CI |
-| E01-REQ-12, E01-REQ-13 | A normal build; a copy with one part removed | IPA published; the check fails and names the part | CI run; `scripts/check_ipa.sh` run on a damaged copy |
+| E01-REQ-12, E01-REQ-13 | A normal build; a copy with one part removed | IPA published; the check fails and names the part | CI run; `scripts/check_ipa.py` run on a damaged copy |
 
 Verify: In the simulator, import a file, play it, rename it, restart the app and find it under the new name. Download the IPA from the CI run and list its contents.
 

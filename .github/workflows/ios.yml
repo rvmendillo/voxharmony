@@ -127,16 +127,24 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    # All branches share one pre-release, so only one run may change it at a time.
+    concurrency:
+      group: nightly
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: VoxHarmony-unsigned-ipa
-      - name: Replace the pre-release
+      - name: Update the pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "A newer push is on its way. It will publish."; exit 0
+          fi
           version=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
+          title="Test build $version ($GITHUB_RUN_NUMBER)"
           {
             echo "Test build of VoxHarmony Studio $version, build $GITHUB_RUN_NUMBER. Every check passed."
             echo
@@ -144,5 +152,11 @@ jobs:
             echo
             awk '/^## /{n++} n==1' CHANGELOG.md
           } > notes.md
-          gh release delete nightly --yes --cleanup-tag || true
-          gh release create nightly VoxHarmony-unsigned.ipa --prerelease --target "$GITHUB_SHA" --title "Test build $version ($GITHUB_RUN_NUMBER)" --notes-file notes.md
+          # The release stays in place and its file is exchanged, so there is always a build to download.
+          git tag -f nightly && git push -f origin refs/tags/nightly
+          if gh release view nightly > /dev/null 2>&1; then
+            gh release upload nightly VoxHarmony-unsigned.ipa --clobber
+            gh release edit nightly --prerelease --title "$title" --notes-file notes.md
+          else
+            gh release create nightly VoxHarmony-unsigned.ipa --prerelease --title "$title" --notes-file notes.md
+          fi

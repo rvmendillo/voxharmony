@@ -8,12 +8,12 @@ BMAD epic E01, Studio base (`_bmad-output/initiative-voxharmony/tickets/epic-stu
 - The take document and the take library, with the 0.3.0 recordings
 - Recorder, import and player
 - Takes and Studio screens with the brand
-- scripts/check.sh and scripts/check_ipa.sh
+- scripts/check.sh, scripts/check_repo.py and scripts/check_ipa.py
 - GitHub Actions: core tests, build, simulator tests, screenshots, IPA, pre-release
 
 ## Capabilities
 
-- `takes`: E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-11
+- `takes`: E01-REQ-01, E01-REQ-02, E01-REQ-03, E01-REQ-04, E01-REQ-05, E01-REQ-06, E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-11, E01-REQ-14, E01-REQ-15
 - `delivery`: E01-REQ-12, E01-REQ-13
 
 ## Constitution check

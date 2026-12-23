@@ -211,50 +211,11 @@ public enum DSP {
 
     // MARK: Small helpers
 
-    public static func movingAverage(_ x: [Float], radius: Int) -> [Float] {
-        guard radius > 0, !x.isEmpty else { return x }
-        var out = [Float](repeating: 0, count: x.count)
-        var prefix = [Double](repeating: 0, count: x.count + 1)
-        for i in 0..<x.count { prefix[i + 1] = prefix[i] + Double(x[i]) }
-        for i in 0..<x.count {
-            let a = max(0, i - radius), b = min(x.count, i + radius + 1)
-            out[i] = Float((prefix[b] - prefix[a]) / Double(b - a))
-        }
-        return out
-    }
-
-    /// Running median with an odd window (simple but adequate for envelopes).
-    public static func movingMedian(_ x: [Float], window: Int) -> [Float] {
-        guard window > 1, !x.isEmpty else { return x }
-        let r = window / 2
-        var out = [Float](repeating: 0, count: x.count)
-        var buf: [Float] = []
-        buf.reserveCapacity(window)
-        for i in 0..<x.count {
-            buf.removeAll(keepingCapacity: true)
-            let a = max(0, i - r), b = min(x.count - 1, i + r)
-            for j in a...b { buf.append(x[j]) }
-            buf.sort()
-            out[i] = buf[buf.count / 2]
-        }
-        return out
-    }
-
-    public static func normalize(_ x: [Float]) -> [Float] {
-        let m = x.max() ?? 0
-        guard m > 0 else { return x }
-        return x.map { $0 / m }
-    }
-
     /// Parabolic interpolation of a peak at index i; returns fractional offset in [-0.5, 0.5].
     public static func parabolicOffset(_ y0: Double, _ y1: Double, _ y2: Double) -> Double {
         let d = y0 - 2 * y1 + y2
         if abs(d) < 1e-12 { return 0 }
         return max(-0.5, min(0.5, 0.5 * (y0 - y2) / d))
-    }
-
-    public static func mean(_ x: [Float]) -> Float {
-        x.isEmpty ? 0 : x.reduce(0, +) / Float(x.count)
     }
 
     public static func percentile(_ x: [Float], _ p: Double) -> Float {

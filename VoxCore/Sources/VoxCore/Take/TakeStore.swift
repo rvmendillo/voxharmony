@@ -89,9 +89,21 @@ public struct TakeStore: Sendable {
 
     public func save(_ take: Take) throws {
         guard FileManager.default.fileExists(atPath: try audioURL(of: take).path) else { throw Failure.missingRecording }
+        let document = folder(of: take).appendingPathComponent("take.json")
         try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
-        try Self.encoder.encode(take).write(to: folder(of: take).appendingPathComponent("take.json"), options: .atomic)
+        if let old = try? Data(contentsOf: document) {
+            // Written by a newer build, or damaged: keep a copy, because saving would drop what this build cannot read.
+            let known = try? Self.decoder.decode(Take.self, from: old)
+            let copy = folder(of: take).appendingPathComponent("take-before-\(Take.currentVersion).json")
+            if known.map({ $0.version > Take.currentVersion }) ?? true, !FileManager.default.fileExists(atPath: copy.path) { try old.write(to: copy) }
+        }
+        var take = take
+        take.version = Take.currentVersion
+        try Self.encoder.encode(take).write(to: document, options: .atomic)
     }
+
+    /// True for a recording that version 0.3.0 left.
+    public func isFromEarlierVersion(_ take: Take) -> Bool { !take.audioPath.hasPrefix("Takes/") }
 
     /// Removes the recording with every file made from it. Call only after the singer has confirmed.
     public func delete(_ take: Take) throws {

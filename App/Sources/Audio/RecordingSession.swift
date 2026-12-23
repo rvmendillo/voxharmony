@@ -9,7 +9,9 @@ final class RecordingSession {
     enum Failure: Error { case couldNotStart }
 
     enum Phase: Equatable {
-        case starting, recording, refused, failed
+        case starting, recording, refused
+        /// Recording could not start, or ended before any sound came in.
+        case failed, empty
         /// Done. The problem says why it stopped, when the singer did not stop it.
         case finished(Take, Problem?)
     }
@@ -38,6 +40,7 @@ final class RecordingSession {
         guard phase == .starting, take == nil else { return }
         guard await microphone.askForAccess() else { phase = .refused; return }
         do {
+            NotificationCenter.default.post(name: .voxWillRecord, object: nil)
             let name = "Recording " + now.formatted(.dateTime.day().month(.abbreviated).hour().minute())
             let (take, audio) = try store.prepare(name: name, origin: .recorded, fileExtension: "wav", now: now)
             self.take = take
@@ -61,6 +64,8 @@ final class RecordingSession {
 
     private func tick() {
         guard phase == .recording else { return }
+        // An error or the system can stop the recorder on its own. Then its clock no longer counts.
+        guard microphone.isRecording else { finish(because: .interrupted); return }
         time = microphone.time
         levels.append(microphone.level)
         if levels.count > 240 { levels.removeFirst(levels.count - 240) }
@@ -86,20 +91,22 @@ final class RecordingSession {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         UIApplication.shared.isIdleTimerDisabled = false
-        guard let audio = try? store.audioURL(of: take), let length = AudioImporter.duration(of: audio) else {
+        guard let audio = try? store.audioURL(of: take), WAVFile.holdsSound(audio) else {
             discardEmptyTake()
-            phase = .failed
+            phase = .empty
             return
         }
-        take.duration = length
+        // A recorder that was stopped by force leaves a header without a length.
+        _ = try? WAVFile.repair(url: audio)
+        take.duration = AudioImporter.duration(of: audio)
         // Without a document the recording is still found by the library, so a failed save loses nothing.
         try? store.save(take)
         phase = .finished(take, reason)
     }
 
-    /// Removes the folder of a recording that never held any sound.
+    /// Removes the folder of a recording that never held any sound. A file with sound in it always stays.
     private func discardEmptyTake() {
-        if let take, let audio = try? store.audioURL(of: take), AudioImporter.duration(of: audio) == nil { try? store.delete(take) }
+        if let take, let audio = try? store.audioURL(of: take), !WAVFile.holdsSound(audio) { try? store.delete(take) }
         take = nil
     }
 }

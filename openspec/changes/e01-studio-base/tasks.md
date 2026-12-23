@@ -4,7 +4,7 @@
 - [ ] 1.2 The take document and the take library, with the 0.3.0 recordings
 - [ ] 1.3 Recorder, import and player
 - [ ] 1.4 Takes and Studio screens with the brand
-- [ ] 1.5 scripts/check.sh and scripts/check_ipa.sh
+- [ ] 1.5 scripts/check.sh, scripts/check_repo.py and scripts/check_ipa.py
 - [ ] 1.6 GitHub Actions: core tests, build, simulator tests, screenshots, IPA, pre-release
 
 ## 2. Prove

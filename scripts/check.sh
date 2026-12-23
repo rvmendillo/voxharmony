@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
-core()    { swift test --package-path VoxCore ${SWIFT_SCRATCH:+--scratch-path "$SWIFT_SCRATCH"} --parallel; }
+# With optimisation, because listening and singing take many times longer without it.
+core()    { swift test -c release -Xswiftc -enable-testing --package-path VoxCore ${SWIFT_SCRATCH:+--scratch-path "$SWIFT_SCRATCH"}; }
 rules()   { python3 scripts/check_repo.py; }
 scripts() { python3 -B -m unittest discover -s scripts/tests; }
 tickets() {
@@ -21,15 +22,18 @@ PY
 }
 specs()   { npx --yes @fission-ai/openspec@2.4.1 validate --all --strict; }
 
-names=(core rules scripts tickets specs)
-declare -A jobs
-for name in "${names[@]}"; do "$name" > "$logs/$name" 2>&1 & jobs[$name]=$!; done
+# Written for bash 3.2, which is what macOS has.
+names="core rules scripts tickets specs"
+jobs=""
+for name in $names; do "$name" > "$logs/$name" 2>&1 & jobs="$jobs $!"; done
 failed=0
-for name in "${names[@]}"; do
-  if wait "${jobs[$name]}"; then
-    echo "ok      $name"
+set -- $jobs
+for name in $names; do
+  if wait "$1"; then
+    echo "ok      $name"; grep -E "^OKR-" "$logs/$name" || true
   else
-    echo "FAILED  $name"; tail -n 60 "$logs/$name"; failed=1
+    echo "FAILED  $name"; grep -E "error|failed" "$logs/$name" | head -n 40; tail -n 30 "$logs/$name"; failed=1
   fi
+  shift
 done
 exit $failed

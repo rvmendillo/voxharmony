@@ -5,7 +5,12 @@ import VoxCore
 /// The first screen: the brand, Record, Import and every take.
 struct TakesView: View {
     @Environment(TakeLibrary.self) private var library
+    @Environment(\.openURL) private var openURL
     @State private var isRecording = false
+    @State private var isRefused = false
+    /// Why a recording ended. Shown once the recorder has closed: an alert under a full-screen cover would be lost.
+    @State private var news: Problem?
+    @State private var microphone = AppMicrophone.make()
     @State private var isChoosingFile = false
     @State private var renaming: Take?
     @State private var newName = ""
@@ -27,9 +32,11 @@ struct TakesView: View {
                 if library.takes.isEmpty {
                     Text("Sing something. Your takes appear here.")
                         .foregroundStyle(Theme.secondary)
+                        .listRowBackground(Theme.raised)
                 }
                 ForEach(library.takes) { take in
                     NavigationLink(value: take.id) { TakeRow(take: take) }
+                        .listRowBackground(Theme.raised)
                         .swipeActions {
                             Button("Delete", systemImage: "trash") { deleting = take }.tint(Theme.stopButton)
                             Button("Rename", systemImage: "pencil") { startRenaming(take) }.tint(Theme.button)
@@ -44,9 +51,25 @@ struct TakesView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.surface)
         .navigationTitle("Takes")
         .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(isPresented: $isRecording) { RecorderView(library: library) }
+        .fullScreenCover(isPresented: $isRecording) {
+            library.problem = news
+            news = nil
+        } content: {
+            RecorderView(store: library.store, microphone: microphone) { take, problem in
+                library.add(take)
+                news = problem
+            }
+        }
+        .alert("VoxHarmony cannot use the microphone.", isPresented: $isRefused) {
+            Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Allow it in Settings to record. You can still import a file.")
+        }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.audio, .movie]) { result in
             if case .success(let url) = result { Task { await library.importFile(url) } }
         }
@@ -58,14 +81,18 @@ struct TakesView: View {
         .confirmationDialog("Delete this take?", isPresented: isPresented($deleting), titleVisibility: .visible, presenting: deleting) { take in
             Button("Delete “\(take.name)”", role: .destructive) { library.delete(take) }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("The recording and everything made from it will be removed.")
+        } message: { take in
+            Text(library.store.isFromEarlierVersion(take)
+                 ? "The recording will be removed. Harmonies that version 0.3.0 made from it stay in the Files app."
+                 : "The recording and everything made from it will be removed.")
         }
     }
 
     private var actions: some View {
         VStack(spacing: 12) {
-            Button { isRecording = true } label: { Label("Record", systemImage: "mic.fill") }
+            Button {
+                Task { if await microphone.askForAccess() { isRecording = true } else { isRefused = true } }
+            } label: { Label("Record", systemImage: "mic.fill") }
                 .buttonStyle(MainButtonStyle())
                 .accessibilityIdentifier("record")
             Button { isChoosingFile = true } label: {
@@ -93,7 +120,7 @@ struct TakesView: View {
 
 struct BrandHeader: View {
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 16) {
             Image(systemName: "waveform.and.mic")
                 .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(.white)
@@ -130,7 +157,7 @@ struct TakeRow: View {
                 .foregroundStyle(Theme.indigo)
                 .frame(width: 28)
                 .accessibilityLabel(take.origin == .recorded ? "Recorded" : "Imported")
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(take.name).font(.body).foregroundStyle(Theme.ink)
                 Text(details).font(.caption).foregroundStyle(Theme.secondary).accessibilityLabel(spokenDetails)
             }
