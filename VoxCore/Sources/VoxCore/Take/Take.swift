@@ -19,6 +19,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     /// What the singer chose. Nil means that the app's estimate counts (AD-7).
     public var chosenKey: Key?
     public var chosenBeat: BeatChoice?
+    public var chordChoice: ChordChoice?
     /// The harmony style. Nil means the app's first one.
     public var styleID: String?
     public var leadStrip: Strip?

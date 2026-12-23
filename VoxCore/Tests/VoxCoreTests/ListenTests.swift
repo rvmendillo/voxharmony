@@ -365,6 +365,6 @@ final class ListenTests: XCTestCase {
         XCTAssertFalse(heard.hasSeveralVoices)
         XCTAssertEqual(try XCTUnwrap(heard.beats).beatsPerMinute, 104, accuracy: 3)
         XCTAssertEqual(Array(Solfege.syllables(heard.notes, in: heard.keys[0].key).prefix(3)), ["mi", "re", "do"])
-        XCTAssertEqual(try JSONDecoder().decode(Analysis.self, from: JSONEncoder().encode(heard)).notes, heard.notes)
+        XCTAssertEqual(try JSONDecoder().decode(Analysis.self, from: JSONEncoder().encode(heard)), heard, "nothing is lost by storing it")
     }
 }

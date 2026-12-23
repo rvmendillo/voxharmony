@@ -37,6 +37,10 @@ context:
 - In a minor key the tonic is la, so the scale needs no altered syllables.
 - The confidence of a tempo is how steadily notes fall on one pulse. Free singing scores 0 to 0.03, the test songs above 0.5.
 - The first beat of a bar is right in about 80 % of the test cases. A melody alone often fits two readings half a bar apart, so the singer can set it at the playhead.
+- Tested on 1,180 real songs, the first key finder was right for only 77 % of whole songs and 58 % of 20-second pieces. It now counts which note follows which, as learned from 4,560 other songs of the WuYun set (CC BY 4.0): 82 and 72 %.
+- The tempo was doubled for slow songs. Songs have about one note to a beat; with that knowledge the tempo is right for 86 % of 300 songs, up from 72 %.
+- Bars were found by long notes alone and took half of all waltzes for 4/4. They now follow a table of what happens on each beat, learned from 4,307 songs: 95 % right bar length, up from 86 %. My first version of the table took "Twinkle, Twinkle" for a waltz, because it also judged how many quarter notes there are; now only their place in the bar counts.
+- Whether chords help to find the bar line was tested too. They add two points, which is within the noise, so listening stays independent of chords.
 
 ## Plan Change Log
 

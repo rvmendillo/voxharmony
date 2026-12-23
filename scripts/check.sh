@@ -6,7 +6,23 @@ logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 
 # With optimisation, because listening and singing take many times longer without it.
-core()    { swift test -c release -Xswiftc -enable-testing --package-path VoxCore ${SWIFT_SCRATCH:+--scratch-path "$SWIFT_SCRATCH"}; }
+core() {
+  local options="-c release -Xswiftc -enable-testing --package-path VoxCore ${SWIFT_SCRATCH:+--scratch-path $SWIFT_SCRATCH}"
+  if [ "$(uname)" != Linux ]; then swift test $options; return; fi
+  swift build $options --build-tests || return 1
+  # On Linux the tests are a program of their own, so the classes can run side by side.
+  local program classes
+  program="$(swift build $options --show-bin-path)/VoxCorePackageTests.xctest"
+  classes=$(cd VoxCore/Tests/VoxCoreTests && ls ./*Tests.swift | sed 's|./||; s|.swift||')
+  mkdir -p "$logs/classes"
+  echo "$classes" | xargs -P "$(nproc)" -I{} sh -c "'$program' VoxCoreTests.{} > '$logs/classes/{}' 2>&1 || touch '$logs/classes/{}.failed'"
+  cat "$logs"/classes/*Tests
+  # Every class must have run at least one test.
+  for class in $classes; do
+    grep -qE "Executed [1-9][0-9]* test" "$logs/classes/$class" || { echo "error: $class ran no tests"; touch "$logs/classes/$class.failed"; }
+  done
+  ! ls "$logs"/classes/*.failed 2> /dev/null
+}
 # The compiler of the newest Xcode gives up on expressions that this one only finds slow, so slow ones count as errors.
 types() {
   swiftc -typecheck -swift-version 6 -module-name VoxCore -Xfrontend -warn-long-expression-type-checking=300 \

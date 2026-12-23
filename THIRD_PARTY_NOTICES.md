@@ -216,6 +216,14 @@ Copyright 2022 Spotify AB
    limitations under the License.
 ```
 
+### Numbers learned from music collections
+
+The app holds tables of numbers that were counted or fitted on the collections below. It holds none of their music, notes or recordings.
+
+- **WuYun song set** (which notes, chords and accents follow each other in songs; `KeyFinder.swift`, `BeatFinder.swift`, `MelodyChords.swift`). Kejun Zhang, Xinda Wu, Tieyao Zhang, Zhijie Huang, Xu Tan, Qihao Liang, Songruoyao Wu and Lingyun Sun: *WuYun: Exploring hierarchical skeleton-guided melody generation using knowledge-enhanced deep learning*, https://doi.org/10.5281/zenodo.7480957. Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changed: only counts were taken.
+- **GuitarSet** (how chords sound on a guitar; `SoundChords.swift`). Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello, https://doi.org/10.5281/zenodo.3371780. Licensed under CC BY 4.0. Changed: only fitted weights were taken.
+- **Schubert Winterreise Dataset** (how chords sound under a singer; `SoundChords.swift`). Christof Weiß, Frank Zalkow, Vlora Arifi-Müller, Meinard Müller, Hendrik Vincent Koops, Anja Volk and Harald G. Grohganz, https://doi.org/10.5281/zenodo.10839767. Licensed under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. Changed: only fitted weights were taken.
+
 ## Tools fetched while building, not kept here
 
 | Tool | Used for | Licence |

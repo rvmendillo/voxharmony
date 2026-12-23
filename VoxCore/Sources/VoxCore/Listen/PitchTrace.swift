@@ -26,10 +26,23 @@ public struct PitchTrace: Equatable, Sendable {
 extension PitchTrace: Codable {
     private enum Key: String, CodingKey { case step, midi, clarity, level }
 
+    /// Whole numbers for each part: half a cent, a ten-thousandth and a hundredth of a dB.
+    private static let scales: (midi: Float, clarity: Float, level: Float) = (200, 10_000, 100)
+
+    private static func whole(_ v: Float, _ scale: Float) -> Int16 { Int16(max(-32_768, min(32_767, (v * scale).rounded()))) }
+
+    /// What is left after storing and reading it. A take is heard with these values from the start, so that it sounds the
+    /// same when it is opened again (AD-8).
+    var asStored: PitchTrace {
+        func through(_ x: [Float], _ scale: Float) -> [Float] { x.map { Float(PitchTrace.whole($0, scale)) / scale } }
+        let scales = PitchTrace.scales
+        return PitchTrace(step: step, midi: through(midi, scales.midi), clarity: through(clarity, scales.clarity), level: through(level, scales.level))
+    }
+
     private static func pack(_ x: [Float], _ scale: Float) -> Data {
         var bytes = Data(capacity: 2 * x.count)
         for v in x {
-            let n = UInt16(bitPattern: Int16(max(-32_768, min(32_767, (v * scale).rounded()))))
+            let n = UInt16(bitPattern: whole(v, scale))
             bytes.append(UInt8(n & 0xFF)); bytes.append(UInt8(n >> 8))
         }
         return bytes
@@ -43,17 +56,17 @@ extension PitchTrace: Codable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Key.self)
         try c.encode(step, forKey: .step)
-        try c.encode(Self.pack(midi, 200), forKey: .midi)
-        try c.encode(Self.pack(clarity, 10_000), forKey: .clarity)
-        try c.encode(Self.pack(level, 100), forKey: .level)
+        try c.encode(Self.pack(midi, Self.scales.midi), forKey: .midi)
+        try c.encode(Self.pack(clarity, Self.scales.clarity), forKey: .clarity)
+        try c.encode(Self.pack(level, Self.scales.level), forKey: .level)
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         step = try c.decode(Double.self, forKey: .step)
-        midi = Self.unpack(try c.decode(Data.self, forKey: .midi), 200)
-        clarity = Self.unpack(try c.decode(Data.self, forKey: .clarity), 10_000)
-        level = Self.unpack(try c.decode(Data.self, forKey: .level), 100)
+        midi = Self.unpack(try c.decode(Data.self, forKey: .midi), Self.scales.midi)
+        clarity = Self.unpack(try c.decode(Data.self, forKey: .clarity), Self.scales.clarity)
+        level = Self.unpack(try c.decode(Data.self, forKey: .level), Self.scales.level)
         guard step > 0, clarity.count == midi.count, level.count == midi.count else {
             throw DecodingError.dataCorruptedError(forKey: .midi, in: c, debugDescription: "The parts of the pitch trace differ in length.")
         }

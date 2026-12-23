@@ -3,7 +3,7 @@ import Foundation
 /// Everything the app heard in a take. Estimates only: what the singer chose is kept in the `Take` (AD-7).
 public struct Analysis: Codable, Equatable, Sendable {
     /// Raised when the listening changes, so that older takes are heard again.
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public var version: Int
     public var trace: PitchTrace
@@ -15,6 +15,8 @@ public struct Analysis: Codable, Equatable, Sendable {
     /// The likeliest keys, best first.
     public var keys: [KeyCandidate]
     public var beats: BeatGrid?
+    /// The chords in the take itself, when several voices or instruments sound in it.
+    public var chords: [ChordSpan]?
 
     public var hasMelody: Bool { !notes.isEmpty }
     public var duration: Double { Double(trace.count) * trace.step }
@@ -31,7 +33,7 @@ public enum Listener {
 
     /// The same in parts, so that the tracker and the model can work side by side. `x` is what `analysisSound` returns.
     public static func listen(to x: [Float], trace: PitchTrace, events: [BasicPitch.NoteEvent]) -> Analysis {
-        let tuning = Tuning.offset(trace)
+        let trace = trace.asStored, tuning = Tuning.offset(trace)
         let notes = NoteFinder.notes(trace, sound: x, tuning: tuning)
         return Analysis(version: Analysis.currentVersion, trace: trace, tuning: tuning, notes: notes,
                         hasSeveralVoices: shareOfTogether(events) > 0.2, keys: Array(KeyFinder.rank(notes).prefix(3)),

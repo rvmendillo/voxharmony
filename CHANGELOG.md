@@ -7,6 +7,7 @@ Tune and effects.
 - Tune moves your notes to the key: Gentle, Pop or Hard, or your own strength and speed. The harmonies follow, and your recording stays as it is.
 - Twelve sounds for your voice and for the harmonies: Studio Room, Even Level, Tuned Pop, Hard Tune, Great Hall, Double Take, Old Radio, Lo-Fi Tape, Robot, Dream, Deep Voice and Bright Voice.
 - Choose how much of a sound you want and how large its room is, while the music plays.
+- Better ears: the key, the tempo and the bars are right more often, above all for short takes. The app learned them from thousands of songs.
 - Exports ring on until the room is silent. Stems stay without effects, so that you can add your own elsewhere.
 
 ## 0.6.0

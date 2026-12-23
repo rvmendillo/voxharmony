@@ -64,15 +64,15 @@ final class StudioModel {
         self.stop = stop
         isSinging = true
         Task {
-            let made = await Task.detached(priority: .userInitiated) { () -> (VoiceShifter, [[PlannedNote]], Mixer)? in
+            let made = await Task.detached(priority: .userInitiated) { () -> (VoiceShifter, Mixer)? in
                 let shifter = known ?? VoiceShifter(audio.mono(), sampleRate: audio.sampleRate, trace: analysis.trace)
                 guard let sung = wanted.sing(analysis, with: shifter, stop: stop) else { return nil }
                 let lead = sung.lead.map { AudioSamples(sampleRate: audio.sampleRate, channels: [$0]) } ?? audio
-                return (shifter, sung.plan, Mixer(lead: lead, voices: sung.stems))
+                return (shifter, Mixer(lead: lead, voices: sung.stems))
             }.value
-            guard let (shifter, plan, mixer) = made, self.stop === stop else { return }
+            guard let (shifter, mixer) = made, self.stop === stop else { return }
             self.shifter = shifter
-            voices = plan
+            voices = wanted.plan
             isSinging = false
             load(mixer)
         }

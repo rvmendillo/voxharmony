@@ -70,7 +70,9 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(solfege.isSelected)
         let made = expectation(for: NSPredicate(format: "value != 'Being made'"), evaluatedWith: solfege)
         wait(for: [made], timeout: 30)
-        app.buttons["Pause"].tap()
+        // On a slow machine the short song may have ended by now.
+        let play = app.buttons["play"]
+        if play.label == "Pause" { play.tap() }
         picture("styles")
         let mute = app.buttons["Mute High"]
         for _ in 0..<6 where !mute.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }

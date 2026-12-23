@@ -59,10 +59,9 @@ func take(_ audio: AudioSamples, options: some Sequence<String>) -> Take {
     return take
 }
 
-/// Sings the voices of a take in the same way as the app.
-func arrange(_ take: Take, _ audio: AudioSamples, _ heard: Analysis) -> (mixer: Mixer, voices: Arrangement.Voices?) {
-    let shifter = VoiceShifter(audio.mono(), sampleRate: audio.sampleRate, trace: heard.trace)
-    let voices = Arrangement(take, heard)?.sing(heard, with: shifter)
+/// Sings an arrangement in the same way as the app.
+func sing(_ arrangement: Arrangement?, _ audio: AudioSamples, _ heard: Analysis) -> (mixer: Mixer, voices: Arrangement.Voices?) {
+    let voices = arrangement?.sing(heard, with: VoiceShifter(audio.mono(), sampleRate: audio.sampleRate, trace: heard.trace))
     let lead = voices?.lead.map { AudioSamples(sampleRate: audio.sampleRate, channels: [$0]) } ?? audio
     return (Mixer(lead: lead, voices: voices?.stems ?? []), voices)
 }
@@ -89,6 +88,9 @@ do {
     case "listen":
         let heard = Listener.listen(to: try WAVFile.read(url: file))
         describe(heard)
+        for progression in ChordSheet(Take(name: "", createdAt: Date(), origin: .imported, audioPath: ""), heard).melody.progressions {
+            print("chords, \(Int((progression.confidence * 100).rounded())) %: " + progression.chords.map { $0.chord?.name(in: heard.keys.first?.key) ?? "–" }.joined(separator: " "))
+        }
         let syllables = heard.keys.first.map { Solfege.syllables(heard.notes, in: $0.key) } ?? []
         for (note, name) in zip(heard.notes, syllables) { print(String(format: "%.3f %.3f %d %@", note.start, note.end, note.midi, name)) }
     case "trace":
@@ -99,20 +101,20 @@ do {
         let heard = Listener.listen(to: audio), take = take(audio, options: arguments.dropFirst(3))
         describe(heard)
         let began = Date()
-        let (mixer, voices) = arrange(take, audio, heard)
+        let arrangement = Arrangement(take, heard, chords: ChordSheet(take, heard).chords(nil)), (mixer, voices) = sing(arrangement, audio, heard)
         print(String(format: "%d voices of %.1f s made in %.2f s", voices?.stems.count ?? 0, audio.duration, Date().timeIntervalSince(began)))
         try write(mixer, take.controls, to: folder.appendingPathComponent("mix.wav"))
         if let lead = voices?.lead { try WAVFile.write(AudioSamples(sampleRate: audio.sampleRate, channels: [lead]), to: folder.appendingPathComponent("lead.wav")) }
         for (i, stem) in (voices?.stems ?? []).enumerated() {
             try WAVFile.write(AudioSamples(sampleRate: audio.sampleRate, channels: [stem]), to: folder.appendingPathComponent("voice-\(i + 1).wav"))
-            let text = voices!.plan[i].map { String(format: "%.4f %.4f %d %d", $0.start, $0.end, $0.lead, $0.target) }.joined(separator: "\n")
+            let text = arrangement!.plan[i].map { String(format: "%.4f %.4f %d %d", $0.start, $0.end, $0.lead, $0.target) }.joined(separator: "\n")
             try text.write(to: folder.appendingPathComponent("voice-\(i + 1).txt"), atomically: true, encoding: .utf8)
         }
     case "effects" where arguments.count >= 3:
         let audio = try WAVFile.read(url: file), folder = try makeFolder(arguments[2]), heard = Listener.listen(to: audio)
         for effect in ["none"] + EffectPreset.all.map(\.id) {
             let take = take(audio, options: effect == "none" ? ["style=solo"] : ["style=solo", "lead=\(effect)"])
-            let mixer = arrange(take, audio, heard).mixer, began = Date()
+            let mixer = sing(Arrangement(take, heard), audio, heard).mixer, began = Date()
             try write(mixer, take.controls, to: folder.appendingPathComponent(effect + ".wav"))
             print(String(format: "%@ %.3f", effect, Date().timeIntervalSince(began)))
         }

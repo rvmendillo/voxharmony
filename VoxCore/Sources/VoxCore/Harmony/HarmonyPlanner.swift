@@ -22,13 +22,46 @@ public enum HarmonyPlanner {
     /// C2 to C6: where a voice still sounds like a voice.
     public static let range = 36...84
 
-    /// One line of notes for each voice of the style.
-    public static func plan(_ notes: [SungNote], style: Style, key: Key) -> [[PlannedNote]] {
-        style.voices.map { voice in
-            let targets = notes.indices.map { target(notes, $0, voice.rule, key) }
+    /// Seconds from which a note counts as held.
+    static let held = 0.3
+
+    /// One line of notes for each voice of the style. Under a held note of the chord, a voice that clashes with the chord
+    /// goes on to its next note (E04-REQ-05).
+    public static func plan(_ notes: [SungNote], style: Style, key: Key, chords: [ChordSpan] = []) -> [[PlannedNote]] {
+        let below = chords.isEmpty ? [] : notes.map { chords.chord(from: $0.start, to: $0.end) }, isSignature = signature(notes, key)
+        return style.voices.map { voice in
+            let targets = notes.indices.map { i -> Int in
+                let usual = target(notes, i, voice.rule, key)
+                guard !below.isEmpty, let chord = below[i], !isSignature[i], notes[i].duration >= held else { return usual }
+                return fitted(usual, to: chord, lead: notes[i].midi, voice.rule)
+            }
             let line = zip(notes, targets).map { PlannedNote(start: $0.start, end: $0.end, lead: $0.midi, target: $1) }
             return withinRange(line)
         }
+    }
+
+    /// The notes of every "mi, re, do". Their answer is always the same, whatever the chords are (INV-7).
+    private static func signature(_ notes: [SungNote], _ key: Key) -> [Bool] {
+        var out = [Bool](repeating: false, count: notes.count)
+        for i in notes.indices.dropLast(2) where PitchClass.of(notes[i].midi - key.doClass) == 4 {
+            let isDown = notes[i + 1].midi == notes[i].midi - 2 && notes[i + 2].midi == notes[i].midi - 4
+            let isJoined = notes[i + 1].start - notes[i].end < 0.35 && notes[i + 2].start - notes[i + 1].end < 0.35
+            if isDown, isJoined { for k in i...(i + 2) { out[k] = true } }
+        }
+        return out
+    }
+
+    /// The next note of the chord, further away from the lead. Voices in scale steps go there from every note that is not
+    /// in the chord, pentatonic ones only when they would rub against it.
+    private static func fitted(_ target: Int, to chord: Chord, lead: Int, _ rule: VoiceRule) -> Int {
+        guard chord.contains(lead), !chord.contains(target) else { return target }
+        switch rule {
+        case .octaves: return target
+        case .pentatonic where !chord.contains(target - 1) && !chord.contains(target + 1): return target
+        case .scale, .pentatonic: break
+        }
+        let step = target > lead ? 1 : -1
+        return (1...12).lazy.map { target + step * $0 }.first { chord.contains($0) } ?? target
     }
 
     private static func target(_ notes: [SungNote], _ i: Int, _ rule: VoiceRule, _ key: Key) -> Int {
