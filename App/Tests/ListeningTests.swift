@@ -53,12 +53,11 @@ final class ListeningTests: XCTestCase {
     func testAMinuteIsHeardInTime() async throws {
         let song = DemoTakes.solo().channels[0]
         let minute = AudioSamples(sampleRate: 44_100, channels: [Array((song + song + song + song).prefix(60 * 44_100))])
-        let began = Date()
-        let heard = await Listening.listen(to: minute)
-        let took = Date().timeIntervalSince(began)
-        print(String(format: "TIMING listening to 60 s took %.2f s", took))
-        XCTAssertGreaterThan(heard.notes.count, 70)
-        XCTAssertLessThan(took, 10)
+        var heard: Analysis?
+        // 16 paces without the note model. A phone needs less than 0.1 s for a pace.
+        let paces = await Machine.paces("listening to 60 s") { heard = await Listening.listen(to: minute) }
+        XCTAssertGreaterThan(heard?.notes.count ?? 0, 70)
+        XCTAssertLessThan(paces, 60)
     }
 
     func testATakeIsHeardOnceAndTheChoicesStay() async throws {

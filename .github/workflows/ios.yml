@@ -125,12 +125,33 @@ jobs:
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
+          # A simulator that has just started is busy for minutes, and tests that meet it then run out of time.
+          for _ in $(seq 1 30); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            [ "$load" -lt 6 ] && break
+            sleep 6
+          done
+          echo "Load is $load."
       - name: Test
         run: |
           set -o pipefail
-          xcodebuild test-without-building -xctestrun products/*.xctestrun -destination "id=$SIMULATOR" -only-testing:${{ matrix.tests }} \
-            -resultBundlePath ci-out/Tests.xcresult -parallel-testing-enabled NO \
-            2>&1 | tee ci-out/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING|crash"
+          run() {
+            rm -rf ci-out/Tests.xcresult
+            xcodebuild test-without-building -xctestrun products/*.xctestrun -destination "id=$SIMULATOR" -only-testing:${{ matrix.tests }} \
+              -resultBundlePath ci-out/Tests.xcresult -parallel-testing-enabled NO \
+              2>&1 | tee ci-out/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING|crash|failed to initialize"
+          }
+          run && exit 0
+          # Only when the simulator was not ready and not one test could start. A failed test is never run again.
+          if grep -q "failed to initialize for UI testing" ci-out/test.log && ! grep -q "Test Case .* started" ci-out/test.log; then
+            echo "No test could start. Trying once more."
+            run
+          else
+            exit 1
+          fi
+      - name: Crash reports
+        if: failure()
+        run: sleep 5; python3 scripts/print_crashes.py ~/Library/Logs/DiagnosticReports
       - name: Pictures
         if: always() && matrix.part != 'App tests'
         run: python3 scripts/export_screenshots.py ci-out/Tests.xcresult "ci-out/pictures"

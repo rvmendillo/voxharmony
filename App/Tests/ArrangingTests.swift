@@ -87,14 +87,13 @@ final class ArrangingTests: XCTestCase {
     func testTheFirstHarmonyComesSoon() async throws {
         let song = DemoTakes.solo().channels[0]
         let minute = AudioSamples(sampleRate: 44_100, channels: [Array((song + song + song + song).prefix(60 * 44_100))])
-        let began = Date()
-        let (model, _) = try await open(minute)
-        let heard = Date()
-        try await waitForVoices(model)
-        print(String(format: "TIMING OKR-7 first harmony of a 60 s take after %.2f s, of which the voices took %.2f s",
-                     Date().timeIntervalSince(began), Date().timeIntervalSince(heard)))
-        XCTAssertLessThan(Date().timeIntervalSince(began), 20)
-        XCTAssertLessThan(Date().timeIntervalSince(heard), 10)
+        // 16 paces for listening and 18 for two voices. A phone needs less than 0.1 s for a pace.
+        let paces = try await Machine.paces("OKR-7: the first harmony of a 60 s take") {
+            let (model, _) = try await open(minute)
+            try await waitForVoices(model)
+            XCTAssertEqual(model.voices.count, 2)
+        }
+        XCTAssertLessThan(paces, 100)
     }
 
     // MARK: Export (E03-REQ-14 to 18)
