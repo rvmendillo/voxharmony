@@ -22,7 +22,8 @@ public struct Analysis: Codable, Equatable, Sendable {
 
 /// Listens to a take: pitch, tuning, notes, key and beat.
 public enum Listener {
-    /// `events` are notes from the Basic Pitch model, when it could run. The melody is found without them too.
+    /// `events` are notes from the Basic Pitch model, when it could run. They tell whether several voices sound together.
+    /// The melody is found without them.
     public static func listen(to audio: AudioSamples, events: [BasicPitch.NoteEvent] = []) -> Analysis {
         let x = analysisSound(audio)
         return listen(to: x, trace: PitchTracker.trace(x), events: events)
@@ -31,7 +32,7 @@ public enum Listener {
     /// The same in parts, so that the tracker and the model can work side by side. `x` is what `analysisSound` returns.
     public static func listen(to x: [Float], trace: PitchTrace, events: [BasicPitch.NoteEvent]) -> Analysis {
         let tuning = Tuning.offset(trace)
-        let notes = NoteFinder.notes(trace, sound: x, tuning: tuning, onsets: events.map(\.startTime))
+        let notes = NoteFinder.notes(trace, sound: x, tuning: tuning)
         return Analysis(version: Analysis.currentVersion, trace: trace, tuning: tuning, notes: notes,
                         hasSeveralVoices: shareOfTogether(events) > 0.2, keys: Array(KeyFinder.rank(notes).prefix(3)),
                         beats: BeatFinder.grid(notes, duration: Double(x.count) / PitchTracker.analysisRate))

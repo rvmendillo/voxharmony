@@ -12,6 +12,7 @@ struct Problem: Equatable {
     static let notCopied = Problem(title: "Nothing imported", message: "The sound could not be copied. Check the space on this device.")
     static let notSaved = Problem(title: "Not saved", message: "The change could not be saved. Check the space on this device.")
     static let notDeleted = Problem(title: "Not deleted", message: "The take could not be deleted. Try again.")
+    static let notExported = Problem(title: "Not exported", message: "The file could not be written. There may be not enough space on this device.")
     static let interrupted = Problem(title: "Recording kept", message: "Recording stopped by a call or another app. The take so far is in your list.")
     static let fullLength = Problem(title: "Recording kept", message: "A take can be up to 10 minutes long, so recording stopped there.")
 }
@@ -85,10 +86,12 @@ final class TakeLibrary {
         } catch { problem = .notDeleted }
     }
 
-    /// Changes a take and saves it at once. There is no Save button.
-    func change(_ id: Take.ID, _ edit: (inout Take) -> Void) {
+    /// Changes a take and saves it at once. There is no Save button. While a finger moves a slider, `isDone` is false:
+    /// the change is heard, and written down when the finger lifts.
+    func change(_ id: Take.ID, isDone: Bool = true, _ edit: (inout Take) -> Void) {
         guard let i = takes.firstIndex(where: { $0.id == id }) else { return }
         edit(&takes[i])
+        guard isDone else { return }
         do { try store.save(takes[i]) } catch { problem = .notSaved }
     }
 

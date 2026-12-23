@@ -117,6 +117,36 @@ final class ScreenTests: XCTestCase {
         picture("no-melody")
     }
 
+    /// E03: tap a style and hear it, balance the voices, take the result out.
+    func testStylesVoicesAndExport() {
+        let app = open("-demo")
+        openDemo(app)
+        let solfege = app.buttons["style-pop-solfege"]
+        XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["style-pop-pentatonic"].isSelected, "a first style is chosen already")
+        solfege.tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "a tap on a style plays it")
+        XCTAssertTrue(solfege.isSelected)
+        let made = expectation(for: NSPredicate(format: "value != 'Being made'"), evaluatedWith: solfege)
+        wait(for: [made], timeout: 30)
+        app.buttons["Pause"].tap()
+        picture("styles")
+        let mute = app.buttons["Mute High"]
+        for _ in 0..<6 where !mute.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        XCTAssertTrue(mute.isHittable)
+        mute.tap()
+        XCTAssertTrue(mute.isSelected)
+        picture("voices")
+        app.buttons["share"].firstMatch.tap()
+        app.buttons["Export"].firstMatch.tap()
+        let m4a = app.buttons["export-m4a"]
+        XCTAssertTrue(m4a.waitForExistence(timeout: 10))
+        picture("export")
+        m4a.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60), "the file goes to the share sheet")
+        picture("export-share")
+    }
+
     func testRecording() {
         let app = open("-fresh", "-demo-microphone")
         app.buttons["record"].tap()

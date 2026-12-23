@@ -26,10 +26,10 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Children |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Vowel colour kept: largest move of the first two formants, −12 to +12 semitones | 15 to 54 % | 10 % | 8 % | 4 % | Core test on synthetic vowels, repeated with Praat | epic-your-voice-in-harmony |
+| OKR-1 | Vowel colour kept: largest move of the first two formants, −12 to +12 semitones | 15 to 54 % | 10 % | 8 % | 4 % | Core test on synthetic vowels against the same voice singing the target pitch; repeated with Praat | epic-your-voice-in-harmony |
 | OKR-2 | In time: delay behind the lead with humanising off | not compensated | 2 ms | 1 ms | 0.2 ms | Core test by cross-correlation | epic-your-voice-in-harmony |
 | OKR-3 | In tune: distance from the planned pitch | one step per 46 ms | 10 cents | 5 cents | 2 cents | Core test with a separate pitch reader | epic-your-voice-in-harmony, epic-effects |
-| OKR-4 | Melody read right: share of voiced frames within 20 cents | whole semitones only | 95 % | 98 % | 99.5 % | Core test on synthetic singing | epic-listening |
+| OKR-4 | Melody read right: share of voiced frames within 20 cents | whole semitones only | 95 % | 98 % | 99.5 % | Core test on synthetic singing in five ranges, on average; repeated on 40 real singers when the tracker changes | epic-listening |
 | OKR-5 | Key read right: first choice on folk songs moved through 12 keys | not measured | 90 % | 95 % | 100 % | Core test on public-domain melodies | epic-listening |
 | OKR-6 | Useful chords: share of beats where the songbook chord is in one of the three proposals | not measured | 60 % | 75 % | 85 % | Core test on public-domain songs | epic-chords |
 | OKR-7 | Short wait: from the end of a 60-second take to the first harmony | not measured | 20 s | 10 s | 5 s | Timed simulator test, then the owner's phone | epic-listening, epic-your-voice-in-harmony |

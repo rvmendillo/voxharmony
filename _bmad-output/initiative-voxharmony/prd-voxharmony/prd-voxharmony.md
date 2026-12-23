@@ -40,7 +40,7 @@ It serves singers who arrange by ear: people who know solfège, sing in groups o
 
 | ID | Measure | 0.3.0 | Passable | Good | Excellent | How it is measured | Epics |
 |---|---|---|---|---|---|---|---|
-| OKR-1 | **Vowel colour kept:** largest move of the first two formants, −12 to +12 semitones | 15 to 54 % (same method) | 10 % | 8 % | 4 % | Core test on synthetic vowels, repeated with Praat | E03 |
+| OKR-1 | **Vowel colour kept:** largest move of the first two formants, −12 to +12 semitones | 15 to 54 % (same method) | 10 % | 8 % | 4 % | Core test on synthetic vowels against the same voice singing the target pitch, where a meter finds the true formants; repeated with Praat | E03 |
 | OKR-2 | **In time:** delay behind the lead with humanising off | not compensated | 2 ms | 1 ms | 0.2 ms | Core test by cross-correlation | E03 |
 | OKR-3 | **In tune:** distance from the planned pitch | one step per 46 ms | 10 cents | 5 cents | 2 cents | Core test with a separate pitch reader | E03 |
 
@@ -48,7 +48,7 @@ It serves singers who arrange by ear: people who know solfège, sing in groups o
 
 | ID | Measure | 0.3.0 | Passable | Good | Excellent | How it is measured | Epics |
 |---|---|---|---|---|---|---|---|
-| OKR-4 | **Melody read right:** share of voiced frames within 20 cents | whole semitones only | 95 % | 98 % | 99.5 % | Core test on synthetic singing | E02 |
+| OKR-4 | **Melody read right:** share of voiced frames within 20 cents | whole semitones only | 95 % | 98 % | 99.5 % | Core test on synthetic singing in five voice ranges, on average; repeated on 40 real singers when the tracker changes | E02 |
 | OKR-5 | **Key read right:** first choice on folk songs moved through 12 keys | not measured | 90 % | 95 % | 100 % | Core test on public-domain melodies | E02 |
 | OKR-6 | **Useful chords:** share of beats where the songbook chord is in one of the three proposals | not measured | 60 % | 75 % | 85 % | Core test on public-domain songs | E04 |
 

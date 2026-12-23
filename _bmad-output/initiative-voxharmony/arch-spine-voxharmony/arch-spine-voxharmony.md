@@ -63,7 +63,7 @@ Arrows point the way data moves. `VoxCore` never imports the app or an Apple fra
 
 Basic Pitch is the only learned model. It proposes note events with onsets. It never decides alone:
 
-- Pitch comes from VoxCore's own tracker. Basic Pitch adds onsets for repeated notes and tells when several voices sound at once.
+- Pitch and notes come from VoxCore's own tracker. Basic Pitch tells when several voices sound at once. Its onsets were tried on 40 real singers and made the notes worse, so they are not used.
 - If the model fails to load or run, the analysis continues without it (E02-REQ-08).
 - Key, tempo and chords are estimates with a confidence and alternatives, and the singer's choice always wins (AD-7).
 - Quality gates are the OKR-4, OKR-5 and OKR-6 tests. They run on every push and need no model, because CI on Linux has none.
@@ -124,8 +124,8 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 
 - **Binds:** E03, E05
 - **Prevents:** vowel colour that moves with pitch (OKR-1) and delay (OKR-2).
-- **Rule:** a voice is made by TD-PSOLA: mark every pitch period of the lead, then lay the same periods down again at the planned spacing. Sounds without a clear pitch are copied, not shifted.
-- **Why:** checked with Praat on a synthetic vowel from −12 to +12 semitones: pitch within 1 cent, first two formants within 8 %.
+- **Rule:** a voice is made period by period. Every period is split into the pulse of the vocal folds and the ringing of the mouth (linear prediction). The pulses are laid down at the planned spacing and ring again as before. Sounds without a clear pitch are copied, not shifted.
+- **Why:** plain TD-PSOLA lost resonances that lie between two overtones. On the same vowels the error of the overtone levels fell from 2.2 to 1.0 dB at the median and from 9.7 to 4.2 dB at worst. Pitch stays within 1 cent, formants within 2.5 % in 9 of 10 cases.
 
 ### AD-10 — The 0.3.0 folder is a guest
 

@@ -29,7 +29,7 @@ A singer hears mi–re–do answered by sol–fa–mi above and do–la–sol be
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Vowel colour kept: largest move of the first two formants, −12 to +12 semitones | 15 to 54 % | 10 % | 8 % | 4 % | Core test on synthetic vowels, repeated with Praat | S1 |
+| OKR-1 | Vowel colour kept: largest move of the first two formants, −12 to +12 semitones | 15 to 54 % | 10 % | 8 % | 4 % | Core test on synthetic vowels against the same voice singing the target pitch; repeated with Praat | S1 |
 | OKR-2 | In time: delay behind the lead with humanising off | not compensated | 2 ms | 1 ms | 0.2 ms | Core test by cross-correlation | S1 |
 | OKR-3 | In tune: distance from the planned pitch | one step per 46 ms | 10 cents | 5 cents | 2 cents | Core test with a separate pitch reader | S1 |
 | OKR-7 | Short wait: from the end of a 60-second take to the first harmony | not measured | 20 s | 10 s | 5 s | Timed simulator test, then the owner's phone | S1 |

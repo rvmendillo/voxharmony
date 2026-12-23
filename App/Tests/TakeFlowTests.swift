@@ -54,7 +54,7 @@ final class TakeFlowTests: XCTestCase {
 
     func testRecordingPausesThePlayer() async throws {
         let player = TakePlayer(engine: try offlineEngine())
-        player.load(RecordedSound(tone))
+        player.load(Mixer(lead: tone), MixControls([.lead]))
         player.play()
         XCTAssertTrue(player.isPlaying)
         let session = RecordingSession(store: store, microphone: DemoMicrophone())
@@ -241,12 +241,12 @@ final class TakeFlowTests: XCTestCase {
 
     func testPlayingStartsAtThePlayheadAndStopsAtTheEnd() async throws {
         let rate = 44_100.0
-        // The sample value tells its own time: 0 at the start, 1 at two seconds.
-        let samples = (0..<88_200).map { (n: Int) -> Float in Float(n) / 88_200 }
+        // The sample value tells its own time: 0 at the start, 0.8 at two seconds. Quiet enough for the limiter to rest.
+        let samples = (0..<88_200).map { (n: Int) -> Float in 0.8 * Float(n) / 88_200 }
         let ramp = AudioSamples(sampleRate: rate, channels: [samples])
         let engine = try offlineEngine()
         let player = TakePlayer(engine: engine)
-        player.load(RecordedSound(ramp))
+        player.load(Mixer(lead: ramp), MixControls([Strip(level: 1)]))
         XCTAssertEqual(player.duration, 2, accuracy: 1e-6)
         player.seek(to: 1)
         player.play()
@@ -257,7 +257,7 @@ final class TakeFlowTests: XCTestCase {
             XCTAssertEqual(try engine.renderOffline(4_096, to: block), .success)
             heard += UnsafeBufferPointer(start: block.floatChannelData![0], count: Int(block.frameLength))
         }
-        XCTAssertEqual(heard[1_000], Float(44_100 + 1_000) / 88_200, accuracy: 0.002, "one second in, plus a thousand samples")
+        XCTAssertEqual(heard[1_000], 0.8 * Float(44_100 + 1_000) / 88_200, accuracy: 0.002, "one second in, plus a thousand samples")
         XCTAssertEqual(heard[44_100...].map(abs).max()!, 0, accuracy: 1e-6, "silent after the end")
         for _ in 0..<40 where player.isPlaying { try await Task.sleep(for: .milliseconds(25)) }
         XCTAssertFalse(player.isPlaying)

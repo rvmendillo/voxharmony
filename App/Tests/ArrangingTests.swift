@@ -1,0 +1,154 @@
+import AVFoundation
+import XCTest
+import VoxCore
+import VoxDemo
+@testable import VoxHarmony
+
+/// Harmony voices in the open take, and what leaves the app.
+@MainActor
+final class ArrangingTests: XCTestCase {
+    private var folder: URL!
+    private var library: TakeLibrary!
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("arranging-\(UUID().uuidString)", isDirectory: true)
+        library = TakeLibrary(store: try TakeStore(root: folder.appendingPathComponent("VoxHarmony", isDirectory: true)))
+    }
+
+    override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
+
+    private func open(_ sound: AudioSamples = DemoTakes.solo()) async throws -> (StudioModel, Take) {
+        var (take, audio) = try library.store.prepare(name: "Take", origin: .recorded, fileExtension: "wav")
+        try WAVFile.write(sound, to: audio)
+        take.duration = sound.duration
+        try library.store.save(take)
+        library.add(take)
+        let model = StudioModel()
+        await model.open(take, in: library)
+        return (model, take)
+    }
+
+    private func waitForVoices(_ model: StudioModel) async throws {
+        for _ in 0..<400 where model.isSinging { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(model.isSinging)
+    }
+
+    private func planned(_ take: Take, _ model: StudioModel) throws -> [[PlannedNote]] {
+        let analysis = try XCTUnwrap(model.analysis)
+        return Arrangement(take, analysis)?.plan(analysis) ?? []
+    }
+
+    func testAnOpenedTakeHasItsVoices() async throws {
+        let (model, take) = try await open()
+        XCTAssertTrue(model.isSinging, "the lead can be played while the voices are made")
+        XCTAssertGreaterThan(model.player.duration, 18)
+        try await waitForVoices(model)
+        XCTAssertEqual(model.voices, try planned(take, model))
+        XCTAssertEqual(model.voices.count, 2)
+        let mixer = try XCTUnwrap(model.mixer)
+        XCTAssertGreaterThan(mixer.stem(1, model.controls).rms, 0.01)
+        XCTAssertGreaterThan(mixer.stem(2, model.controls).rms, 0.01)
+    }
+
+    func testTheLastChoiceWins() async throws {
+        var (model, take) = try await open()
+        for id in ["pentatonic", "pop-solfege", "pentatonic", "pop-solfege"] {
+            take.styleID = id
+            model.update(take)
+        }
+        take.chosenKey = Key(tonic: 7, mode: .major)
+        model.update(take)
+        try await waitForVoices(model)
+        XCTAssertEqual(model.voices, try planned(take, model))
+        take.styleID = Style.solo.id
+        model.update(take)
+        XCTAssertTrue(model.voices.isEmpty)
+        XCTAssertFalse(model.isSinging)
+        XCTAssertFalse(model.controls.isAudible(1))
+    }
+
+    func testTheBalanceNeedsNoNewVoices() async throws {
+        var (model, take) = try await open()
+        try await waitForVoices(model)
+        let mixer = try XCTUnwrap(model.mixer)
+        take.strips[1].isMuted = true
+        model.update(take)
+        XCTAssertFalse(model.isSinging)
+        XCTAssertTrue(model.mixer === mixer)
+        XCTAssertFalse(model.controls.isAudible(1)); XCTAssertTrue(model.controls.isAudible(2))
+        take.looseness = 1
+        model.update(take)
+        XCTAssertTrue(model.isSinging, "looser voices have to be sung again")
+        try await waitForVoices(model)
+        XCTAssertFalse(model.mixer === mixer)
+    }
+
+    /// OKR-7 and E03-REQ-12: from the end of a take to its first harmony.
+    func testTheFirstHarmonyComesSoon() async throws {
+        let song = DemoTakes.solo().channels[0]
+        let minute = AudioSamples(sampleRate: 44_100, channels: [Array((song + song + song + song).prefix(60 * 44_100))])
+        let began = Date()
+        let (model, _) = try await open(minute)
+        let heard = Date()
+        try await waitForVoices(model)
+        print(String(format: "TIMING OKR-7 first harmony of a 60 s take after %.2f s, of which the voices took %.2f s",
+                     Date().timeIntervalSince(began), Date().timeIntervalSince(heard)))
+        XCTAssertLessThan(Date().timeIntervalSince(began), 20)
+        XCTAssertLessThan(Date().timeIntervalSince(heard), 10)
+    }
+
+    // MARK: Export (E03-REQ-14 to 18)
+
+    private func tone(_ hz: Double, _ level: Float) -> [Float] {
+        let turn = 2 * Double.pi * hz / 44_100
+        return (0..<88_200).map { (n: Int) -> Float in level * Float(sin(turn * Double(n))) }
+    }
+
+    private var mixer: Mixer { Mixer(lead: AudioSamples(sampleRate: 44_100, channels: [tone(220, 0.4)]), voices: [tone(330, 0.4), tone(440, 0.4)]) }
+
+    func testAnExportedWAVIsWhatThePreviewPlays() throws {
+        let controls = MixControls([.lead, Strip(level: 1.2, pan: 0.5), Strip(level: 1.3, pan: -0.5)])
+        let url = try XCTUnwrap(Exporter.export(.wav, mixer, controls, names: ["You", "High", "Low"], title: "My / take?", to: folder).first)
+        XCTAssertEqual(url.lastPathComponent, "My-take.wav")
+        let file = try AudioImporter.read(url)
+        var left: [Float] = [], right: [Float] = []
+        mixer.render(controls, blockSize: 512) { left += $0.channels[0]; right += $0.channels[1] }
+        XCTAssertEqual(file.frameCount, 88_200)
+        XCTAssertLessThan(zip(file.channels[0], left).map { abs($0 - $1) }.max()!, 1e-6)
+        XCTAssertLessThan(zip(file.channels[1], right).map { abs($0 - $1) }.max()!, 1e-6)
+        XCTAssertLessThanOrEqual(file.peak, 0.891_26)
+    }
+
+    func testAnExportedM4AOpensAgain() throws {
+        let url = try XCTUnwrap(Exporter.export(.m4a, mixer, MixControls([.lead, Strip(level: 0), Strip(level: 0)]), names: ["You"], title: "Take", to: folder).first)
+        let file = try AudioImporter.read(url)
+        XCTAssertEqual(file.duration, 2, accuracy: 0.05)
+        let middle = file.channels[0][20_000..<60_000]
+        let crossings = zip(middle, middle.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
+        XCTAssertEqual(Double(crossings) * 44_100 / 40_000, 220, accuracy: 2)
+        let high = Mixer(lead: AudioSamples(sampleRate: 96_000, channels: [tone(220, 0.4)]))
+        let other = try XCTUnwrap(Exporter.export(.m4a, high, MixControls([.lead]), names: ["You"], title: "High rate", to: folder).first)
+        XCTAssertEqual(try AudioImporter.read(other).duration, 88_200 / 96_000, accuracy: 0.05)
+    }
+
+    func testStemsAreOneFileForEachVoiceThatSounds() throws {
+        let strips = [Strip.lead, Strip(level: 0.5, pan: 0.3), Strip(level: 0.5, isMuted: true)], controls = MixControls(strips)
+        let urls = try Exporter.export(.stems, mixer, controls, names: ["You", "High", "Low"], title: "Take", to: folder)
+        XCTAssertEqual(urls.map(\.lastPathComponent), ["Take - You.wav", "Take - High.wav"])
+        let files = try urls.map { try AudioImporter.read($0) }
+        XCTAssertTrue(files.allSatisfy { $0.frameCount == 88_200 && $0.channelCount == 2 })
+        let high = mixer.stem(1, controls)
+        XCTAssertLessThan(zip(files[1].channels[1], high.channels[1]).map { abs($0 - $1) }.max()!, 1e-6)
+    }
+
+    func testAFailedExportLeavesNothingBehind() throws {
+        // A folder sits where the second file should go, so the first one is written and the second fails.
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Take - High.wav", isDirectory: true).appendingPathComponent("x"), withIntermediateDirectories: true)
+        let controls = MixControls([.lead, .lead, .lead])
+        XCTAssertThrowsError(try Exporter.export(.stems, mixer, controls, names: ["You", "High", "Low"], title: "Take", to: folder))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("Take - You.wav").path))
+        let missing = folder.appendingPathComponent("no such folder", isDirectory: true)
+        XCTAssertThrowsError(try Exporter.export(.wav, mixer, controls, names: ["You"], title: "Take", to: missing))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missing.path))
+    }
+}

@@ -7,7 +7,7 @@ final class PlaybackHeadTests: XCTestCase {
         let sampleRate = 1_000.0, frameCount: Int
         let offset: Float
         init(_ frames: Int, offset: Float = 0) { frameCount = frames; self.offset = offset }
-        func render(from frame: Int, count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
+        func render(from frame: Int, count: Int, controls: MixControls, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
             for k in 0..<count { left[k] = offset + Float(frame + k); right[k] = -left[k] }
         }
     }
@@ -55,7 +55,7 @@ final class PlaybackHeadTests: XCTestCase {
         // Two loud constant sounds: any step in the output larger than the fade allows would be a click.
         final class Constant: PlayableSound {
             let sampleRate = 48_000.0, frameCount = 48_000
-            func render(from: Int, count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
+            func render(from: Int, count: Int, controls: MixControls, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
                 for k in 0..<count { left[k] = 1; right[k] = -1 }
             }
         }
@@ -84,14 +84,26 @@ final class PlaybackHeadTests: XCTestCase {
         XCTAssertEqual(head.frame, 10, "a shorter sound ends at its own end")
     }
 
-    func testARecordingPlaysUntouched() {
-        let audio = AudioSamples(sampleRate: 48_000, channels: [[0, 0.1, 0.2, 0.3], [0, -0.1, -0.2, -0.3]])
-        let sound = RecordedSound(audio)
-        var l = [Float](repeating: 0, count: 2), r = l
-        sound.render(from: 1, count: 2, left: &l, right: &r)
-        XCTAssertEqual(l, [0.1, 0.2]); XCTAssertEqual(r, [-0.1, -0.2])
-        let mono = RecordedSound(AudioSamples(sampleRate: 48_000, channels: [[0.5, 0.6]]))
-        mono.render(from: 0, count: 2, left: &l, right: &r)
-        XCTAssertEqual(l, r)
+    /// A new style has other channels. Its balance must not be heard on the old sound while that fades.
+    func testABalanceStaysWithItsSound() {
+        final class Meter: PlayableSound {
+            let sampleRate = 1_000.0, frameCount = 10_000
+            var heard: [MixControls] = []
+            func render(from: Int, count: Int, controls: MixControls, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
+                heard.append(controls)
+                for k in 0..<count { left[k] = 0; right[k] = 0 }
+            }
+        }
+        let old = Meter(), new = Meter(), one = MixControls([.init(level: 0.1)]), two = MixControls([.init(level: 0.2)]), three = MixControls([.init(level: 0.3)])
+        var head = PlaybackHead(), wish = PlaybackWish()
+        wish.sound = old; wish.controls = one; wish.isPlaying = true
+        _ = pull(&head, wish, 50)
+        wish.sound = new; wish.controls = two
+        _ = pull(&head, wish, 50)
+        XCTAssertTrue(old.heard.allSatisfy { $0 == one })
+        XCTAssertTrue(new.heard.allSatisfy { $0 == two })
+        wish.controls = three
+        _ = pull(&head, wish, 50)
+        XCTAssertEqual(new.heard.last, three)
     }
 }

@@ -9,6 +9,9 @@ struct NoteView: View {
     let analysis: Analysis?
     let key: Key?
     let beats: BeatGrid?
+    /// The harmony voices that can be heard, with their notes.
+    let style: Style
+    let voices: [[PlannedNote]]
     @Binding var window: TimeWindow
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,7 +24,8 @@ struct NoteView: View {
     var body: some View {
         GeometryReader { area in
             NoteCanvas(window: window, waveform: waveform, notes: notes, syllables: key.map { Solfege.syllables(notes, in: $0) } ?? [],
-                       trace: analysis?.trace, tuning: analysis?.tuning ?? 0, beats: beats, doClass: key?.doClass, position: player.position)
+                       voices: voices, symbols: style.voices.map(\.symbol), trace: analysis?.trace, tuning: analysis?.tuning ?? 0,
+                       beats: beats, doClass: key?.doClass, position: player.position)
                 .contentShape(Rectangle())
                 .onTapGesture { place in
                     isFollowing = true
@@ -94,6 +98,8 @@ private struct NoteCanvas: View, Animatable {
     let waveform: Waveform
     let notes: [SungNote]
     let syllables: [String]
+    let voices: [[PlannedNote]]
+    let symbols: [String]
     let trace: PitchTrace?
     let tuning: Double
     let beats: BeatGrid?
@@ -108,11 +114,12 @@ private struct NoteCanvas: View, Animatable {
     var body: some View {
         Canvas { context, size in
             guard window.scale > 0 else { return }
-            let rows = Rows(notes, height: size.height - (notes.isEmpty ? 0 : 36))
+            let rows = Rows(notes, voices, height: size.height - (notes.isEmpty ? 0 : 36))
             drawBeats(context, size)
             drawWaveform(context, size, isAlone: notes.isEmpty)
             if !notes.isEmpty {
                 drawDo(context, size, rows)
+                for i in voices.indices { drawVoice(context, rows, i) }
                 drawNotes(context, rows)
                 drawTrace(context, rows)
             }
@@ -126,8 +133,9 @@ private struct NoteCanvas: View, Animatable {
     /// Where a pitch is drawn.
     private struct Rows {
         let top: Double, height: Double
-        init(_ notes: [SungNote], height: Double) {
-            let low = Double(notes.map(\.midi).min() ?? 60) - 2, high = Double(notes.map(\.midi).max() ?? 72) + 2
+        init(_ notes: [SungNote], _ voices: [[PlannedNote]], height: Double) {
+            let all = notes.map(\.midi) + voices.flatMap { $0.map(\.target) }
+            let low = Double(all.min() ?? 60) - 1, high = Double(all.max() ?? 72) + 2
             let count = max(13, high - low + 1)
             top = (low + high + count) / 2
             self.height = height / count
@@ -184,6 +192,23 @@ private struct NoteCanvas: View, Animatable {
             let size = name.measure(in: CGSize(width: 100, height: 40))
             // Above the note, so that the pitch line does not run through the letters.
             context.draw(name, at: CGPoint(x: left + max(width, size.width) / 2, y: rows.y(Double(note.midi)) - height / 2 - size.height / 2 - 1))
+        }
+    }
+
+    private func drawVoice(_ context: GraphicsContext, _ rows: Rows, _ voice: Int) {
+        let height = min(20, rows.height * 1.2), color = Theme.voice(voice)
+        var isFirst = true
+        for note in voices[voice] where note.end > window.start && note.start < window.end {
+            let left = window.x(note.start), width = max(3, (note.end - note.start) * window.scale - 1), y = rows.y(Double(note.target))
+            let block = Path(roundedRect: CGRect(x: left, y: y - height / 2, width: width, height: height), cornerRadius: min(8, height / 2))
+            context.fill(block, with: .color(color.opacity(0.28)))
+            context.stroke(block, with: .color(color.opacity(0.8)), lineWidth: 1)
+            // The first note in view says which voice this is.
+            if isFirst, width > 14, symbols.indices.contains(voice) {
+                let symbol = context.resolve(Text(Image(systemName: symbols[voice])).font(.system(size: min(11, height * 0.7))).foregroundStyle(color))
+                context.draw(symbol, at: CGPoint(x: max(left, 0) + 9, y: y))
+                isFirst = false
+            }
         }
     }
 

@@ -29,7 +29,7 @@ A singer reads their own melody as notes, solfège, key and tempo, with at least
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Stories |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-4 | Melody read right: share of voiced frames within 20 cents | whole semitones only | 95 % | 98 % | 99.5 % | Core test on synthetic singing | S1 |
+| OKR-4 | Melody read right: share of voiced frames within 20 cents | whole semitones only | 95 % | 98 % | 99.5 % | Core test on synthetic singing in five ranges, on average; repeated on 40 real singers when the tracker changes | S1 |
 | OKR-5 | Key read right: first choice on folk songs moved through 12 keys | not measured | 90 % | 95 % | 100 % | Core test on public-domain melodies | S2 |
 | OKR-7 | Short wait: from the end of a 60-second take to the first harmony | not measured | 20 s | 10 s | 5 s | Timed simulator test, then the owner's phone | S1 |
 

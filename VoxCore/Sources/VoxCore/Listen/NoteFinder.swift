@@ -40,9 +40,8 @@ extension Array where Element == SungNote {
 public enum NoteFinder {
     static let shortest = 0.06
 
-    /// `sound` is the recording the trace came from, at `PitchTracker.analysisRate`. `onsets` are times where another
-    /// listener heard a note begin. They help to tell apart repeated notes.
-    public static func notes(_ trace: PitchTrace, sound: [Float], tuning: Double, onsets: [Double] = []) -> [SungNote] {
+    /// `sound` is the recording the trace came from, at `PitchTracker.analysisRate`.
+    public static func notes(_ trace: PitchTrace, sound: [Float], tuning: Double) -> [SungNote] {
         let voiced = (0..<trace.count).filter { trace.isVoiced($0) }
         guard let low = voiced.map({ trace.midi[$0] }).min(), let high = voiced.map({ trace.midi[$0] }).max() else { return [] }
         let shift = Float(tuning / 100)
@@ -56,7 +55,7 @@ public enum NoteFinder {
             var j = i
             while j < path.count, path[j] == path[i] { j += 1 }
             if path[i] < count {
-                for (a, b) in split(i, j, trace, fullness, onsets) { notes.append(note(a, b, midi: first + path[i], trace, shift)) }
+                for (a, b) in split(i, j, trace, fullness) { notes.append(note(a, b, midi: first + path[i], trace, shift)) }
             }
             i = j
         }
@@ -106,7 +105,7 @@ public enum NoteFinder {
     }
 
     /// Cuts a held pitch where a new syllable begins on it.
-    private static func split(_ a: Int, _ b: Int, _ trace: PitchTrace, _ fullness: [Float], _ onsets: [Double]) -> [(Int, Int)] {
+    private static func split(_ a: Int, _ b: Int, _ trace: PitchTrace, _ fullness: [Float]) -> [(Int, Int)] {
         let margin = Int(shortest / trace.step), reach = 8
         var cuts: [Int] = []
         var i = a + margin
@@ -114,8 +113,7 @@ public enum NoteFinder {
             let before = fullness[max(a, i - reach)..<i], after = fullness[(i + 1)...(i + reach)]
             let dip = min(before.max()!, after.max()!) - fullness[i]
             let isLowest = fullness[i] <= min(before.min()!, after.min()!)
-            let heard = onsets.contains { abs($0 - Double(i) * trace.step) < 0.07 }
-            if isLowest, dip > (heard ? 0.6 : 1.5) { cuts.append(i); i += margin }
+            if isLowest, dip > 1.5 { cuts.append(i); i += margin }
             i += 1
         }
         let edges = [a] + cuts + [b]

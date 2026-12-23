@@ -11,6 +11,9 @@ enum Theme {
     static let purple = color(0x8E3BC4, dark: 0xC98BF2)
     static let lead = color(0x4F46C8, dark: 0xA9A3FF)
     static let danger = color(0xC4271B, dark: 0xFF8A7F)
+    /// Harmony voices, in the order of the style.
+    static let voices = [color(0xB4430A, dark: 0xFFB27A), color(0x0B7468, dark: 0x5FE0CF), color(0xB8235F, dark: 0xFF9CC2), color(0x4B7510, dark: 0xBCE36B)]
+    static func voice(_ i: Int) -> Color { voices[i % voices.count] }
     /// Behind white text, the same in light and dark.
     static let button = Color(UIColor(rgb: 0x4F46C8))
     static let stopButton = Color(UIColor(rgb: 0xC4271B))

@@ -4,7 +4,7 @@ import VoxCore
 /// One take, open for listening and arranging.
 struct StudioView: View {
     private enum Sheet: Identifiable {
-        case key, tempo
+        case key, tempo, export
         var id: Self { self }
     }
 
@@ -35,15 +35,21 @@ struct StudioView: View {
         .navigationTitle(take.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let url = try? library.store.audioURL(of: take) {
-                ShareLink(item: url) { Label("Share original", systemImage: "square.and.arrow.up") }
-            }
+            Menu {
+                Button("Export", systemImage: "square.and.arrow.up") { sheet = .export }
+                if let url = try? library.store.audioURL(of: take) {
+                    ShareLink(item: url) { Label("Share original", systemImage: "waveform") }
+                }
+            } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                .disabled(model.phase != .ready)
+                .accessibilityIdentifier("share")
         }
         .alert("Sound could not start", isPresented: $player.hasFailed) {
             Button("OK", role: .cancel) {}
         } message: { Text("Another app or a call may be using it. Try again in a moment.") }
         .sheet(item: $sheet, content: open)
         .task { await model.open(take, in: library) }
+        .onChange(of: take) { _, take in model.update(take) }
         .onDisappear { model.player.pause() }
     }
 
@@ -53,7 +59,8 @@ struct StudioView: View {
         let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 16))
         return layout {
             VStack(spacing: 12) {
-                NoteView(player: model.player, waveform: model.waveform, analysis: model.analysis, key: key, beats: beats, window: $window)
+                NoteView(player: model.player, waveform: model.waveform, analysis: model.analysis, key: key, beats: beats,
+                         style: take.style, voices: model.voices, window: $window)
                     .frame(minHeight: 120, maxHeight: isWide ? 460 : max(150, size.height * 0.4))
                 TransportBar(player: model.player, notes: model.analysis?.notes ?? [], key: key)
             }
@@ -77,7 +84,20 @@ struct StudioView: View {
                         Notice(symbol: "person.2.wave.2", text: "This take already has several voices. Harmonies work best with one.")
                     }
                     chips(analysis)
+                    Text("Style").font(.headline).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                    StyleGrid(selected: take.style, isSinging: model.isSinging) { style in
+                        library.change(take.id) { $0.styleID = style.id }
+                        // The music starts at once, and the voices join it when they are ready.
+                        model.player.play()
+                    }
                 }
+                Text("Voices").font(.headline).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                VoiceStrips(style: take.style, strips: analysis.hasMelody ? take.strips : [take.strips[0]]) { strips, isDone in
+                    library.change(take.id, isDone: isDone) { take in
+                        if strips.count == take.strips.count { take.strips = strips } else { take.leadStrip = strips[0] }
+                    }
+                }
+                if analysis.hasMelody, !take.style.voices.isEmpty { LoosenessControl(take: take) }
             } else {
                 HStack(spacing: 12) {
                     ProgressView()
@@ -108,11 +128,42 @@ struct StudioView: View {
             KeySheet(candidates: model.analysis?.keys ?? [], inUse: key, isChosen: take.chosenKey != nil) { key in
                 library.change(take.id) { $0.chosenKey = key }
             }
+        case .export:
+            if let mixer = model.mixer {
+                ExportSheet(title: take.style.voices.isEmpty ? take.name : "\(take.name) (\(take.style.name))",
+                            names: ["You"] + take.style.voices.map(\.name), mixer: mixer, controls: model.controls)
+            }
         case .tempo:
             TempoSheet(player: model.player, heard: model.analysis?.beats, inUse: beats, choice: take.chosenBeat) { choice in
                 library.change(take.id) { $0.chosenBeat = choice }
             }
         }
+    }
+}
+
+/// How closely the voices sing together.
+struct LoosenessControl: View {
+    let take: Take
+    @Environment(TakeLibrary.self) private var library
+    @State private var value: Double?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Together").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+            HStack(spacing: 12) {
+                Text("Tight").font(.caption).foregroundStyle(Theme.secondary).accessibilityHidden(true)
+                Slider(value: Binding { value ?? take.loosenessInUse } set: { value = $0 }, in: 0...1) { isMoving in
+                    guard !isMoving, let value else { return }
+                    library.change(take.id) { $0.looseness = value }
+                    self.value = nil
+                }
+                .accessibilityLabel("Looseness")
+                Text("Loose").font(.caption).foregroundStyle(Theme.secondary).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+        }
+        .padding(12)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 }
 

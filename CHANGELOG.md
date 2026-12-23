@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+You in harmony.
+
+- Harmony voices made from your own recording. They keep your vowels, your vibrato and your timing.
+- Three styles: Pop + Pentatonic, Pop Solfège and Pentatonic Stack. Mi, re, do is answered by sol, fa, mi above and do, la, sol below.
+- See every harmony note above and below your melody.
+- Level, place, mute and solo for you and each voice, while the music plays.
+- Tight or loose: how closely the voices sing together.
+- Export the mix as M4A or WAV, or every voice in a file of its own.
+- Fixed: very low sounds in a recording could stop the app.
+
 ## 0.5.0
 
 The app listens to your singing.

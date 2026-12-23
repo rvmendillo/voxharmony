@@ -19,6 +19,15 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     /// What the singer chose. Nil means that the app's estimate counts (AD-7).
     public var chosenKey: Key?
     public var chosenBeat: BeatChoice?
+    /// The harmony style. Nil means the app's first one.
+    public var styleID: String?
+    public var leadStrip: Strip?
+    /// The balance of every style that the singer has changed, so that going back to a style brings it back.
+    public var voiceStrips: [String: [Strip]]?
+    /// 0 for voices like a machine, 1 for a relaxed choir.
+    public var looseness: Double?
+    /// Where the small differences between voices come from (AD-8). Nil until the singer asks for others.
+    public var seed: UInt64?
 
     public init(id: UUID = UUID(), name: String, createdAt: Date, origin: Origin, duration: Double? = nil, audioPath: String) {
         version = Take.currentVersion
@@ -28,6 +37,25 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         self.origin = origin
         self.duration = duration
         self.audioPath = audioPath
+    }
+
+    public static let usualLooseness = 0.5
+
+    public var style: Style { Style.with(id: styleID) }
+    public var loosenessInUse: Double { looseness ?? Take.usualLooseness }
+    public var seedInUse: UInt64 { seed ?? SeededRandom.hash(id.uuidString) }
+
+    /// The lead first, then the voices of the style in use.
+    public var strips: [Strip] {
+        get {
+            let usual = style.voices.map(\.strip), own = voiceStrips?[style.id] ?? []
+            return [leadStrip ?? .lead] + usual.indices.map { own.indices.contains($0) ? own[$0] : usual[$0] }
+        }
+        set {
+            guard newValue.count == style.voices.count + 1 else { return }
+            leadStrip = newValue[0]
+            voiceStrips = (voiceStrips ?? [:]).merging([style.id: Array(newValue.dropFirst())]) { _, new in new }
+        }
     }
 
     /// The key in use: the singer's choice, or else the likeliest one.

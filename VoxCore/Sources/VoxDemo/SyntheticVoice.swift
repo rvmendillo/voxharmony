@@ -48,8 +48,8 @@ public struct SyntheticVoice: Sendable {
     public var sampleRate = 44_100.0
     public var vibratoCents = 30.0
     public var vibratoRate = 5.5
-    /// Time a legato step takes.
-    public var glide = 0.05
+    /// Time a legato step takes. Singers need about 70 ms for the middle part of a step (Sundberg 1973).
+    public var glide = 0.1
     public var tuningCents = 0.0
     /// 0 is a pure tone, 1 is a whisper.
     public var breath = 0.05

@@ -5,12 +5,13 @@ public protocol PlayableSound: AnyObject {
     var sampleRate: Double { get }
     var frameCount: Int { get }
     /// Writes `count` frames of stereo sound. The caller keeps `frame + count` within `frameCount`.
-    func render(from frame: Int, count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>)
+    func render(from frame: Int, count: Int, controls: MixControls, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>)
 }
 
 /// What the screen wants to hear. Every change raises `revision`.
 public struct PlaybackWish {
     public var sound: (any PlayableSound)?
+    public var controls = MixControls([.init(level: 1)])
     public var isPlaying = false
     /// Raised by one for each jump, so a jump to the same place counts too.
     public var jump = 0
@@ -28,6 +29,8 @@ public struct PlaybackHead {
     /// True once the sound has run out, until the next jump.
     public private(set) var reachedEnd = false
     private var sound: (any PlayableSound)?
+    /// Belongs to `sound`. A new sound brings its own, which must not touch the old one while it fades.
+    private var controls = MixControls([])
     private var jumpDone = 0
     private var fade: Float = 0
 
@@ -35,11 +38,13 @@ public struct PlaybackHead {
 
     public mutating func render(_ wish: PlaybackWish, count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
         var i = 0
+        if wish.sound === sound { controls = wish.controls }
         while i < count {
             let mustSwitch = wish.sound !== sound || wish.jump != jumpDone
             let target: Float = wish.isPlaying && !mustSwitch ? 1 : 0
             if fade <= 0, mustSwitch {
                 sound = wish.sound
+                controls = wish.controls
                 if wish.jump != jumpDone {
                     frame = max(0, wish.jumpFrame)
                     jumpDone = wish.jump
@@ -57,7 +62,7 @@ public struct PlaybackHead {
             let step = Float(1 / (PlaybackHead.fadeTime * sound.sampleRate))
             var n = min(count - i, sound.frameCount - frame)
             if fade != target { n = min(n, max(1, Int((abs(target - fade) / step).rounded(.up)))) }
-            sound.render(from: frame, count: n, left: left + i, right: right + i)
+            sound.render(from: frame, count: n, controls: controls, left: left + i, right: right + i)
             if fade != target {
                 for k in i..<(i + n) {
                     fade = target > fade ? min(target, fade + step) : max(target, fade - step)
@@ -68,25 +73,5 @@ public struct PlaybackHead {
             frame += n
             i += n
         }
-    }
-}
-
-/// A recording as it is.
-public final class RecordedSound: PlayableSound {
-    public let sampleRate: Double
-    public let frameCount: Int
-    private let left: [Float], right: [Float]
-
-    public init(_ audio: AudioSamples) {
-        let stereo = audio.stereo()
-        sampleRate = audio.sampleRate
-        frameCount = audio.frameCount
-        left = stereo.channels[0]
-        right = stereo.channels[1]
-    }
-
-    public func render(from frame: Int, count: Int, left l: UnsafeMutablePointer<Float>, right r: UnsafeMutablePointer<Float>) {
-        left.withUnsafeBufferPointer { l.update(from: $0.baseAddress! + frame, count: count) }
-        right.withUnsafeBufferPointer { r.update(from: $0.baseAddress! + frame, count: count) }
     }
 }

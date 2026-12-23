@@ -33,12 +33,15 @@ final class TakePlayer {
     }
 
     /// Changes what is heard. The place and playing go on.
-    func load(_ sound: any PlayableSound) {
+    func load(_ sound: any PlayableSound, _ controls: MixControls) {
         if sound.sampleRate != sampleRate { connect(at: sound.sampleRate) }
-        recent = recent.suffix(2) + [sound]
+        recent = recent.suffix(1) + [sound]
         duration = Double(sound.frameCount) / sound.sampleRate
-        deck.wish { $0.sound = sound }
+        deck.wish { $0.sound = sound; $0.controls = controls }
     }
+
+    /// Levels, places and switches. Heard with the next block.
+    func set(_ controls: MixControls) { deck.wish { $0.controls = controls } }
 
     func play() {
         guard !isPlaying, duration > 0 else { return }

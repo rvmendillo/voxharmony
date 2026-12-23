@@ -29,6 +29,35 @@ The tempo button shows beats per minute, or **Free** when your singing has no st
 - **Tap the beat** sets a tempo of your own. Play the take and tap along, and the beats line up with your taps.
 - **A bar starts at the playhead** moves the bar lines.
 
+### Style
+
+A style says which harmony voices sing with you. Tap one to hear it. The music goes on while the new voices are made.
+
+| Style | What you hear |
+|---|---|
+| Pop + Pentatonic | A third above, and an open, warm voice below. Mi, re, do gets sol, fa, mi above and do, la, sol below |
+| Pop Solfège | Thirds above and below |
+| Pentatonic Stack | Voices from the five-note scale on both sides, wide and folky |
+| Just you | The melody alone |
+
+All voices are your own voice, sung at other pitches. The note view shows them in their own colours.
+
+### Voices
+
+- **Level** and **Place** (left to right) of you and each voice. Tap a slider twice to put it back.
+- **Mute** silences a voice. **Solo** silences all others.
+- **Together** makes the voices tight like one singer or loose like a group.
+
+Each style remembers its balance.
+
+### Export
+
+Open the share menu and choose **Export**:
+
+- **Mix as M4A**: small, for messages and social apps.
+- **Mix as WAV**: full quality.
+- **Stems as WAV**: you and each voice in a file of its own, for mixing somewhere else. Muted voices are left out.
+
 ## When something is wrong
 
 - *"This take already has several voices."* Harmonies are made from one voice. Record or import the melody alone for the best result.
