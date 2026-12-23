@@ -19,8 +19,8 @@ public struct Arrangement: Equatable, Sendable {
         guard let analysis, analysis.hasMelody, let key = take.key(analysis) else { return nil }
         self.key = key; seed = take.seedInUse; looseness = take.loosenessInUse
         tune = take.tuneInUse
-        // The voices follow the lead, unless their own effect wants them tuned.
-        harmonyTune = tune.isOff ? take.harmonyEffect?.preset?.tune ?? tune : tune
+        // The voices follow the lead. An effect of their own that needs a tuned voice can only make that stronger.
+        harmonyTune = (take.harmonyEffect?.tune ?? .off).joined(with: tune)
         leadFormant = take.leadEffect?.formant ?? 1
         harmonyFormant = take.harmonyEffect?.formant ?? 1
         // With Tune on, the harmonies are planned for the notes that the lead is moved to.
@@ -37,6 +37,9 @@ public struct Arrangement: Equatable, Sendable {
         public let lead: [Float]?
         public let stems: [[Float]]
     }
+
+    /// Where Tune takes the lead, for drawing.
+    public func leadLine(_ analysis: Analysis) -> TuneLine { Tuner.line(analysis.trace, notes: Tuner.corrected(analysis.notes, key: key), tune: tune) }
 
     /// Sings everything. Returns nil when it is told to stop.
     public func sing(_ analysis: Analysis, with shifter: VoiceShifter, stop: StopSign? = nil) -> Voices? {

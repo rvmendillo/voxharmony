@@ -4,12 +4,15 @@ import VoxCore
 @main
 struct VoxHarmonyApp: App {
     @State private var library = TakeLibrary.start(LaunchOptions.current)
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(library)
                 .tint(Theme.indigo)
+                .task { Exporter.removeAll() }
+                .onChange(of: phase) { _, phase in if phase != .active { library.saveChanges() } }
                 .onOpenURL { url in Task { await library.importFile(url) } }
         }
     }

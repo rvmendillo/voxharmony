@@ -41,7 +41,7 @@ final class ListeningTests: XCTestCase {
     /// The same tune with and without the model (E02-REQ-08).
     func testTheMelodyIsFoundWithoutTheModel() async throws {
         let sound = DemoTakes.solo()
-        let with = await Listening.listen(to: sound), without = Listener.listen(to: sound)
+        let with = await Listening.listen(to: sound).analysis, without = Listener.listen(to: sound)
         let sung = Song.mary.notes.compactMap(\.midi)
         XCTAssertEqual(with.notes.map(\.midi), sung)
         XCTAssertEqual(without.keys.first?.key, Song.mary.key)
@@ -55,7 +55,7 @@ final class ListeningTests: XCTestCase {
         let minute = AudioSamples(sampleRate: 44_100, channels: [Array((song + song + song + song).prefix(60 * 44_100))])
         var heard: Analysis?
         // 16 paces without the note model. A phone needs less than 0.1 s for a pace.
-        let paces = await Machine.paces("listening to 60 s") { heard = await Listening.listen(to: minute) }
+        let paces = await Machine.paces("listening to 60 s") { heard = await Listening.listen(to: minute).analysis }
         XCTAssertGreaterThan(heard?.notes.count ?? 0, 70)
         XCTAssertLessThan(paces, 60)
     }
@@ -79,6 +79,67 @@ final class ListeningTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(opened.beats(again)).beatsPerMinute, 88, accuracy: 1e-9)
     }
 
+    /// What is stored is used, and not found out again.
+    func testAStoredAnalysisIsRead() async throws {
+        let sound = DemoTakes.solo(), take = try add(sound)
+        var marked = await TakeLibrary(store: store).analysis(of: take, audio: sound)
+        marked.tuning = 12.5
+        try store.save(marked, of: take)
+        let again = await TakeLibrary(store: store).analysis(of: take, audio: sound)
+        XCTAssertEqual(again.tuning, 12.5)
+    }
+
+    /// E02-REQ-08.
+    func testAModelThatCannotRunOnlyCostsTheWarning() async {
+        let sound = DemoTakes.solo(), with = await Listening.listen(to: sound)
+        let without = await Listening.listen(to: sound) { throw NoteModel.Failure.missing }
+        XCTAssertEqual(with.analysis.notes, without.analysis.notes)
+        XCTAssertFalse(without.analysis.hasSeveralVoices)
+        XCTAssertTrue(with.isWorthKeeping)
+        XCTAssertFalse(without.isWorthKeeping, "next time the model is asked again")
+    }
+
+    /// Files of any rate become 48 kHz, in full length and in tune.
+    func testFilesOfEveryRateAreRead() throws {
+        for rate in [8_000.0, 16_000, 22_050, 44_100, 48_000, 96_000, 192_000] {
+            let turn = 2 * Double.pi * 440 / rate, tone = (0..<Int(1.5 * rate)).map { (n: Int) -> Float in 0.4 * Float(sin(turn * Double(n))) }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("rate-\(UUID().uuidString).wav")
+            defer { try? FileManager.default.removeItem(at: url) }
+            try WAVFile.write(AudioSamples(sampleRate: rate, channels: [tone, tone.map { $0 / 2 }]), to: url)
+            let read = try AudioImporter.read(url)
+            XCTAssertEqual(read.sampleRate, rate == 44_100 ? 44_100 : 48_000)
+            XCTAssertEqual(read.duration, 1.5, accuracy: 0.002, "\(rate)")
+            let middle = read.channels[0][10_000..<58_000], up = zip(middle, middle.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
+            XCTAssertEqual(Double(up) * read.sampleRate / 48_000, 440, accuracy: 2, "\(rate)")
+            XCTAssertEqual(middle.max()!, 0.4, accuracy: 0.01); XCTAssertEqual(read.channels[1][10_000..<58_000].max()!, 0.2, accuracy: 0.01)
+        }
+    }
+
+    /// VoiceOver moves a slider and never says that it has let go.
+    func testAnUnfinishedChangeIsSavedToo() async throws {
+        let take = try add(DemoTakes.noise()), library = TakeLibrary(store: store)
+        library.change(take.id, isDone: false) { $0.leadStrip = Strip(level: 0.2) }
+        XCTAssertEqual(library.takes.first?.leadStrip?.level, 0.2)
+        XCTAssertNil(store.load().first?.leadStrip, "not at every step of the finger")
+        try await Task.sleep(for: .milliseconds(1_600))
+        XCTAssertEqual(store.load().first?.leadStrip?.level, 0.2)
+        library.change(take.id, isDone: false) { $0.leadStrip = Strip(level: 0.3) }
+        library.saveChanges()
+        XCTAssertEqual(store.load().first?.leadStrip?.level, 0.3)
+        library.change(take.id, isDone: false) { $0.leadStrip = Strip(level: 0.4) }
+        library.change(take.id) { _ in }
+        XCTAssertEqual(store.load().first?.leadStrip?.level, 0.4)
+    }
+
+    func testDeletingATakeDeletesItsExports() throws {
+        let take = try add(DemoTakes.noise()), library = TakeLibrary(store: store)
+        let old = try Exporter.freshFolder(), folder = try Exporter.freshFolder()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        try Data("x".utf8).write(to: folder.appendingPathComponent("Take.wav"))
+        library.delete(take)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+
     /// Listening goes on in the background. A take that is deleted meanwhile stays deleted.
     func testADeletedTakeLeavesNothingBehind() async throws {
         let sound = DemoTakes.solo(), take = try add(sound)
@@ -91,7 +152,7 @@ final class ListeningTests: XCTestCase {
     }
 
     func testNoiseHasNoMelody() async {
-        let heard = await Listening.listen(to: DemoTakes.noise())
+        let heard = await Listening.listen(to: DemoTakes.noise()).analysis
         XCTAssertFalse(heard.hasMelody)
         XCTAssertTrue(heard.keys.isEmpty)
         XCTAssertNil(heard.beats)

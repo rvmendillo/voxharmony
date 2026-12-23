@@ -10,6 +10,7 @@ struct TempoSheet: View {
     let choose: (BeatChoice?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var taps = TapTempo()
+    @State private var start: ContinuousClock.Instant?
 
     private var tempo: Double { (inUse ?? heard)?.beatsPerMinute.rounded() ?? 100 }
 
@@ -70,7 +71,10 @@ struct TempoSheet: View {
     }
 
     private func tap() {
-        guard let bpm = taps.tap(at: ProcessInfo.processInfo.systemUptime) else { return }
-        change { $0.tapped(bpm, at: player.isPlaying ? player.position : nil) }
+        let start = start ?? .now
+        self.start = start
+        let time = start.duration(to: .now).components
+        guard let bpm = taps.tap(at: Double(time.seconds) + Double(time.attoseconds) * 1e-18) else { return }
+        change { $0.tapped(bpm, at: player.isPlaying ? player.heardPosition : nil) }
     }
 }

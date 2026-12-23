@@ -5,19 +5,15 @@ import VoxCore
 struct VoiceStrips: View {
     let style: Style
     let strips: [Strip]
-    /// The new strips, and whether the finger has let go.
-    let change: ([Strip], Bool) -> Void
+    /// The place of a strip, whether the finger has let go, and what to change in it as it is then.
+    let change: (Int, Bool, (inout Strip) -> Void) -> Void
 
     var body: some View {
         VStack(spacing: 12) {
             ForEach(Array(strips.enumerated()), id: \.offset) { i, strip in
                 let voice = i > 0 && i <= style.voices.count ? style.voices[i - 1] : nil
                 VoiceStrip(name: voice?.name ?? "You", symbol: voice?.symbol ?? "person.fill", color: i == 0 ? Theme.lead : Theme.voice(i - 1),
-                           usual: voice?.strip ?? .lead, strip: strip) { new, isDone in
-                    var all = strips
-                    all[i] = new
-                    change(all, isDone)
-                }
+                           usual: voice?.strip ?? .lead, strip: strip) { isDone, edit in change(i, isDone, edit) }
             }
         }
     }
@@ -29,7 +25,7 @@ struct VoiceStrip: View {
     let color: Color
     let usual: Strip
     let strip: Strip
-    let change: (Strip, Bool) -> Void
+    let change: (Bool, (inout Strip) -> Void) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -50,11 +46,7 @@ struct VoiceStrip: View {
     }
 
     private func toggle(_ title: String, _ isOn: Bool, _ flip: @escaping (inout Strip) -> Void) -> some View {
-        Button {
-            var new = strip
-            flip(&new)
-            change(new, true)
-        } label: {
+        Button { change(true, flip) } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isOn ? Color.white : Theme.indigo)
@@ -71,7 +63,7 @@ struct VoiceStrip: View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.footnote).foregroundStyle(Theme.secondary).frame(width: 24).accessibilityHidden(true)
             Slider(value: Binding { strip[keyPath: field] } set: { set(field, $0, false) }, in: range) { isMoving in
-                if !isMoving { change(strip, true) }
+                if !isMoving { change(true) { _ in } }
             }
             .tint(color)
             // Twice on the slider brings back the balance of the style.
@@ -84,9 +76,7 @@ struct VoiceStrip: View {
     }
 
     private func set(_ field: WritableKeyPath<Strip, Double>, _ value: Double, _ isDone: Bool) {
-        var new = strip
-        new[keyPath: field] = value
-        change(new, isDone)
+        change(isDone) { $0[keyPath: field] = value }
     }
 
     private var place: String {

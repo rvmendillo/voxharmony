@@ -9,6 +9,12 @@ Tune and effects.
 - Choose how much of a sound you want and how large its room is, while the music plays.
 - Better ears: the key, the tempo and the bars are right more often, above all for short takes. The app learned them from thousands of songs.
 - Exports ring on until the room is silent. Stems stay without effects, so that you can add your own elsewhere.
+- The note view shows the line that Tune makes over the one you sang.
+- Level, mute and effects act at once, also while new voices are being made. Going back to the style before needs no waiting.
+- Consonants and breath in the harmonies are half as loud as yours, as they should have been in 0.6.0.
+- Files with very high or low sample rates open safely, and a singer who is only in one channel is heard at full level.
+- An export can be cancelled, and nothing of it stays on the device after you have shared it.
+- The licences of the work of others are shown in the app.
 
 ## 0.6.0
 

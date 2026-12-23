@@ -62,8 +62,6 @@ struct EffectsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        // VoiceOver moves a slider without letting go of it, so what it left is saved here.
-        .onDisappear { change(true) { _ in } }
     }
 
     private func header(_ title: String) -> some View {
@@ -107,10 +105,10 @@ struct EffectsSheet: View {
     }
 
     private func set(_ isDone: Bool, _ edit: (inout EffectChoice) -> Void) {
-        guard var new = choice else { return }
-        edit(&new)
         let part = part
         change(isDone) { take in
+            guard var new = part == .lead ? take.leadEffect : take.harmonyEffect else { return }
+            edit(&new)
             if part == .lead { take.setLeadEffect(new) } else { take.harmonyEffect = new }
         }
     }
@@ -134,7 +132,7 @@ struct TuneControl: View {
             }
             .pickerStyle(.segmented)
             if tune.isOff {
-                Text("Moves your notes to \(key.name). The harmonies follow, and your recording stays as it is.")
+                Text("Moves your notes to \(key.name). The harmonies follow, and your recording stays as it is. A stereo take is heard in mono.")
                     .font(.caption).foregroundStyle(Theme.secondary)
             } else {
                 row("Strength", tune.strength, 0.05...1, Wording.share) { change(Tune(strength: $0, speed: tune.speed)) }

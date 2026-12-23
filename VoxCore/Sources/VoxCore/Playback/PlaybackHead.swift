@@ -6,7 +6,8 @@ public protocol PlayableSound: AnyObject {
     var frameCount: Int { get }
     /// Where the sound really ends: a room can ring on after the last frame.
     func end(_ controls: MixControls) -> Int
-    /// Writes `count` frames of stereo sound. The caller keeps `frame + count` within `end`.
+    /// Writes `count` frames of stereo sound. The caller keeps `frame + count` within
+    /// `end`, but for a fade of a few milliseconds when the end has just moved to an earlier place.
     func render(from frame: Int, count: Int, controls: MixControls, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>)
 }
 
@@ -42,32 +43,49 @@ public struct PlaybackHead {
 
     public init() {}
 
+    /// The sound that `render` holds on to.
+    public var soundInUse: (any PlayableSound)? { sound }
+
+    /// Goes to the wish at once, without a sound. Only while nothing calls `render`.
+    public mutating func settle(_ wish: PlaybackWish) {
+        fade = 0
+        if wish.sound !== sound || wish.jump != jumpDone { take(wish) }
+        controls = wish.controls
+    }
+
+    private mutating func take(_ wish: PlaybackWish) {
+        sound = wish.sound
+        controls = wish.controls
+        if wish.jump != jumpDone {
+            frame = max(0, wish.jumpFrame)
+            jumpDone = wish.jump
+        }
+        frame = min(frame, sound?.end(controls) ?? 0)
+        reachedEnd = false
+    }
+
     public mutating func render(_ wish: PlaybackWish, count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
         var i = 0
         if wish.sound === sound { controls = wish.controls }
         while i < count {
             let mustSwitch = wish.sound !== sound || wish.jump != jumpDone
-            let target: Float = wish.isPlaying && !mustSwitch ? 1 : 0
+            var target: Float = wish.isPlaying && !mustSwitch ? 1 : 0
             if fade <= 0, mustSwitch {
-                sound = wish.sound
-                controls = wish.controls
-                if wish.jump != jumpDone {
-                    frame = max(0, wish.jumpFrame)
-                    jumpDone = wish.jump
-                }
-                frame = min(frame, sound?.end(controls) ?? 0)
-                reachedEnd = false
+                take(wish)
                 continue
             }
             let end = sound?.end(controls) ?? 0
-            guard let sound, frame < end, fade > 0 || target > 0 else {
+            // An effect that goes while its room rings on takes the end away from under the playhead. That needs a fade too.
+            let isLate = frame > end && fade > 0
+            if isLate { target = 0 }
+            guard let sound, frame < end || isLate, fade > 0 || target > 0 else {
                 if frame >= end, end > 0 { reachedEnd = true }
                 fade = 0
                 for k in i..<count { left[k] = 0; right[k] = 0 }
                 return
             }
             let step = Float(1 / (PlaybackHead.fadeTime * sound.sampleRate))
-            var n = min(count - i, end - frame)
+            var n = isLate ? count - i : min(count - i, end - frame)
             if fade != target { n = min(n, max(1, Int((abs(target - fade) / step).rounded(.up)))) }
             sound.render(from: frame, count: n, controls: controls, left: left + i, right: right + i)
             if fade != target {

@@ -42,7 +42,7 @@ public enum Listener {
 
     /// The mono sound that both the tracker and the Basic Pitch model listen to.
     public static func analysisSound(_ audio: AudioSamples) -> [Float] {
-        DSP.resample(audio.mono(), from: audio.sampleRate, to: PitchTracker.analysisRate)
+        DSP.resample(audio.voice(), from: audio.sampleRate, to: PitchTracker.analysisRate)
     }
 
     /// Share of the sounding time in which notes sound together that one voice cannot make alone.

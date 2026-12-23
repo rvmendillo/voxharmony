@@ -33,7 +33,7 @@ struct ChainSettings {
     func tail(size: Double) -> Double {
         var out = room > 0 ? decay(size: size) : 0
         if echoLevel > 0 { out = max(out, echo * log(0.001) / log(echoFeedback)) }
-        return min(5, out)
+        return min(10, out)
     }
 
     func decay(size: Double) -> Double { decay * pow(2, 3 * (min(1, max(0, size)) - 0.5)) }
@@ -126,6 +126,8 @@ public struct EffectChoice: Codable, Hashable, Sendable {
     }
 
     public var preset: EffectPreset? { .with(id: id) }
+    /// The Tune that comes with the effect, as long as anything of it is heard.
+    public var tune: Tune? { amount > 0 ? preset?.tune : nil }
     /// How much larger or smaller the head of the singer gets. 1 leaves it as it is. It goes in steps of 5 %, because every
     /// new value has to be sung again.
     public var formant: Double { pow(preset?.formant ?? 1, (min(1, max(0, amount)) * 20).rounded() / 20) }

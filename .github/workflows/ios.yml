@@ -101,7 +101,7 @@ jobs:
   app:
     name: ${{ matrix.part }} on ${{ matrix.device }}
     runs-on: macos-26-intel
-    timeout-minutes: 75
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read
@@ -109,7 +109,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone 17 Pro, name: iphone-app-and-takes, part: App tests and takes, tests: "-only-testing:VoxHarmonyTests -only-testing:VoxHarmonyUITests/TakeScreens" }
+          - { device: iPhone 17 Pro, name: iphone-app-and-takes, part: App tests and takes, tests: "-only-testing:VoxHarmonyUITests/TakeScreens", units: "-only-testing:VoxHarmonyTests" }
           - { device: iPhone 17 Pro, name: iphone-studio, part: Studio, tests: "-only-testing:VoxHarmonyUITests/StudioScreens" }
           - { device: iPad Air 11-inch (M4), name: ipad, part: All screens, tests: "-only-testing:VoxHarmonyUITests" }
     steps:
@@ -128,7 +128,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for _ in $(seq 1 100); do
+          state=""
+          for _ in $(seq 1 180); do
             state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" --jq '.jobs[] | select(.name == "Build for the simulator") | "\(.status) \(.conclusion)"' || true)
             case $state in
               "completed success") break ;;
@@ -136,6 +137,7 @@ jobs:
             esac
             sleep 15
           done
+          [ "$state" = "completed success" ] || { echo "The build was not ready in time."; exit 1; }
           mkdir -p products ci-out
           gh run download "$GITHUB_RUN_ID" --name simulator-products
           tar -xzf products.tgz -C products
@@ -151,16 +153,21 @@ jobs:
         run: |
           set -o pipefail
           run() {
-            rm -rf ci-out/Tests.xcresult
-            xcodebuild test-without-building -xctestrun products/*.xctestrun -destination "id=$SIMULATOR" ${{ matrix.tests }} \
-              -resultBundlePath ci-out/Tests.xcresult -parallel-testing-enabled NO \
-              2>&1 | tee ci-out/test.log | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING|crash|failed to initialize"
+            local name=$1; shift
+            rm -rf "ci-out/$name.xcresult"
+            xcodebuild test-without-building -xctestrun products/*.xctestrun -destination "id=$SIMULATOR" "$@" \
+              -resultBundlePath "ci-out/$name.xcresult" -parallel-testing-enabled NO \
+              2>&1 | tee "ci-out/$name.log" | grep -E "error:|Test Case .*(passed|failed)|Executed|\*\* TEST|TIMING|crash|failed to initialize"
           }
-          run && exit 0
+          # The app tests are a call of their own, so that the screen tests can be started again when their runner was not ready.
+          units=0
+          if [ -n "${{ matrix.units }}" ]; then run Units ${{ matrix.units }} || units=1; fi
+          run Tests ${{ matrix.tests }} && exit $units
           # Only when the simulator was not ready and not one test could start. A failed test is never run again.
-          if grep -q "failed to initialize for UI testing" ci-out/test.log && ! grep -q "Test Case .* started" ci-out/test.log; then
+          if grep -q "failed to initialize for UI testing" ci-out/Tests.log && ! grep -q "Test Case .* started" ci-out/Tests.log; then
             echo "No test could start. Trying once more."
-            run
+            run Tests ${{ matrix.tests }} && exit $units
+            exit 1
           else
             exit 1
           fi

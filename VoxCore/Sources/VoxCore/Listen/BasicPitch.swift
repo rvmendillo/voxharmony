@@ -17,18 +17,17 @@ public enum BasicPitch {
     public static let midiOffset = 21
 
     /// Splits mono 22.05 kHz audio into model input windows (each `windowSamples` long).
-    public static func windows(_ audio: [Float]) -> [[Float]] {
-        let padded = [Float](repeating: 0, count: overlapSamples / 2) + audio
-        var out: [[Float]] = []
-        var i = 0
-        while i < padded.count {
-            var w = Array(padded[i..<min(padded.count, i + windowSamples)])
-            if w.count < windowSamples { w += [Float](repeating: 0, count: windowSamples - w.count) }
-            out.append(w)
-            i += hopSamples
+    ///
+    /// With `most`, only so many of them, from all over the sound.
+    public static func windows(_ audio: [Float], most: Int = .max) -> [[Float]] {
+        let all = windowCount(audio.count), count = min(most, all), lead = overlapSamples / 2
+        return (0..<count).map { k in
+            let from = (count == all ? k : k * all / count) * hopSamples - lead
+            return (from..<(from + windowSamples)).map { audio.indices.contains($0) ? audio[$0] : 0 }
         }
-        return out
     }
+
+    public static func windowCount(_ samples: Int) -> Int { (samples + overlapSamples / 2 + hopSamples - 1) / hopSamples }
 
     /// Concatenates per-window outputs (each frames x bins, row-major) into one matrix.
     public static func unwrap(_ windows: [[Float]], bins: Int, originalLength: Int) -> [Float] {

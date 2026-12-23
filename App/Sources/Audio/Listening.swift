@@ -3,17 +3,24 @@ import VoxCore
 
 /// Listens to a take on this device: the core's own pitch tracker and the Basic Pitch model, side by side.
 enum Listening {
-    static func listen(to audio: AudioSamples) async -> Analysis {
+    struct Result: Sendable {
+        let analysis: Analysis
+        /// False for one that is stored already, and when the model could not run: then the app tries again next time.
+        let isWorthKeeping: Bool
+    }
+
+    static func listen(to audio: AudioSamples, model: @escaping @Sendable () throws -> NoteModel = { try NoteModel() }) async -> Result {
         let x = Listener.analysisSound(audio)
         async let trace = PitchTracker.trace(x)
-        async let events = modelNotes(x)
-        return Listener.listen(to: x, trace: await trace, events: await events)
+        async let events = modelNotes(x, model)
+        let notes = await events
+        return Result(analysis: Listener.listen(to: x, trace: await trace, events: notes ?? []), isWorthKeeping: notes != nil)
     }
 
     /// Without the model the melody is still found; only the warning about several voices is lost. For that, twenty seconds
     /// from all over the take are enough, so a long take costs no more than a short one.
-    private static func modelNotes(_ x: [Float]) async -> [BasicPitch.NoteEvent] {
-        (try? NoteModel().notes(in: x, mostWindows: 10)) ?? []
+    private static func modelNotes(_ x: [Float], _ model: @Sendable () throws -> NoteModel) async -> [BasicPitch.NoteEvent]? {
+        try? model().notes(in: x, mostWindows: 10)
     }
 }
 
@@ -41,11 +48,11 @@ struct NoteModel {
         let loudest = x.reduce(Float(0)) { max($0, abs($1)) }
         guard loudest > 0 else { return [] }
         var notes: [[Float]] = [], onsets: [[Float]] = []
-        let all = BasicPitch.windows(x.map { $0 / loudest }), count = min(mostWindows, all.count)
-        for window in (0..<count).map({ all[$0 * all.count / count] }) {
+        let windows = BasicPitch.windows(x, most: mostWindows), hasAll = windows.count == BasicPitch.windowCount(x.count)
+        for window in windows {
             let input = try MLMultiArray(shape: [1, NSNumber(value: window.count), 1], dataType: .float32)
             input.withUnsafeMutableBufferPointer(ofType: Float.self) { buffer, _ in
-                for i in window.indices { buffer[i] = window[i] }
+                for i in window.indices { buffer[i] = window[i] / loudest }
             }
             let output = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["input_2": MLFeatureValue(multiArray: input)]))
             guard let note = output.featureValue(for: "Identity_1")?.multiArrayValue,
@@ -53,7 +60,7 @@ struct NoteModel {
             notes.append(MLShapedArray<Float>(converting: note).scalars)
             onsets.append(MLShapedArray<Float>(converting: onset).scalars)
         }
-        let length = count == all.count ? x.count : count * BasicPitch.hopSamples
+        let length = hasAll ? x.count : windows.count * BasicPitch.hopSamples
         let note = BasicPitch.unwrap(notes, bins: BasicPitch.noteBins, originalLength: length)
         let onset = BasicPitch.unwrap(onsets, bins: BasicPitch.noteBins, originalLength: length)
         return BasicPitch.notes(note: note, onset: onset, frameCount: note.count / BasicPitch.noteBins)

@@ -271,7 +271,7 @@ final class ListenTests: XCTestCase {
         XCTAssertTrue(grid.startsBar(Int(grid.beat(at: 1.7).rounded())))
         choice.change(.half); choice.change(.half)
         grid = try XCTUnwrap(choice.grid(heard: heard, duration: 6))
-        XCTAssertEqual(grid.beats, [1, 2.3, 3.5, 4.6], "every second beat, from the one that starts a bar")
+        XCTAssertEqual(grid.beats, [0.4, 1.7, 2.8, 4.1, 5.2], "every second beat, with the one at which the singer starts a bar")
         choice.change(.half)
         XCTAssertEqual(choice.pace, .half, "there is no quarter pace")
         choice.set(90); choice.change(.double)

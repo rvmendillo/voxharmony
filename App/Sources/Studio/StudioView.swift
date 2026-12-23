@@ -37,11 +37,11 @@ struct StudioView: View {
         .toolbar {
             Menu {
                 Button("Export", systemImage: "square.and.arrow.up") { sheet = .export }
+                    .disabled(model.phase != .ready || model.analysis == nil || model.isSinging)
                 if let url = try? library.store.audioURL(of: take) {
                     ShareLink(item: url) { Label("Share original", systemImage: "waveform") }
                 }
             } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                .disabled(model.phase != .ready)
                 .accessibilityIdentifier("share")
         }
         .alert("Sound could not start", isPresented: $player.hasFailed) {
@@ -50,7 +50,10 @@ struct StudioView: View {
         .sheet(item: $sheet, content: open)
         .task { await model.open(take, in: library) }
         .onChange(of: take) { _, take in model.update(take) }
-        .onDisappear { model.player.pause() }
+        .onDisappear {
+            model.close()
+            library.saveChanges()
+        }
     }
 
     /// Notes and transport stay in view while the rest scrolls: below them, or beside them where there is room.
@@ -60,7 +63,7 @@ struct StudioView: View {
         return layout {
             VStack(spacing: 12) {
                 NoteView(player: model.player, waveform: model.waveform, analysis: model.analysis, key: key, beats: beats,
-                         style: take.style, voices: model.voices, window: $window)
+                         style: model.soundingStyle, voices: model.voices, leadLine: model.leadLine, window: $window)
                     .frame(minHeight: 120, maxHeight: isWide ? 460 : max(150, size.height * 0.4))
                 TransportBar(player: model.player, notes: model.analysis?.notes ?? [], key: key)
             }
@@ -94,9 +97,10 @@ struct StudioView: View {
                     }
                 }
                 Text("Voices").font(.headline).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                VoiceStrips(style: take.style, strips: analysis.hasMelody ? take.strips : [take.strips[0]]) { strips, isDone in
+                VoiceStrips(style: take.style, strips: analysis.hasMelody ? take.strips : [take.strips[0]]) { i, isDone, edit in
                     library.change(take.id, isDone: isDone) { take in
-                        if strips.count == take.strips.count { take.strips = strips } else { take.leadStrip = strips[0] }
+                        guard take.strips.indices.contains(i) else { return }
+                        edit(&take.strips[i])
                     }
                 }
                 if analysis.hasMelody, !take.style.voices.isEmpty { LoosenessControl(take: take) }
@@ -140,8 +144,8 @@ struct StudioView: View {
             }
         case .export:
             if let mixer = model.mixer {
-                ExportSheet(title: take.style.voices.isEmpty ? take.name : "\(take.name) (\(take.style.name))",
-                            names: ["You"] + take.style.voices.map(\.name), mixer: mixer, controls: model.controls)
+                ExportSheet(title: model.soundingStyle.voices.isEmpty ? take.name : "\(take.name) (\(model.soundingStyle.name))",
+                            names: ["You"] + model.soundingStyle.voices.map(\.name), mixer: mixer, controls: model.controls)
             }
         case .tempo:
             TempoSheet(player: model.player, heard: model.analysis?.beats, inUse: beats, choice: take.chosenBeat) { choice in

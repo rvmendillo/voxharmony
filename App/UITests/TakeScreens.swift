@@ -92,4 +92,15 @@ final class TakeScreens: ScreenTestCase {
         confirm.tap()
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))
     }
+
+    /// Constitution VIII: the licences of others are shown in the app.
+    func testLicences() {
+        let app = open("-demo")
+        let button = app.buttons["licences"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssertTrue(app.staticTexts["Basic Pitch"].waitForExistence(timeout: 10))
+        picture("licences")
+        app.buttons["Done"].firstMatch.tap()
+    }
 }

@@ -86,22 +86,67 @@ enum AudioImporter {
     /// Decodes a recording for listening and analysis.
     ///
     /// Reads in blocks, so the sound is in memory only once, and stops after `longest` seconds. Version 0.3.0 set no limit.
+    ///
+    /// The app works at 44.1 or 48 kHz. Everything else becomes 48 kHz here, which keeps long takes with high rates in memory.
     static func read(_ url: URL, longest: Double = TakeLibrary.longestTake) throws -> AudioSamples {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
         guard let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 65_536) else { throw Failure.noSound }
         let most = Int(min(Double(file.length), longest * format.sampleRate))
         var channels = [[Float]](repeating: [], count: Int(min(2, format.channelCount)))
-        for c in channels.indices { channels[c].reserveCapacity(most) }
-        while channels[0].count < most {
-            do { try file.read(into: block, frameCount: AVAudioFrameCount(min(65_536, most - channels[0].count))) } catch {
-                if channels[0].isEmpty { throw error }
+        let isUsual = format.sampleRate == 44_100 || format.sampleRate == 48_000, rate = isUsual ? format.sampleRate : 48_000
+        let converter = isUsual ? nil : try RateConverter(from: format, to: rate)
+        for c in channels.indices { channels[c].reserveCapacity(Int(Double(most) * rate / format.sampleRate) + 1) }
+        var done = 0
+        while done < most {
+            do { try file.read(into: block, frameCount: AVAudioFrameCount(min(65_536, most - done))) } catch {
+                if done == 0 { throw error }
                 break // the end of a damaged file: what came before still counts
             }
             guard block.frameLength > 0, let data = block.floatChannelData else { break }
+            done += Int(block.frameLength)
+            if let converter { try converter.convert(block, into: &channels); continue }
             for c in channels.indices { channels[c].append(contentsOf: UnsafeBufferPointer(start: data[c], count: Int(block.frameLength))) }
         }
+        try converter?.convert(nil, into: &channels)
         guard !channels[0].isEmpty else { throw Failure.noSound }
-        return AudioSamples(sampleRate: format.sampleRate, channels: channels)
+        var audio = AudioSamples(sampleRate: rate, channels: channels)
+        audio.removeBrokenSamples()
+        return audio
+    }
+}
+
+/// Changes the sample rate of a sound that comes in blocks.
+private final class RateConverter {
+    private let converter: AVAudioConverter
+    private let out: AVAudioPCMBuffer
+
+    init(from: AVAudioFormat, to rate: Double) throws {
+        // More than two channels only work with their layout.
+        let usual = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: min(2, from.channelCount), interleaved: false)
+        let format = from.channelCount > 2 ? from.channelLayout.map { AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, interleaved: false, channelLayout: $0) } : usual
+        guard let format, let converter = AVAudioConverter(from: from, to: format),
+              let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 65_536) else { throw AudioImporter.Failure.noSound }
+        converter.sampleRateConverterQuality = AVAudioQuality.max.rawValue
+        self.converter = converter
+        self.out = out
+    }
+
+    /// Nil says that the sound is over.
+    func convert(_ block: AVAudioPCMBuffer?, into channels: inout [[Float]]) throws {
+        var waiting = block
+        while true {
+            var failure: NSError?
+            let status = converter.convert(to: out, error: &failure) { _, state in
+                if let next = waiting { waiting = nil; state.pointee = .haveData; return next }
+                state.pointee = block == nil ? .endOfStream : .noDataNow
+                return nil
+            }
+            if status == .error { throw failure ?? AudioImporter.Failure.noSound }
+            if out.frameLength > 0, let data = out.floatChannelData {
+                for c in channels.indices { channels[c].append(contentsOf: UnsafeBufferPointer(start: data[c], count: Int(out.frameLength))) }
+            }
+            if status != .haveData { return }
+        }
     }
 }

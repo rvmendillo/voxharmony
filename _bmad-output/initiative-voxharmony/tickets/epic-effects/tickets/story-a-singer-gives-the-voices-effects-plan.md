@@ -45,6 +45,8 @@ context:
 
 ## Review Triage Log
 
+**2026-12-24, `bmad-review` of E02, E03 and E07 together** (adversarial 43, edge cases 36, verification gaps 45 findings, with much overlap). Outcome in `reviews/review-e02-e03-e07.md`; what waits is in `deferred-work.md`.
+
 ## Verification
 
 **Commands:**

@@ -8,18 +8,21 @@ public struct PeriodMarks: Sendable {
     static let restSpacing = 0.005
 
     /// `x` is the recording at its own `sampleRate`; `trace` is its pitch.
-    public static func find(_ x: [Float], sampleRate: Double, trace: PitchTrace) -> PeriodMarks {
+    public static func find(_ x: [Float], sampleRate: Double, trace: PitchTrace, stop: StopSign? = nil) -> PeriodMarks {
         var out = PeriodMarks()
         guard x.count > 1 else { return out }
         // Without the vowel, the pulse of the vocal folds stands out in every period.
         let pulses = excitation(DSP.resample(x, from: sampleRate, to: PitchTracker.analysisRate))
         var i = 0
         while i < trace.count {
+            if stop?.isUp == true { return PeriodMarks() }
             guard trace.isVoiced(i) else { i += 1; continue }
             var j = i
             while j < trace.count, trace.isVoiced(j) { j += 1 }
-            let run = centred(marks(x, sampleRate, trace, i, j), on: pulses, scale: PitchTracker.analysisRate / sampleRate)
-            if run.count >= 3, run[0] > (out.places.last ?? -1) {
+            var run = centred(marks(x, sampleRate, trace, i, j), on: pulses, scale: PitchTracker.analysisRate / sampleRate)
+            // Two stretches with hardly a gap between them can overlap by a mark.
+            if let last = out.places.last { run = Array(run.drop { $0 <= last + 1 }) }
+            if run.count >= 3 {
                 out.fill(to: run[0], sampleRate)
                 out.places += run
                 out.isVoiced += [Bool](repeating: true, count: run.count)
@@ -158,9 +161,14 @@ public struct PeriodMarks: Sendable {
             share += (last - share).rounded()
             shares.append(share)
         }
-        return marks.indices.map { i in
+        var out: [Double] = []
+        for i in marks.indices {
             let near = max(0, i - reach)...min(marks.count - 1, i + reach)
-            return marks[i] + near.reduce(0) { $0 + shares[$1] } / Double(near.count) * period(i)
+            let place = marks[i] + near.reduce(0) { $0 + shares[$1] } / Double(near.count) * period(i)
+            // With a second voice in the take the shares can run away. Time never goes back.
+            if let last = out.last, place < last + 0.25 * period(i) { continue }
+            out.append(place)
         }
+        return out
     }
 }

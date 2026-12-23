@@ -15,7 +15,7 @@ public enum VoiceRenderer {
             let interval = line.value(at: time - delay) + tune.value(at: time - delay) + human.cents(at: time) / 100
             return .init(interval: interval, delay: delay, formant: human.formant * formant)
         }
-        match(&out, to: shifter.x)
+        match(&out, to: shifter)
         return out
     }
 
@@ -23,17 +23,33 @@ public enum VoiceRenderer {
     public static func lead(with shifter: VoiceShifter, tune: TuneLine, formant: Double, stop: StopSign? = nil) -> [Float]? {
         var out = shifter.sing(restLevel: 1, stop: stop) { .init(interval: tune.value(at: $0), formant: formant) }
         if stop?.isUp == true { return nil }
-        if formant != 1 { match(&out, to: shifter.x) }
+        if formant != 1 { match(&out, to: shifter) }
         return out
     }
 
     /// Another pitch or another head has other overtones, and with them another strength. Brings it to that of the singer.
-    private static func match(_ x: inout [Float], to singer: [Float]) {
-        func power(_ x: [Float]) -> Double { x.reduce(0) { $0 + Double($1) * Double($1) } }
-        let own = power(x), wanted = power(singer)
+    /// Only sung sounds count and change: an s or a breath keeps the level it was given.
+    private static func match(_ x: inout [Float], to shifter: VoiceShifter) {
+        guard x.count == shifter.x.count else { return }
+        let marks = shifter.marks, count = x.count
+        var own = 0.0, wanted = 0.0
+        /// Calls `body` with each sample and how much of it is sung, from 0 to 1.
+        func walk(_ body: (Int, Float) -> Void) {
+            for i in 1..<max(1, marks.places.count) where marks.isVoiced[i - 1] || marks.isVoiced[i] {
+                let from = marks.places[i - 1], to = marks.places[i], a: Float = marks.isVoiced[i - 1] ? 1 : 0, b: Float = marks.isVoiced[i] ? 1 : 0
+                let slope = (b - a) / Float(max(1, to - from))
+                for k in max(0, Int(from.rounded(.up)))..<max(max(0, Int(from.rounded(.up))), min(count, Int(to.rounded(.up)))) {
+                    body(k, a + slope * Float(Double(k) - from))
+                }
+            }
+        }
+        walk { k, share in
+            guard share >= 1 else { return }
+            own += Double(x[k]) * Double(x[k]); wanted += Double(shifter.x[k]) * Double(shifter.x[k])
+        }
         guard own > 0, wanted > 0 else { return }
         let gain = Float(min(2, max(0.5, (wanted / own).squareRoot())))
-        for i in x.indices { x[i] *= gain }
+        x.withUnsafeMutableBufferPointer { x in walk { k, share in x[k] *= 1 + (gain - 1) * share } }
     }
 
     /// Every voice of an arrangement. Several voices with full consonants would hiss, so those get softer with their number.

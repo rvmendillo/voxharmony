@@ -35,9 +35,24 @@ final class TakePlayer {
     /// Changes what is heard. The place and playing go on.
     func load(_ sound: any PlayableSound, _ controls: MixControls) {
         if sound.sampleRate != sampleRate { connect(at: sound.sampleRate) }
-        recent = recent.suffix(1) + [sound]
+        if recent.last !== sound { recent.append(sound) }
         duration = Double(sound.frameCount) / sound.sampleRate
         deck.wish { $0.sound = sound; $0.controls = controls }
+        // While the engine rests nobody reports, but nobody pulls either.
+        if !engine.isRunning { deck.settle() }
+        forgetOldSounds()
+    }
+
+    private func forgetOldSounds() {
+        guard let inUse = deck.report().sound, let at = recent.lastIndex(where: { ObjectIdentifier($0) == inUse }) else { return }
+        recent.removeFirst(at)
+    }
+
+    /// The place that the singer hears now. Headphones without a wire are late.
+    var heardPosition: Double {
+        guard isPlaying, !engine.isInManualRenderingMode else { return position }
+        let session = AVAudioSession.sharedInstance()
+        return max(0, position - session.outputLatency - session.ioBufferDuration)
     }
 
     /// Levels, places and switches. Heard with the next block.
@@ -84,6 +99,7 @@ final class TakePlayer {
     }
 
     private func follow() {
+        forgetOldSounds()
         let report = deck.report()
         guard isPlaying, report.isCurrent else { return }
         if report.reachedEnd {
@@ -159,8 +175,9 @@ final class TakePlayer {
 
 /// Shared by the screen and the audio thread.
 private final class Deck: @unchecked Sendable {
-    struct Report { var frame = 0; var reachedEnd = false; var isCurrent = false }
-    private struct Told { var frame = 0; var reachedEnd = false; var revision = 0 }
+    /// `isCurrent` is false while a jump or another sound is still waiting. `sound` is the only one that the audio thread holds.
+    struct Report { var frame = 0; var reachedEnd = false; var isCurrent = false; var sound: ObjectIdentifier? }
+    private struct Told { var frame = 0; var reachedEnd = false; var jump = 0; var sound: ObjectIdentifier? }
 
     private let wished = OSAllocatedUnfairLock(uncheckedState: PlaybackWish())
     private let told = OSAllocatedUnfairLock(initialState: Told())
@@ -173,15 +190,27 @@ private final class Deck: @unchecked Sendable {
     }
 
     func report() -> Report {
-        let revision = wished.withLockUnchecked { $0.revision }
-        return told.withLock { Report(frame: $0.frame, reachedEnd: $0.reachedEnd, isCurrent: $0.revision == revision) }
+        let (jump, sound) = wished.withLockUnchecked { ($0.jump, $0.sound.map { ObjectIdentifier($0) }) }
+        return told.withLock { Report(frame: $0.frame, reachedEnd: $0.reachedEnd, isCurrent: $0.jump == jump && $0.sound == sound, sound: $0.sound) }
+    }
+
+    /// Follows the last wish without a sound. Only while the engine rests.
+    func settle() {
+        following = wished.withLockUnchecked { $0 }
+        head.settle(following)
+        tell()
     }
 
     /// Runs on the audio thread. When the screen holds a lock, the last wish still counts for this block.
     func render(count: Int, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>) {
         _ = wished.withLockIfAvailableUnchecked { if $0.revision != following.revision { following = $0 } }
         head.render(following, count: count, left: left, right: right)
-        let now = Told(frame: head.frame, reachedEnd: head.reachedEnd, revision: following.revision)
+        tell()
+    }
+
+    private func tell() {
+        let held = head.soundInUse.map { ObjectIdentifier($0) }, isOnly = held == following.sound.map { ObjectIdentifier($0) }
+        let now = Told(frame: head.frame, reachedEnd: head.reachedEnd, jump: isOnly ? following.jump : -1, sound: isOnly ? held : nil)
         _ = told.withLockIfAvailable { $0 = now }
     }
 }

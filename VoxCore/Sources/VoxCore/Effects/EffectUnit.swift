@@ -76,7 +76,7 @@ private struct EffectChain {
     private var held: (Float, Float) = (0, 0), tick = 1.0
     private var slow = Wheel(), quick = Wheel()
     private var pipeTime = 0, echoTime = 0, beforeTime = 0, echoTone: (Float, Float) = (0, 0)
-    private var times = SIMD8<Int32>.zero, tones = SIMD8<Float>.zero, decays = SIMD8<Float>.zero, softness: Float = 0
+    private var times = SIMD8<Int32>.zero, tones = SIMD8<Float>.zero, decays = SIMD8<Float>.zero, softness: Float = 0, echoSoftness: Float = 0
     private var size: Float = 0, noise: UInt64 = 1, hiss: Float = 0
 
     private let wowLeft, wowRight, pipeLeft, pipeRight, late, echoLeft, echoRight, before: Ring
@@ -131,6 +131,7 @@ private struct EffectChain {
         pipeTime = Int(c.pipe * rate); echoTime = Int(c.echo * rate); beforeTime = Int(c.before * rate)
         echoTone = (0, 0); tones = .zero
         softness = Float(1 - exp(-2 * .pi * c.damping / rate))
+        echoSoftness = Float(1 - exp(-2 * .pi * 4_196 / rate))
         noise = 0x9E37_79B9_7F4A_7C15; hiss = Float(c.hiss * loudness)
         wowLeft.clear(); wowRight.clear(); pipeLeft.clear(); pipeRight.clear(); late.clear(); echoLeft.clear(); echoRight.clear(); before.clear()
         spreadA.clear(); spreadB.clear(); spreadC.clear(); spreadD.clear()
@@ -240,8 +241,8 @@ private struct EffectChain {
         if c.echoLevel > 0 {
             // Each repeat changes the side and loses some brightness.
             let back = Float(c.echoFeedback), level = Float(c.echoLevel), a = echoLeft.read(t - echoTime), b = echoRight.read(t - echoTime)
-            echoTone.0 += (a - echoTone.0) * 0.45
-            echoTone.1 += (b - echoTone.1) * 0.45
+            echoTone.0 += (a - echoTone.0) * echoSoftness
+            echoTone.1 += (b - echoTone.1) * echoSoftness
             echoLeft.write(voice + back * echoTone.1, t)
             echoRight.write(back * echoTone.0, t)
             addLeft += level * a

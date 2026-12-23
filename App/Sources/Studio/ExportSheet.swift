@@ -10,7 +10,8 @@ struct ExportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var running: Exporter.Kind?
     @State private var files: SharedFiles?
-    @State private var hasFailed = false
+    @State private var problem: Problem?
+    @State private var stop: StopSign?
 
     private struct SharedFiles: Identifiable {
         let id = UUID()
@@ -25,7 +26,8 @@ struct ExportSheet: View {
                     row(.wav, "Mix as WAV", "Full quality", "waveform.badge.plus")
                     row(.stems, "Stems as WAV", "You and each voice in a file of its own, without effects", "square.stack.3d.up")
                 } footer: {
-                    Text("Muted voices are left out. A file leaves this device only when you share it.")
+                    Text(isSilent ? "Everything is muted, so there is nothing to export."
+                         : "Muted voices are left out. A file leaves this device only when you share it.")
                 }
                 .listRowBackground(Theme.raised)
             }
@@ -33,15 +35,19 @@ struct ExportSheet: View {
             .background(Theme.surface)
             .navigationTitle("Export")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
+            .toolbar {
+                Button(running == nil ? "Done" : "Cancel") { if let stop { stop.raise() } else { dismiss() } }
+            }
         }
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(running != nil)
-        .sheet(item: $files) { ShareSheet(urls: $0.urls) }
-        .alert(Problem.notExported.title, isPresented: $hasFailed) {
+        .sheet(item: $files, onDismiss: Exporter.removeAll) { ShareSheet(urls: $0.urls) }
+        .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) { _ in
             Button("OK", role: .cancel) {}
-        } message: { Text(Problem.notExported.message) }
+        } message: { Text($0.message) }
     }
+
+    private var isSilent: Bool { !names.indices.contains { controls.isAudible($0) } }
 
     private func row(_ kind: Exporter.Kind, _ name: String, _ detail: String, _ symbol: String) -> some View {
         Button { export(kind) } label: {
@@ -56,19 +62,25 @@ struct ExportSheet: View {
             }
             .frame(minHeight: 44)
         }
-        .disabled(running != nil)
+        .disabled(running != nil || isSilent)
         .accessibilityIdentifier("export-\(kind.rawValue)")
     }
 
     private func export(_ kind: Exporter.Kind) {
         running = kind
-        let mixer = mixer, controls = controls, names = names, title = title
+        let mixer = mixer, controls = controls, names = names, title = title, stop = StopSign()
+        self.stop = stop
         Task {
-            let urls = await Task.detached(priority: .userInitiated) {
-                try? Exporter.export(kind, mixer, controls, names: names, title: title, to: Exporter.freshFolder())
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try Exporter.export(kind, mixer, controls, names: names, title: title, to: Exporter.freshFolder(), stop: stop) }
             }.value
             running = nil
-            if let urls, !urls.isEmpty { files = SharedFiles(urls: urls) } else { hasFailed = true }
+            self.stop = nil
+            switch result {
+            case .success(let urls): files = SharedFiles(urls: urls)
+            case .failure(is Exporter.Cancelled): break
+            case .failure(let error): problem = Exporter.isFull(error) ? .noSpace : .notExported
+            }
         }
     }
 }

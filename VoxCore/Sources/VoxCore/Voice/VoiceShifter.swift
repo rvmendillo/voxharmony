@@ -11,10 +11,11 @@ public struct VoiceShifter: Sendable {
     let sampleRate: Double
     let marks: PeriodMarks
 
-    public init(_ x: [Float], sampleRate: Double, trace: PitchTrace) {
+    /// When it is told to stop, the shifter is of no use.
+    public init(_ x: [Float], sampleRate: Double, trace: PitchTrace, stop: StopSign? = nil) {
         self.x = x
         self.sampleRate = sampleRate
-        marks = PeriodMarks.find(x, sampleRate: sampleRate, trace: trace)
+        marks = PeriodMarks.find(x, sampleRate: sampleRate, trace: trace, stop: stop)
     }
 
     public var frameCount: Int { x.count }

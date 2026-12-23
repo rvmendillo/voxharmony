@@ -12,19 +12,22 @@ struct NoteView: View {
     /// The harmony voices that can be heard, with their notes.
     let style: Style
     let voices: [[PlannedNote]]
+    let leadLine: TuneLine
     @Binding var window: TimeWindow
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isFollowing = true
     @State private var dragged = 0.0
     @State private var pinched = 1.0
+    /// Goes back by itself, also when the system takes the touch away and no gesture ends.
+    @GestureState private var isTouched = false
 
     private var notes: [SungNote] { analysis?.notes ?? [] }
 
     var body: some View {
         GeometryReader { area in
             NoteCanvas(window: window, waveform: waveform, notes: notes, syllables: key.map { Solfege.syllables(notes, in: $0) } ?? [],
-                       voices: voices, symbols: style.voices.map(\.symbol), trace: analysis?.trace, tuning: analysis?.tuning ?? 0,
+                       voices: voices, symbols: style.voices.map(\.symbol), trace: analysis?.trace, leadLine: leadLine, tuning: analysis?.tuning ?? 0,
                        beats: beats, doClass: key?.doClass, position: player.position)
                 .contentShape(Rectangle())
                 .onTapGesture { place in
@@ -32,6 +35,7 @@ struct NoteView: View {
                     player.seek(to: window.time(place.x))
                 }
                 .gesture(scroll.simultaneously(with: zoom))
+                .onChange(of: isTouched) { _, isTouched in if !isTouched { dragged = 0; pinched = 1 } }
                 .onChange(of: area.size.width, initial: true) { _, width in window.fit(width: width, duration: waveform.duration) }
         }
         .background(Theme.raised)
@@ -50,6 +54,7 @@ struct NoteView: View {
 
     private var scroll: some Gesture {
         DragGesture(minimumDistance: 8)
+            .updating($isTouched) { _, isTouched, _ in isTouched = true }
             .onChanged { drag in
                 isFollowing = false
                 window.scroll(byPoints: dragged - drag.translation.width)
@@ -57,7 +62,6 @@ struct NoteView: View {
             }
             .onEnded { drag in
                 let rest = drag.translation.width - drag.predictedEndTranslation.width
-                dragged = 0
                 if reduceMotion { return }
                 withAnimation(.easeOut(duration: 0.45)) { window.scroll(byPoints: rest) }
             }
@@ -65,11 +69,11 @@ struct NoteView: View {
 
     private var zoom: some Gesture {
         MagnifyGesture()
+            .updating($isTouched) { _, isTouched, _ in isTouched = true }
             .onChanged { pinch in
                 window.zoom(by: pinch.magnification / pinched, around: pinch.startLocation.x)
                 pinched = pinch.magnification
             }
-            .onEnded { _ in pinched = 1 }
     }
 
     // MARK: VoiceOver
@@ -92,7 +96,7 @@ struct NoteView: View {
     }
 }
 
-/// Draws only what is in the window, so a long take costs no more than a short one.
+/// Draws only what is in the window.
 private struct NoteCanvas: View, Animatable {
     var window: TimeWindow
     let waveform: Waveform
@@ -101,6 +105,7 @@ private struct NoteCanvas: View, Animatable {
     let voices: [[PlannedNote]]
     let symbols: [String]
     let trace: PitchTrace?
+    let leadLine: TuneLine
     let tuning: Double
     let beats: BeatGrid?
     let doClass: Int?
@@ -121,7 +126,8 @@ private struct NoteCanvas: View, Animatable {
                 drawDo(context, size, rows)
                 for i in voices.indices { drawVoice(context, rows, i) }
                 drawNotes(context, rows)
-                drawTrace(context, rows)
+                drawTrace(context, rows, isTuned: false)
+                if !leadLine.isStill { drawTrace(context, rows, isTuned: true) }
             }
             let x = window.x(position)
             context.fill(Path(CGRect(x: x - 1, y: 0, width: 2, height: size.height)), with: .color(Theme.ink))
@@ -157,7 +163,7 @@ private struct NoteCanvas: View, Animatable {
     }
 
     private func drawWaveform(_ context: GraphicsContext, _ size: CGSize, isAlone: Bool) {
-        let top = Double(max(0.05, waveform.levels.max() ?? 1)), step = 4.0
+        let top = Double(max(0.05, waveform.loudest)), step = 4.0
         let height = isAlone ? size.height - 24 : 28, middle = isAlone ? size.height / 2 : size.height - 18
         var bars = Path()
         for i in 0..<max(1, Int(size.width / step)) {
@@ -212,17 +218,20 @@ private struct NoteCanvas: View, Animatable {
         }
     }
 
-    private func drawTrace(_ context: GraphicsContext, _ rows: Rows) {
+    /// What was sung, or over it the line that Tune makes of it.
+    private func drawTrace(_ context: GraphicsContext, _ rows: Rows, isTuned: Bool) {
         guard let trace else { return }
         let step = max(1, Int(1 / (window.scale * trace.step)))
         let from = max(0, trace.index(at: window.start) - step), to = min(trace.count, trace.index(at: window.end) + step + 1)
         var line = Path(), isDown = false
         for i in stride(from: from, to: to, by: step) {
             guard trace.isVoiced(i) else { isDown = false; continue }
-            let point = CGPoint(x: window.x(Double(i) * trace.step), y: rows.y(Double(trace.midi[i]) - tuning / 100))
+            let time = Double(i) * trace.step, midi = isTuned ? Double(trace.midi[i]) + leadLine.value(at: time) : Double(trace.midi[i]) - tuning / 100
+            let point = CGPoint(x: window.x(time), y: rows.y(midi))
             if isDown { line.addLine(to: point) } else { line.move(to: point) }
             isDown = true
         }
-        context.stroke(line, with: .color(Theme.lead), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        let isUnder = !isTuned && !leadLine.isStill
+        context.stroke(line, with: .color(isTuned ? Theme.ink : Theme.lead.opacity(isUnder ? 0.5 : 1)), style: StrokeStyle(lineWidth: isUnder ? 1.5 : 2, lineCap: .round, lineJoin: .round))
     }
 }

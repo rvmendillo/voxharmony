@@ -25,11 +25,30 @@ public enum PitchTracker {
             trace.level = levels(sound, trace.count)
             return trace
         }
-        let low = Double(sung[sung.count / 20]), high = Double(sung[sung.count * 19 / 20])
-        let floor = max(lowest, low * 0.7), ceiling = min(highest, high * 1.6)
+        let low = Double(sung[sung.count / 20]), high = Double(sung[sung.count * 19 / 20]), held = heldRange(first)
+        // One short note far from all others still has to fit in.
+        let floor = max(lowest, min(low * 0.7, held.low * 0.9)), ceiling = min(highest, max(high * 1.6, held.high * 1.12))
         var trace = pass(sound, floor: floor, ceiling: ceiling).trace
         trace.level = levels(sound, trace.count)
         return trace
+    }
+
+    /// The lowest and the highest pitch that was clearly held for 80 ms.
+    private static func heldRange(_ pass: Pass) -> (low: Double, high: Double) {
+        let length = Int(0.08 * analysisRate / Double(hop))
+        var low = Double.infinity, high = 0.0, from = 0
+        for i in 0...pass.f0.count {
+            let isHeld = i < pass.f0.count && pass.f0[i] > 0 && pass.trace.clarity[i] > 0.9
+                && (i == from || abs(pass.trace.midi[i] - pass.trace.midi[i - 1]) < 0.5)
+            if isHeld { continue }
+            if i - from >= length {
+                let middle = Double(pass.f0[from..<i].sorted()[(i - from) / 2])
+                low = min(low, middle); high = max(high, middle)
+            }
+            // A jump starts the next stretch here.
+            from = i < pass.f0.count && pass.f0[i] > 0 && pass.trace.clarity[i] > 0.9 ? i : i + 1
+        }
+        return (low, high)
     }
 
     /// Loudness over 20 ms, short enough to show a new attack.
@@ -191,14 +210,14 @@ public enum PitchTracker {
         return (best, top)
     }
 
-    /// Takes out handling noise and mains hum below the lowest sung note.
+    /// Takes out handling noise below the lowest sung note. Mains hum gets only a little softer.
     static func removeRumble(_ x: [Float]) -> [Float] {
         let w = 2 * Double.pi * 50 / analysisRate, q = 0.7071
         let alpha = sin(w) / (2 * q), c = cos(w), a0 = 1 + alpha
         let b0 = (1 + c) / 2 / a0, b1 = -(1 + c) / a0, a1 = -2 * c / a0, a2 = (1 - alpha) / a0
         var x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0
         return x.map { v in
-            let v = Double(v), y = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2
+            let v = v.isFinite ? Double(v) : 0, y = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2
             x2 = x1; x1 = v; y2 = y1; y1 = y
             return Float(y)
         }

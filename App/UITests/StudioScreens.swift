@@ -28,6 +28,22 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(value(key).hasPrefix("G major"), "the choice is still there after a restart: \(value(key))")
     }
 
+    /// A tap in the notes moves the playhead, a drag moves the view.
+    func testTouchingTheNotes() {
+        let app = open("-demo")
+        openDemo(app)
+        XCTAssertTrue(app.buttons["key"].waitForExistence(timeout: 60))
+        let notes = app.otherElements["notes"].firstMatch, time = app.staticTexts["time"]
+        let start = value(time)
+        notes.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        let there = value(time)
+        XCTAssertNotEqual(there, start)
+        notes.swipeLeft()
+        XCTAssertEqual(value(time), there, "a drag leaves the playhead alone")
+        notes.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        XCTAssertNotEqual(value(time), there, "and shows a later part")
+    }
+
     func testTempo() {
         let app = open("-demo")
         openDemo(app)
@@ -39,7 +55,9 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(number.waitForExistence(timeout: 10))
         let heard = number.label
         app.buttons["Half"].firstMatch.tap()
-        XCTAssertNotEqual(number.label, heard)
+        func bpm(_ text: String) -> Double { Double(text.filter(\.isNumber)) ?? 0 }
+        XCTAssertEqual(bpm(number.label), bpm(heard) / 2, accuracy: 1)
+        XCTAssertTrue(app.staticTexts["The beats follow your singing."].exists)
         picture("tempo")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(tempo.waitForExistence(timeout: 10))
@@ -115,6 +133,11 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertFalse(hall.isSelected, "the harmonies have their own")
         reach(app, app.buttons["effect-old-radio"].firstMatch).tap()
         picture("effects-harmonies")
+        // A second tap turns an effect off again.
+        let radio = app.buttons["effect-old-radio"].firstMatch
+        radio.tap()
+        XCTAssertFalse(radio.isSelected)
+        radio.tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 10))
         XCTAssertEqual(value(chip), "Effects, 3 on")

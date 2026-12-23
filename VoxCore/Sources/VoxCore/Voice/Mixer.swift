@@ -41,18 +41,20 @@ public struct MixControls: Equatable, Sendable {
     /// The first strip belongs to the lead, the others to the voices in their order. The first effect belongs to the lead,
     /// the second to all harmony voices together.
     public init(_ strips: [Strip], effects: [EffectChoice?] = []) {
-        for (i, choice) in effects.prefix(MixControls.channels).enumerated() {
-            guard let choice, let at = EffectPreset.all.firstIndex(where: { $0.id == choice.id }), choice.amount > 0 else { continue }
-            effect[i] = Int32(at + 1)
-            amount[i] = Float(min(1, choice.amount))
-            size[i] = Float(min(1, max(0, choice.size)))
-            tail = max(tail, EffectPreset.all[at].chain.tail(size: choice.size))
-        }
         let isAnySoloed = strips.contains { $0.isSoloed }
         for (i, strip) in strips.prefix(MixControls.channels).enumerated() where !strip.isMuted && (strip.isSoloed || !isAnySoloed) {
             let gains = strip.gains
             left[i] = Float(gains.left)
             right[i] = Float(gains.right)
+        }
+        for (i, choice) in effects.prefix(2).enumerated() {
+            // Nobody sings into the effect: it must not hiss or ring on alone.
+            guard i == 0 ? isAudible(0) : (1..<MixControls.channels).contains(where: isAudible) else { continue }
+            guard let choice, let at = EffectPreset.all.firstIndex(where: { $0.id == choice.id }), choice.amount > 0 else { continue }
+            effect[i] = Int32(at + 1)
+            amount[i] = Float(min(1, choice.amount))
+            size[i] = Float(min(1, max(0, choice.size)))
+            tail = max(tail, EffectPreset.all[at].chain.tail(size: choice.size))
         }
     }
 
@@ -86,7 +88,7 @@ public final class Mixer: PlayableSound, @unchecked Sendable {
 
     /// Stems have the sample rate and the length of the lead.
     public convenience init(lead: AudioSamples, voices: [[Float]] = []) {
-        self.init(lead, voices, loudness: Loudness.of(lead.mono(), sampleRate: lead.sampleRate))
+        self.init(lead, voices, loudness: Loudness.of(lead.voice(), sampleRate: lead.sampleRate))
     }
 
     private init(_ lead: AudioSamples, _ voices: [[Float]], loudness: Double) {
@@ -107,6 +109,9 @@ public final class Mixer: PlayableSound, @unchecked Sendable {
     }
 
     deinit { blockLeft.deallocate(); blockRight.deallocate(); groupLeft.deallocate(); groupRight.deallocate() }
+
+    /// The lead and its voices.
+    public var channelCount: Int { voices.count + 1 }
 
     public func end(_ controls: MixControls) -> Int { frameCount + Int(controls.tail * sampleRate) }
 
@@ -225,7 +230,9 @@ extension Mixer {
 
     /// One channel with its level and place, but without its effect, so that another program can add its own. 0 is the lead.
     /// When no effect is on, all stems together are the mix before the limiter.
+    /// A channel that the mixer does not have is silent.
     public func stem(_ channel: Int, _ controls: MixControls) -> AudioSamples {
+        guard (0..<channelCount).contains(channel) else { return AudioSamples(sampleRate: sampleRate, channelCount: 2, frames: frameCount) }
         let gainLeft = controls.left[channel], gainRight = controls.right[channel]
         let left = channel == 0 ? leadLeft : voices[channel - 1], right = channel == 0 ? leadRight : voices[channel - 1]
         return AudioSamples(sampleRate: sampleRate, channels: [left.map { $0 * gainLeft }, right.map { $0 * gainRight }])

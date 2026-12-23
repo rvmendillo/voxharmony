@@ -36,6 +36,23 @@ public struct AudioSamples: Equatable, Sendable {
         return out
     }
 
+    /// The singer in one channel. Usually the average of all channels. When one of them is nearly silent, or when they cancel
+    /// each other out, the loudest one alone.
+    public func voice() -> [Float] {
+        guard channels.count > 1 else { return channels.first ?? [] }
+        func power(_ x: [Float]) -> Double { x.reduce(0) { $0 + Double($1) * Double($1) } }
+        let each = channels.map(power), loudest = each.indices.max { each[$0] < each[$1] }!, average = mono()
+        let isOneSided = each.indices.allSatisfy { $0 == loudest || each[$0] < 0.01 * each[loudest] }
+        return isOneSided || power(average) < 0.01 * each[loudest] ? channels[loudest] : average
+    }
+
+    /// Broken files can hold samples that are no numbers. One of them would stay in every filter for good.
+    public mutating func removeBrokenSamples() {
+        for c in channels.indices {
+            channels[c].withUnsafeMutableBufferPointer { p in for i in p.indices where !p[i].isFinite { p[i] = 0 } }
+        }
+    }
+
     public var peak: Float {
         var p: Float = 0
         for ch in channels { for v in ch { let a = abs(v); if a > p { p = a } } }

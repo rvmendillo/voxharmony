@@ -5,7 +5,8 @@ import Foundation
 public struct Take: Codable, Equatable, Identifiable, Sendable {
     public enum Origin: String, Codable, Sendable { case recorded, imported }
 
-    public static let currentVersion = 1
+    /// Raised whenever a field is added. An older build then knows that it cannot read everything, and `TakeStore` keeps a copy.
+    public static let currentVersion = 2
 
     public var version: Int
     public let id: UUID
@@ -31,6 +32,8 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public var seed: UInt64?
     /// How the lead is tuned. Nil means as the effect of the lead asks for, or not at all.
     public var tune: Tune?
+    /// The Tune that the singer had before an effect brought its own.
+    var ownTune: Tune?
     public var leadEffect: EffectChoice?
     /// One effect for all harmony voices together.
     public var harmonyEffect: EffectChoice?
@@ -45,19 +48,43 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         self.audioPath = audioPath
     }
 
+    /// A choice that this build does not understand counts as not made. The take itself always opens.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func choice<T: Decodable>(_ key: CodingKeys) -> T? { try? c.decodeIfPresent(T.self, forKey: key) }
+        version = try c.decode(Int.self, forKey: .version)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        origin = choice(.origin) ?? .imported
+        duration = choice(.duration)
+        audioPath = try c.decode(String.self, forKey: .audioPath)
+        chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
+        leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
+        tune = choice(.tune); ownTune = choice(.ownTune); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
+    }
+
     public static let usualLooseness = 0.5
 
     public var style: Style { Style.with(id: styleID) }
     public var loosenessInUse: Double { looseness ?? Take.usualLooseness }
     public var seedInUse: UInt64 { seed ?? SeededRandom.hash(id.uuidString) }
 
-    /// An effect that needs a tuned voice brings its own Tune, which the singer can change afterwards.
+    /// An effect that needs a tuned voice brings its own Tune, which the singer can change afterwards. When the effect goes,
+    /// the Tune from before comes back.
     public mutating func setLeadEffect(_ effect: EffectChoice?) {
-        if let preset = effect?.preset, preset.tune != nil, preset.id != leadEffect?.id { tune = nil }
+        let brings = effect?.preset?.tune != nil, brought = leadEffect?.preset?.tune != nil
+        if brings, effect?.id != leadEffect?.id {
+            if !brought { ownTune = tune }
+            tune = nil
+        } else if !brings, brought {
+            if tune == nil { tune = ownTune }
+            ownTune = nil
+        }
         leadEffect = effect
     }
 
-    public var tuneInUse: Tune { tune ?? leadEffect?.preset?.tune ?? .off }
+    public var tuneInUse: Tune { tune ?? leadEffect?.tune ?? .off }
     public var controls: MixControls { MixControls(strips, effects: [leadEffect, harmonyEffect]) }
 
     /// The lead first, then the voices of the style in use.

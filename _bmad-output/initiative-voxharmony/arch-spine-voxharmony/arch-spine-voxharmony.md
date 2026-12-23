@@ -99,7 +99,7 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 
 - **Binds:** all
 - **Prevents:** choices lost on restart, and stale renders shown as current.
-- **Rule:** `Take` is a versioned Codable document with the singer's choices and the analysis. Stems are a cache keyed by what they were made from. Rendering is a pure function of the recording and the document.
+- **Rule:** `Take` is a versioned Codable document with the singer's choices and the analysis. Stems are a cache keyed by what they were made from; the app keeps the ones that sound and, for takes under three minutes, the ones before. Sound is read at 44.1 or 48 kHz, whatever the file has, and stays in the file as it was. Rendering is a pure function of the recording and the document.
 
 ### AD-6 — One mixer
 

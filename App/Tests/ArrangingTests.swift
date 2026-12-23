@@ -50,6 +50,72 @@ final class ArrangingTests: XCTestCase {
         XCTAssertGreaterThan(mixer.stem(2, model.controls).rms, 0.01)
     }
 
+    /// Names, sound and balance belong together at every moment, so an export can never mix them up.
+    func testAnExportWhileVoicesAreMadeIsWhatIsHeard() async throws {
+        var (model, take) = try await open()
+        XCTAssertTrue(model.isSinging)
+        XCTAssertTrue(model.soundingStyle.voices.isEmpty)
+        let names = ["You"] + take.style.voices.map(\.name)
+        let files = try Exporter.export(.stems, try XCTUnwrap(model.mixer), model.controls, names: names, title: "Early", to: folder)
+        XCTAssertEqual(files.map(\.lastPathComponent), ["Early - You.wav"])
+        // Even with controls for voices that are not there yet.
+        let more = try Exporter.export(.stems, try XCTUnwrap(model.mixer), take.controls, names: names, title: "Odd", to: folder)
+        XCTAssertEqual(more.count, 1)
+        try await waitForVoices(model)
+        let first = model.soundingStyle
+        XCTAssertEqual(first.id, take.style.id)
+        take.styleID = "pop-solfege"
+        model.update(take)
+        XCTAssertTrue(model.isSinging)
+        XCTAssertEqual(model.soundingStyle.id, first.id, "until the new voices are ready")
+        // Back before they are ready: nothing has to be sung.
+        take.styleID = first.id
+        model.update(take)
+        XCTAssertFalse(model.isSinging)
+        XCTAssertEqual(model.voices, try planned(take, model))
+    }
+
+    /// E03-REQ-13: the balance is heard at once, also while new voices are on their way.
+    func testAMuteCountsWhileVoicesAreMade() async throws {
+        var (model, take) = try await open()
+        try await waitForVoices(model)
+        take.looseness = 1
+        model.update(take)
+        XCTAssertTrue(model.isSinging)
+        take.strips[1].isMuted = true
+        model.update(take)
+        XCTAssertFalse(model.controls.isAudible(1)); XCTAssertTrue(model.controls.isAudible(2))
+        model.close()
+        XCTAssertFalse(model.isSinging)
+        // The screen can come back, for example from under the recorder.
+        await model.open(take, in: library)
+        XCTAssertTrue(model.isSinging)
+        try await waitForVoices(model)
+        XCTAssertEqual(model.voices, try planned(take, model))
+    }
+
+    func testGoingBackToAStyleNeedsNoNewVoices() async throws {
+        var (model, take) = try await open()
+        try await waitForVoices(model)
+        let mixer = try XCTUnwrap(model.mixer), first = take.style.id
+        take.styleID = "pop-solfege"
+        model.update(take)
+        try await waitForVoices(model)
+        take.styleID = first
+        model.update(take)
+        XCTAssertFalse(model.isSinging)
+        XCTAssertTrue(model.mixer === mixer)
+    }
+
+    func testAStereoTakeKeepsItsSides() async throws {
+        let sound = DemoTakes.solo(), one = sound.channels[0]
+        let (model, _) = try await open(AudioSamples(sampleRate: sound.sampleRate, channels: [one, one.map { $0 * 0.5 }]))
+        try await waitForVoices(model)
+        let lead = try XCTUnwrap(model.mixer).stem(0, model.controls)
+        XCTAssertGreaterThan(AudioSamples(sampleRate: 1, channels: [lead.channels[0]]).rms, 1.8 * AudioSamples(sampleRate: 1, channels: [lead.channels[1]]).rms)
+        XCTAssertGreaterThan(try XCTUnwrap(model.mixer).stem(1, model.controls).rms, 0.01)
+    }
+
     func testTheLastChoiceWins() async throws {
         var (model, take) = try await open()
         for id in ["pentatonic", "pop-solfege", "pentatonic", "pop-solfege"] {
@@ -125,9 +191,9 @@ final class ArrangingTests: XCTestCase {
         let middle = file.channels[0][20_000..<60_000]
         let crossings = zip(middle, middle.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
         XCTAssertEqual(Double(crossings) * 44_100 / 40_000, 220, accuracy: 2)
-        let high = Mixer(lead: AudioSamples(sampleRate: 96_000, channels: [tone(220, 0.4)]))
-        let other = try XCTUnwrap(Exporter.export(.m4a, high, MixControls([.lead]), names: ["You"], title: "High rate", to: folder).first)
-        XCTAssertEqual(try AudioImporter.read(other).duration, 88_200 / 96_000, accuracy: 0.05)
+        let high = Mixer(lead: AudioSamples(sampleRate: 48_000, channels: [tone(220, 0.4)]))
+        let other = try XCTUnwrap(Exporter.export(.m4a, high, MixControls([.lead]), names: ["You"], title: "Other rate", to: folder).first)
+        XCTAssertEqual(try AudioImporter.read(other).duration, 88_200 / 48_000, accuracy: 0.05)
     }
 
     func testStemsAreOneFileForEachVoiceThatSounds() throws {
@@ -138,6 +204,23 @@ final class ArrangingTests: XCTestCase {
         XCTAssertTrue(files.allSatisfy { $0.frameCount == 88_200 && $0.channelCount == 2 })
         let high = mixer.stem(1, controls)
         XCTAssertLessThan(zip(files[1].channels[1], high.channels[1]).map { abs($0 - $1) }.max()!, 1e-6)
+    }
+
+    /// E03-REQ-16: louder than full scale is not cut off, so the stems still add up.
+    func testALoudStemIsNotCutOff() throws {
+        let loud = Mixer(lead: AudioSamples(sampleRate: 44_100, channels: [tone(220, 0.9)])), controls = MixControls([Strip(level: 1.5)])
+        let url = try XCTUnwrap(Exporter.export(.stems, loud, controls, names: ["You"], title: "Loud", to: folder).first)
+        XCTAssertEqual(try AudioImporter.read(url).peak, 1.35, accuracy: 0.001)
+    }
+
+    func testACancelledExportLeavesNothingBehind() {
+        let stop = StopSign()
+        stop.raise()
+        for kind in Exporter.Kind.allCases {
+            XCTAssertThrowsError(try Exporter.export(kind, mixer, MixControls([.lead, .lead]), names: ["You", "High"], title: "Take", to: folder, stop: stop)) { XCTAssertTrue($0 is Exporter.Cancelled) }
+        }
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.filter { $0.hasPrefix("Take") }, [])
+        XCTAssertTrue(Exporter.isFull(CocoaError(.fileWriteOutOfSpace))); XCTAssertFalse(Exporter.isFull(CocoaError(.fileNoSuchFile)))
     }
 
     func testAFailedExportLeavesNothingBehind() throws {

@@ -57,7 +57,9 @@ public struct BeatGrid: Codable, Equatable, Sendable {
 
 extension BeatGrid {
     /// The same music counted at half or double the pace. People often feel a tune at one and the app hears the other.
-    public func counted(at pace: Pace) -> BeatGrid {
+    ///
+    /// At half the pace, the beat nearest to `time` is one of those that stay.
+    public func counted(at pace: Pace, keeping time: Double? = nil) -> BeatGrid {
         var out = self
         switch pace {
         case .heard: break
@@ -67,7 +69,8 @@ extension BeatGrid {
             out.firstBar = 2 * firstBar
         case .half:
             guard beats.count >= 4 else { return self }
-            out.beats = stride(from: firstBar % 2, to: beats.count, by: 2).map { beats[$0] }
+            let first = PitchClass.wrap(time.map { Int(beat(at: $0).rounded()) } ?? firstBar, 2)
+            out.beats = stride(from: first, to: beats.count, by: 2).map { beats[$0] }
             out.firstBar = firstBar / 2
         }
         return out
@@ -89,6 +92,9 @@ public struct BeatChoice: Codable, Equatable, Sendable {
     /// Even beats at this tempo. Nil follows the singing, which breathes.
     public private(set) var beatsPerMinute: Double?
     public private(set) var pace: BeatGrid.Pace
+    /// The tempo that was heard when the singer chose. A later listening may hear half or double of it, and the choice still
+    /// means the same beats.
+    private var heardTempo: Double?
     public var beatsPerBar: Int
     /// Time of a first beat of a bar, in seconds.
     public var downbeat: Double
@@ -102,17 +108,28 @@ public struct BeatChoice: Codable, Equatable, Sendable {
 
     /// The choice that changes nothing yet.
     public init(from grid: BeatGrid?) {
-        guard let grid, grid.confidence >= BeatGrid.sure else { self.init(beatsPerMinute: 100); return }
+        guard let grid, grid.confidence >= BeatGrid.sure else { self.init(beatsPerMinute: grid?.beatsPerMinute.rounded() ?? 100); return }
         self.init(beatsPerBar: grid.beatsPerBar, downbeat: grid.beats[min(grid.firstBar, grid.beats.count - 1)])
+        heardTempo = grid.beatsPerMinute
     }
 
     private static func limit(_ bpm: Double) -> Double { min(tempos.upperBound, max(tempos.lowerBound, bpm)) }
 
     public func grid(heard: BeatGrid?, duration: Double) -> BeatGrid? {
         if let beatsPerMinute { return BeatGrid(beatsPerMinute: beatsPerMinute, beatsPerBar: beatsPerBar, downbeat: downbeat, duration: duration) }
-        guard var grid = heard?.counted(at: pace).counted(inBarsOf: beatsPerBar, from: downbeat) else { return nil }
+        guard let heard else { return nil }
+        var grid = heard.counted(at: pace(for: heard), keeping: downbeat).counted(inBarsOf: beatsPerBar, from: downbeat)
         grid.confidence = 1
         return grid
+    }
+
+    /// The pace that brings `heard` closest to the tempo the singer agreed to.
+    private func pace(for heard: BeatGrid) -> BeatGrid.Pace {
+        guard let heardTempo, heard.beatsPerMinute > 0 else { return pace }
+        func times(_ pace: BeatGrid.Pace) -> Double { pace == .half ? 0.5 : pace == .double ? 2 : 1 }
+        let wanted = heardTempo * times(pace)
+        func distance(_ pace: BeatGrid.Pace) -> Double { abs(log2(heard.beatsPerMinute * times(pace) / wanted)) }
+        return [BeatGrid.Pace.heard, .half, .double].min { distance($0) < distance($1) }!
     }
 
     public mutating func set(_ bpm: Double) {

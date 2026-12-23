@@ -15,6 +15,7 @@ struct TakesView: View {
     @State private var renaming: Take?
     @State private var newName = ""
     @State private var deleting: Take?
+    @State private var isShowingLicences = false
 
     var body: some View {
         @Bindable var library = library
@@ -55,6 +56,10 @@ struct TakesView: View {
         .background(Theme.surface)
         .navigationTitle("Takes")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("Licences", systemImage: "info.circle") { isShowingLicences = true }.accessibilityIdentifier("licences")
+        }
+        .sheet(isPresented: $isShowingLicences) { LicencesView() }
         .fullScreenCover(isPresented: $isRecording) {
             library.problem = news
             news = nil

@@ -19,6 +19,12 @@ public struct Tune: Codable, Hashable, Sendable {
     public static let hard = Tune(strength: 1, speed: 0)
 
     public var isOff: Bool { strength <= 0 }
+
+    /// The stronger and the faster of both.
+    func joined(with other: Tune) -> Tune {
+        if other.isOff { return self }
+        return isOff ? other : Tune(strength: max(strength, other.strength), speed: min(speed, other.speed))
+    }
 }
 
 /// Works out by how much the lead has to move at every moment (AD-13).
