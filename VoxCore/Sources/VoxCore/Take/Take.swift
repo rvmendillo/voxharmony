@@ -6,7 +6,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public enum Origin: String, Codable, Sendable { case recorded, imported }
 
     /// Raised whenever a field is added. An older build then knows that it cannot read everything, and `TakeStore` keeps a copy.
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public var version: Int
     public let id: UUID
@@ -26,6 +26,10 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public var leadStrip: Strip?
     /// The balance of every style that the singer has changed, so that going back to a style brings it back.
     public var voiceStrips: [String: [Strip]]?
+    /// Set while an improvised line sings along. Another number gives another line (AD-8).
+    public var adLibSeed: UInt64?
+    /// The pattern of the beat made with the mouth. Nil for none.
+    public var beatbox: String?
     /// 0 for voices like a machine, 1 for a relaxed choir.
     public var looseness: Double?
     /// Where the small differences between voices come from (AD-8). Nil until the singer asks for others.
@@ -61,12 +65,24 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         audioPath = try c.decode(String.self, forKey: .audioPath)
         chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
-        tune = choice(.tune); ownTune = choice(.ownTune); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
+        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
     }
 
     public static let usualLooseness = 0.5
 
-    public var style: Style { Style.with(id: styleID) }
+    /// The style in use, with the improvised voice and the beatbox when the singer wants them.
+    public var style: Style {
+        var style = Style.with(id: styleID)
+        if adLibSeed != nil { style.voices.append(Style.adLib) }
+        if beatbox != nil { style.voices.append(Style.beatbox) }
+        return style
+    }
+
+    /// Asks for an improvised line, or for another one.
+    public mutating func rollAdLib() {
+        var random = SeededRandom(seed: adLibSeed ?? seedInUse)
+        adLibSeed = random.next()
+    }
     public var loosenessInUse: Double { looseness ?? Take.usualLooseness }
     public var seedInUse: UInt64 { seed ?? SeededRandom.hash(id.uuidString) }
 
@@ -90,22 +106,42 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     /// The lead first, then the voices of the style in use.
     public var strips: [Strip] {
         get {
-            let usual = style.voices.map(\.strip), own = voiceStrips?[style.id] ?? []
-            return [leadStrip ?? .lead] + usual.indices.map { own.indices.contains($0) ? own[$0] : usual[$0] }
+            let voices = style.voices, own = voiceStrips?[style.id] ?? []
+            return [leadStrip ?? .lead] + voices.indices.map { i in
+                if let extra = Take.stripName(voices[i]) { return voiceStrips?[extra]?.first ?? voices[i].strip }
+                return own.indices.contains(i) ? own[i] : voices[i].strip
+            }
         }
         set {
             guard newValue.count == style.voices.count + 1 else { return }
             leadStrip = newValue[0]
-            voiceStrips = (voiceStrips ?? [:]).merging([style.id: Array(newValue.dropFirst())]) { _, new in new }
+            var all = voiceStrips ?? [:], own: [Strip] = []
+            for (voice, strip) in zip(style.voices, newValue.dropFirst()) {
+                if let extra = Take.stripName(voice) { all[extra] = [strip] } else { own.append(strip) }
+            }
+            all[style.id] = own
+            voiceStrips = all
+        }
+    }
+
+    /// The improvised voice and the beatbox join every style and keep their balance, so they have strips of their own.
+    private static func stripName(_ voice: Voice) -> String? {
+        switch voice.rule {
+        case .improvised: "+ad-lib"
+        case .percussion: "+beatbox"
+        default: nil
         }
     }
 
     /// The key in use: the singer's choice, or else the likeliest one.
     public func key(_ analysis: Analysis?) -> Key? { chosenKey ?? analysis?.keys.first?.key }
 
-    /// The beats in use, or nil when the singing is free.
-    public func beats(_ analysis: Analysis?) -> BeatGrid? {
-        if let chosenBeat { return chosenBeat.grid(heard: analysis?.beats, duration: duration ?? analysis?.duration ?? 0) }
+    /// The beats in use, or nil when the singing is free. Players keep the beat better than a singer, so those of a song that
+    /// surely belongs to the take count more than what was heard in the singing.
+    public func beats(_ analysis: Analysis?, song: SongReading? = nil) -> BeatGrid? {
+        let length = duration ?? analysis?.duration ?? 0
+        if let chosenBeat { return chosenBeat.grid(heard: analysis?.beats, duration: length) }
+        if let song, song.place.confidence >= SongAligner.Place.sure, let beats = song.beats(nudge: chordChoice?.nudge ?? 0, duration: length) { return beats }
         guard let heard = analysis?.beats, heard.confidence >= BeatGrid.sure else { return nil }
         return heard
     }

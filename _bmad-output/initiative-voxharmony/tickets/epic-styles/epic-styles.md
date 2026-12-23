@@ -19,7 +19,7 @@ risk: medium
 
 ## Description
 
-A singer chooses among ten styles, four of them learned from the owner's samples, and can add improvised jazz lines.
+A singer chooses among thirteen styles, four of them learned from the owner's samples and three for whole a cappella groups, and can add improvised lines and a beatbox.
 
 ## Outcome
 
@@ -44,6 +44,11 @@ A singer picks a sound, from close acapella chords to improvised jazz, and it fo
 - **E05-REQ-09 — Improvised line:** WHEN a sung note lasts at least one beat, the improvised voice shall move through chord and scale notes.
 - **E05-REQ-10 — In key:** The improvised voice shall start and end every run on a chord note.
 - **E05-REQ-11 — Re-roll:** WHEN the singer taps Re-roll, the app shall replace the improvised line with a new one.
+- **E05-REQ-12 — Bass:** WHILE a style with a bass plays, the bass shall sing the root of the chord at least eight semitones below the lead.
+- **E05-REQ-13 — Whole group:** WHILE Full Acapella plays, its four voices and the lead shall sing every note of the chord.
+- **E05-REQ-14 — Humming:** WHILE Humming Choir plays, its voices shall sing without consonants.
+- **E05-REQ-15 — Beatbox:** WHERE the singer turns the beatbox on, the app shall place its hits on the beats in use.
+- **E05-REQ-16 — No beat:** IF no steady beat was heard, THEN the beatbox shall follow the best guess and the app shall offer to set a tempo.
 
 ## Story Coverage Matrix
 
@@ -51,10 +56,11 @@ A singer picks a sound, from close acapella chords to improvised jazz, and it fo
 | --- | --- | --- | --- | --- |
 | **S1** | A singer uses the styles learned from the samples | E05-REQ-01, E05-REQ-02, E05-REQ-03, E05-REQ-04, E05-REQ-05, E05-REQ-06 | INV-1, INV-4, INV-7 | – |
 | **S2** | A singer adds jazz colour and improvised lines | E05-REQ-07, E05-REQ-08, E05-REQ-09, E05-REQ-10, E05-REQ-11 | INV-1, INV-4, INV-7 | – |
+| **S3** | A singer fronts a whole a cappella group | E05-REQ-12, E05-REQ-13, E05-REQ-14, E05-REQ-15, E05-REQ-16 | INV-1, INV-4, INV-7 | – |
 
 ## Done when
 
-- Ten styles play on the demo take, each with its own planned notes.
+- Thirteen styles play on the demo take.
 - Each sample style matches the interval pattern measured in its sample, to within 15 points.
 - No improvised run leaves the key except for one approach note at most, and every run lands on a chord note.
 - Re-roll gives a different line, and the same seed gives the same line.

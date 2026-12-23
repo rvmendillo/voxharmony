@@ -17,10 +17,35 @@ public struct ChordChoice: Codable, Equatable, Sendable {
     public var source: ChordSource?
     /// Which of the proposals for the melody.
     public var progression = 0
+    /// Seconds that the singer added to the place of the take in the song.
+    public var nudge = 0.0
+    /// False when the harmonies shall sing the scale whatever the chords are.
+    public var isFollowed = true
     /// Single chords that the singer replaced, by source.
     private var edits: [String: [ChordSpan]] = [:]
 
     public init() {}
+
+    private enum Key: String, CodingKey { case source, progression, nudge, isFollowed, edits }
+
+    /// Fields may be missing in a document from an older build.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        source = try c.decodeIfPresent(ChordSource.self, forKey: .source)
+        progression = try c.decodeIfPresent(Int.self, forKey: .progression) ?? 0
+        nudge = try c.decodeIfPresent(Double.self, forKey: .nudge) ?? 0
+        isFollowed = try c.decodeIfPresent(Bool.self, forKey: .isFollowed) ?? true
+        edits = try c.decodeIfPresent([String: [ChordSpan]].self, forKey: .edits) ?? [:]
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encodeIfPresent(source, forKey: .source)
+        try c.encode(progression, forKey: .progression)
+        try c.encode(nudge, forKey: .nudge)
+        try c.encode(isFollowed, forKey: .isFollowed)
+        try c.encode(edits, forKey: .edits)
+    }
 
     public func edits(_ source: ChordSource) -> [ChordSpan] { edits[source.rawValue] ?? [] }
 
@@ -44,11 +69,11 @@ public struct ChordSheet: Equatable, Sendable {
         self.melody = melody; self.recording = recording; self.song = song
     }
 
-    /// Reads the melody with the key and the beats in use.
-    public init(_ take: Take, _ analysis: Analysis, song: [ChordSpan]? = nil) {
-        let notes = analysis.notes, key = take.key(analysis)
-        self.init(melody: key.map { MelodyChords.read(notes, key: $0, beats: take.beats(analysis)) } ?? .none,
-                  recording: analysis.chords, song: song)
+    /// Reads the melody with the key and the beats in use, and puts the song in its place.
+    public init(_ take: Take, _ analysis: Analysis, song: SongReading? = nil) {
+        let notes = analysis.notes, beats = take.beats(analysis, song: song)
+        self.init(melody: take.key(analysis).map { MelodyChords.read(notes, key: $0, beats: beats) } ?? .none, recording: analysis.chords,
+                  song: song?.chords(nudge: take.chordChoice?.nudge ?? 0, duration: take.duration ?? analysis.duration))
     }
 
     /// The source in use: the singer's choice where it still exists, or else the take itself when it holds chords.
@@ -63,6 +88,12 @@ public struct ChordSheet: Equatable, Sendable {
         case .recording: recording != nil
         case .song: song != nil
         }
+    }
+
+    /// The likeliest chords for a moment: what else the melody allows, or the chords of the key.
+    public func options(at time: Double, _ choice: ChordChoice?, key: Key?) -> [Chord] {
+        if source(choice) == .melody, let i = melody.progressions.first?.chords.index(at: time) { return melody.options[i] }
+        return key.map { Array(Chord.family(of: $0).prefix(6)) } ?? []
     }
 
     /// The chords in use, with the singer's own laid over them.

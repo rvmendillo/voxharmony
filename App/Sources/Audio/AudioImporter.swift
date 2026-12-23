@@ -8,28 +8,39 @@ enum AudioImporter {
 
     /// Copies the sound of an audio or video file into a new take. The original is left alone.
     static func importFile(_ url: URL, into store: TakeStore, longest: Double = TakeLibrary.longestTake) async throws -> Take {
+        let name = url.deletingPathExtension().lastPathComponent
+        return try await withSound(of: url, longest: longest) { sound, length in
+            let new = try store.prepare(name: name, origin: .imported, fileExtension: sound.pathExtension.lowercased())
+            return try finish(new.take, in: store) {
+                try FileManager.default.copyItem(at: sound, to: new.audio)
+                return length
+            }
+        }
+    }
+
+    /// Copies the sound of a song to a take, in place of the song before it.
+    static func importSong(_ url: URL, to take: Take, in store: TakeStore, longest: Double = TakeLibrary.longestTake) async throws -> URL {
+        try await withSound(of: url, longest: longest) { sound, _ in try store.addSong(sound, to: take) }
+    }
+
+    /// Gives `use` a file with the sound and its length: an audio file as it is, or the sound track of a video.
+    private static func withSound<Result: Sendable>(of url: URL, longest: Double, use: (URL, Double) throws -> Result) async throws -> Result {
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
 
-        let name = url.deletingPathExtension().lastPathComponent
-        let type = UTType(filenameExtension: url.pathExtension)
-        let isMovie = type?.conforms(to: .movie) ?? false
-        // An audio file is copied as it is. From a video only the sound is taken.
+        let isMovie = UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) ?? false
         if !isMovie, let length = duration(of: url), opens(url) {
             guard length <= longest else { throw Failure.tooLong }
-            let new = try store.prepare(name: name, origin: .imported, fileExtension: url.pathExtension.lowercased())
-            return try finish(new.take, in: store) {
-                try FileManager.default.copyItem(at: url, to: new.audio)
-                return length
-            }
+            return try use(url, length)
         }
         let asset = AVURLAsset(url: url)
         guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
               let source = try? await track.load(.formatDescriptions).first?.audioStreamBasicDescription,
               let length = try? await asset.load(.duration).seconds, length > 0 else { throw Failure.noSound }
         guard length <= longest else { throw Failure.tooLong }
-        let new = try store.prepare(name: name, origin: .imported, fileExtension: "wav")
-        return try finish(new.take, in: store) { try extract(track, of: asset, like: source, to: new.audio) }
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at: copy) }
+        return try use(copy, extract(track, of: asset, like: source, to: copy))
     }
 
     /// Writes the recording, then the document. Leaves nothing behind when either fails.

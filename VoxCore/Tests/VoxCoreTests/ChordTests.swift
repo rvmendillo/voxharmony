@@ -136,10 +136,11 @@ final class ChordTests: XCTestCase {
     /// E04-REQ-03 and 10, INV-6.
     func testChosenChordsStay() throws {
         var take = Take(name: "x", createdAt: Date(timeIntervalSince1970: 0), origin: .recorded, audioPath: "a.wav")
+        take.duration = 20
         let notes = Song.mary.heard()
         var heard = Analysis(version: 1, trace: PitchTrace(step: 0.01, midi: [], clarity: [], level: []), tuning: 0, notes: notes, hasSeveralVoices: false,
                              keys: [KeyCandidate(key: c, confidence: 0.9)], beats: BeatFinder.grid(notes, duration: 20))
-        let song = [ChordSpan(start: 0, end: 20, chord: Chord(5), confidence: 0.8)]
+        let song = SongReading(name: "Band", chords: [ChordSpan(start: 0, end: 20, chord: Chord(5), confidence: 0.8)], beats: nil, place: .init(offset: 0, confidence: 1))
         var choice = ChordChoice()
         choice.put(Chord(2, .minor7), from: 1, to: 2, in: .melody)
         choice.put(Chord(10), from: 3, to: 4, in: .song)
@@ -186,6 +187,21 @@ final class ChordTests: XCTestCase {
         XCTAssertEqual(out.index(at: 0.5), 0); XCTAssertEqual(out.index(at: 1), 1); XCTAssertEqual(out.index(at: 3.9), 2)
         XCTAssertNil(out.index(at: 4)); XCTAssertNil(out.index(at: -1))
         XCTAssertEqual(out.chord(from: 0.8, to: 1.6), Chord(5), "the one that sounds longest"); XCTAssertNil(out.chord(from: 5, to: 6))
+    }
+
+    func testNeighboursWithTheSameChordAreShownAsOne() {
+        func span(_ start: Double, _ chord: Chord?, _ confidence: Double = 0.8) -> ChordSpan { ChordSpan(start: start, end: start + 1, chord: chord, confidence: confidence) }
+        let row = [span(0, Chord(0)), span(1, Chord(0)), span(2, Chord(0), 0.3), span(3, Chord(7)), span(4, Chord(7), 1), span(5, nil)]
+        let runs = row.runs(chosen: [span(4, Chord(7), 1)])
+        XCTAssertEqual(runs.map(\.spans), [0..<2, 2..<3, 3..<4, 4..<5, 5..<6])
+        XCTAssertEqual(runs.map(\.isSure), [true, false, true, true, true]); XCTAssertEqual(runs.map(\.isChosen), [false, false, false, true, false])
+        XCTAssertEqual(runs[0].end, 2); XCTAssertNil(runs[4].chord)
+        XCTAssertEqual([ChordSpan]().runs(chosen: []), [])
+    }
+
+    func testAChoiceFromAnOlderBuildOpens() throws {
+        let old = try JSONDecoder().decode(ChordChoice.self, from: Data(#"{"progression":1}"#.utf8))
+        XCTAssertEqual(old.progression, 1); XCTAssertTrue(old.isFollowed); XCTAssertEqual(old.nudge, 0); XCTAssertNil(old.source)
     }
 
     func testNamesAreSpelledInTheKey() {

@@ -14,7 +14,16 @@ enum Listening {
         async let trace = PitchTracker.trace(x)
         async let events = modelNotes(x, model)
         let notes = await events
-        return Result(analysis: Listener.listen(to: x, trace: await trace, events: notes ?? []), isWorthKeeping: notes != nil)
+        var heard = Listener.listen(to: x, trace: await trace, events: notes ?? [])
+        // For chords the model hears every note of the take.
+        if heard.hasSeveralVoices { heard.readChords(in: x, strengths: try? model().strengths(in: x)) }
+        return Result(analysis: heard, isWorthKeeping: notes != nil)
+    }
+
+    /// Reads the chords and the beat of a song and finds the take in it.
+    static func read(_ song: AudioSamples, name: String, for take: AudioSamples, notes: [SungNote]) -> SongReading {
+        let x = Listener.analysisSound(song)
+        return SongReading(name: name, song: x, strengths: try? NoteModel().strengths(in: x), take: Listener.analysisSound(take), notes: notes)
     }
 
     /// Without the model the melody is still found; only the warning about several voices is lost. For that, twenty seconds
@@ -45,8 +54,16 @@ struct NoteModel {
     /// `x` is what `Listener.analysisSound` returns. With fewer windows than the sound has, the model hears samples of it
     /// from everywhere, and the times of the notes mean nothing.
     func notes(in x: [Float], mostWindows: Int = .max) throws -> [BasicPitch.NoteEvent] {
+        let (note, onset) = try hear(x, mostWindows)
+        return BasicPitch.notes(note: note, onset: onset, frameCount: note.count / BasicPitch.noteBins)
+    }
+
+    /// How strongly each note sounds in every frame.
+    func strengths(in x: [Float]) throws -> [Float] { try hear(x, .max).notes }
+
+    private func hear(_ x: [Float], _ mostWindows: Int) throws -> (notes: [Float], onsets: [Float]) {
         let loudest = x.reduce(Float(0)) { max($0, abs($1)) }
-        guard loudest > 0 else { return [] }
+        guard loudest > 0 else { return ([], []) }
         var notes: [[Float]] = [], onsets: [[Float]] = []
         let windows = BasicPitch.windows(x, most: mostWindows), hasAll = windows.count == BasicPitch.windowCount(x.count)
         for window in windows {
@@ -61,8 +78,7 @@ struct NoteModel {
             onsets.append(MLShapedArray<Float>(converting: onset).scalars)
         }
         let length = hasAll ? x.count : windows.count * BasicPitch.hopSamples
-        let note = BasicPitch.unwrap(notes, bins: BasicPitch.noteBins, originalLength: length)
-        let onset = BasicPitch.unwrap(onsets, bins: BasicPitch.noteBins, originalLength: length)
-        return BasicPitch.notes(note: note, onset: onset, frameCount: note.count / BasicPitch.noteBins)
+        return (BasicPitch.unwrap(notes, bins: BasicPitch.noteBins, originalLength: length),
+                BasicPitch.unwrap(onsets, bins: BasicPitch.noteBins, originalLength: length))
     }
 }

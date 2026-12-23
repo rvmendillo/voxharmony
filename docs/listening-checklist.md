@@ -40,3 +40,21 @@ This is the most important part. Use headphones.
 - [ ] *Deep Voice* and *Bright Voice* still sound like a person.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
+
+## A cappella (0.8.0 and later)
+
+- [ ] Choose Full Acapella. Does the bass sound like a larger singer, and not like a machine? Which is the lowest note that still works?
+- [ ] Choose Barbershop and hold a long note. Do the four parts melt into one chord?
+- [ ] Choose Humming Choir. Can you understand your words better in front of it?
+- [ ] Turn on Ad-lib and tap Re-roll a few times. Does the line fit the song, and is it soft enough?
+- [ ] Turn on each beatbox. Does it sound like a mouth, and does it stay with you to the end?
+- [ ] Compare Acapella Triad, Choir Stack, Open Tides and Pentatonic Parallel with your four samples. Which is furthest from its sample?
+
+## Chords (0.8.0 and later)
+
+- [ ] Sing a song you know without accompaniment. One of the three progressions fits. Write down the song if none does.
+- [ ] Replace one chord. The harmony changes there and nowhere else.
+- [ ] Turn **Harmonies follow the chords** off and on. On sounds better, above all under long notes.
+- [ ] Pick a song that contains your singing, for example a mix from another app. It lines up by itself.
+- [ ] Sing along to a song and record only your voice. Pick the song: with **Play the song too**, both can be brought together.
+- [ ] Record yourself with a guitar or a piano. The chords are right most of the time, and so are the notes.

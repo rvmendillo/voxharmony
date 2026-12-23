@@ -47,7 +47,7 @@ after = [{ epic = 3, needs = "the harmony planner" }, { epic = 7, needs = "the f
 id = 5
 slug = "epic-styles"
 title = "Styles"
-description = "A singer chooses among ten styles, four of them learned from the owner's samples, and can add improvised jazz lines."
+description = "A singer chooses among thirteen styles, four of them learned from the owner's samples and three for whole a cappella groups, and can add improvised lines and a beatbox."
 covers = ["CAP-3", "CAP-7"]
 after = [{ epic = 4, needs = "the chord lane" }]
 

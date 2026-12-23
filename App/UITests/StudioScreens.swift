@@ -108,6 +108,28 @@ final class StudioScreens: ScreenTestCase {
         picture("export-share")
     }
 
+    /// E05: a whole group from one voice, with an improvised line and a beat.
+    func testAcapella() {
+        let app = open("-demo")
+        openDemo(app)
+        XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
+        let group = reach(app, app.buttons["style-full-acapella"].firstMatch)
+        group.tap()
+        XCTAssertTrue(group.isSelected)
+        picture("acapella")
+        let adLib = reach(app, app.switches["ad-lib"].firstMatch)
+        adLib.switches.firstMatch.exists ? adLib.switches.firstMatch.tap() : adLib.tap()
+        let roll = app.buttons["re-roll"].firstMatch
+        reach(app, roll).tap()
+        reach(app, app.buttons["beatbox"].firstMatch).tap()
+        app.buttons["Doo-Wop Swing"].firstMatch.tap()
+        XCTAssertEqual(value(app.buttons["beatbox"].firstMatch), "Doo-Wop Swing")
+        picture("extras")
+        XCTAssertTrue(reach(app, app.buttons["Mute Bass"].firstMatch).exists)
+        XCTAssertTrue(reach(app, app.buttons["Mute Beatbox"].firstMatch).isHittable)
+        picture("acapella-voices")
+    }
+
     /// Tune and effects are chosen by ear: a tap turns them on and starts the music.
     func testEffects() {
         let app = open("-demo")
@@ -147,5 +169,40 @@ final class StudioScreens: ScreenTestCase {
         openDemo(app)
         XCTAssertTrue(chip.waitForExistence(timeout: 60))
         XCTAssertEqual(value(chip), "Effects, 3 on", "the sound is still there after a restart")
+    }
+
+    /// E04: chords above the notes. One of them is replaced, another progression is chosen, and both choices stay.
+    func testChords() {
+        let app = open("-demo")
+        openDemo(app)
+        let first = app.buttons["chord-0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 60))
+        XCTAssertEqual(first.label, "C major")
+        picture("chord-lane")
+        first.tap()
+        let name = app.staticTexts["chord-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        picture("chord")
+        let minor = app.buttons["A minor"].firstMatch
+        reach(app, minor).tap()
+        XCTAssertEqual(name.label, "A minor")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertEqual(first.label, "A minor")
+        XCTAssertEqual(value(first), "your choice")
+        let chip = app.buttons["chords"]
+        XCTAssertEqual(value(chip), "Chords, Melody")
+        chip.tap()
+        let second = app.buttons["progression-1"]
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        second.tap()
+        XCTAssertTrue(second.isSelected)
+        picture("chords")
+        app.buttons["Song"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["pick-song"].waitForExistence(timeout: 10))
+        picture("chords-song")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        XCTAssertEqual(first.label, "A minor", "a chosen chord stays with another progression")
     }
 }

@@ -102,4 +102,82 @@ final class SoundChordTests: XCTestCase {
         XCTAssertEqual(guess.offset, 3, accuracy: 0.15)
         XCTAssertLessThan(guess.confidence, SongAligner.Place.sure)
     }
+
+    // MARK: A song for a take
+
+    /// The whole way: a song with the singer in it 2.5 seconds later gives the chords and the beats in the time of the take.
+    func testASongGivesItsChordsToTheTake() throws {
+        let voice = SyntheticVoice().sing(Array(Song.mary.sung().prefix(13))).audio.channels[0], beat = 60 / Song.mary.beatsPerMinute
+        let read = SongReading(name: "Band", song: song(voice, at: 2.5, seconds: 30), strengths: nil, take: analysisSound(voice), notes: Song.mary.heard())
+        XCTAssertEqual(read.place.offset, 2.5, accuracy: 0.02)
+        let chords = read.chords(duration: 8), truth = (0..<13).map { k in ChordSpan(start: Double(4 * k) * beat - 2.5, end: Double(4 * k + 4) * beat - 2.5, chord: Chord([0, 5, 7, 0][k % 4])) }
+        XCTAssertGreaterThanOrEqual(chords[0].start, 0); XCTAssertLessThanOrEqual(chords.last!.end, 8)
+        var right = 0
+        for t in stride(from: 0.2, to: 7.8, by: 0.1) where chords.chord(from: t, to: t + 0.01) == truth.chord(from: t, to: t + 0.01) { right += 1 }
+        XCTAssertGreaterThan(right, 64, "of 76")
+        let later = read.chords(nudge: 0.5, duration: 8)
+        XCTAssertEqual(try XCTUnwrap(later.first { $0.start > 0 }).start, try XCTUnwrap(chords.first { $0.start > 0.5 }).start - 0.5, accuracy: 1e-9)
+        let beats = try XCTUnwrap(read.beats(duration: 8))
+        XCTAssertEqual(beats.beatsPerMinute, Song.mary.beatsPerMinute, accuracy: 1.5)
+        XCTAssertLessThan(beats.beats[0], beat); XCTAssertGreaterThan(beats.beats.last!, 7)
+        XCTAssertEqual(try JSONDecoder().decode(SongReading.self, from: JSONEncoder().encode(read)), read)
+    }
+
+    func testBeatsAreFoundInStrums() throws {
+        for song in SoundChordTests.songs {
+            let beat = 60 / song.beatsPerMinute, guitar = SyntheticBand.guitar(song.chordSpans(), beat: beat)
+            let drum = SyntheticBand.drum(beat: beat, seconds: Double(guitar.count) / 44_100).suffix(from: 0)
+            let shifted = [Float](repeating: 0, count: Int((0.4 + song.pickup * beat).truncatingRemainder(dividingBy: beat) * 44_100)) + drum
+            let grid = try XCTUnwrap(SoundBeats.grid(analysisSound(sum([guitar, shifted]))), song.name)
+            let ratio = grid.beatsPerMinute / song.beatsPerMinute
+            XCTAssertTrue([0.5, 1, 2].contains { abs(ratio - $0) < 0.03 * $0 }, "\(song.name): \(grid.beatsPerMinute) for \(song.beatsPerMinute)")
+        }
+        XCTAssertNil(SoundBeats.grid([])); XCTAssertNil(SoundBeats.grid([Float](repeating: 0, count: 100_000)))
+    }
+
+    /// E04-REQ-12: a singer with a guitar. The chords are read, and the melody is still found.
+    func testATakeWithAGuitarHasItsOwnChords() {
+        var noteShares: [Double] = [], chordShares: [Double] = []
+        for song in SoundChordTests.songs {
+            let truth = song.chordSpans(), beat = 60 / song.beatsPerMinute, sung = SyntheticVoice().sing(song.sung())
+            let x = analysisSound(sum([SyntheticBand.guitar(truth, beat: beat, level: 0.05), sung.audio.channels[0]]))
+            var heard = Listener.listen(to: x, trace: PitchTracker.trace(x), events: [])
+            heard.readChords(in: x, strengths: nil)
+            XCTAssertNil(heard.chords, "one voice has none")
+            heard.hasSeveralVoices = true
+            heard.readChords(in: x, strengths: nil)
+            chordShares.append(right(heard.chords ?? [], truth))
+            var good = 0.0, all = 0.0
+            for t in stride(from: 0.5, to: sung.audio.duration - 0.2, by: 0.05) {
+                guard let i = sung.notes.lastIndex(where: { $0.start <= t && t < $0.end }) else { continue }
+                all += 1
+                if let j = heard.notes.index(at: t), heard.notes[j].midi == Int(sung.notes[i].midi.rounded()) { good += 1 }
+            }
+            noteShares.append(good / all)
+        }
+        func text(_ v: [Double]) -> String { v.map { String(format: "%.0f %%", 100 * $0) }.joined(separator: ", ") }
+        print("Melody with a guitar behind it: \(text(noteShares)); its chords: \(text(chordShares))")
+        XCTAssertGreaterThan(noteShares.reduce(0, +) / Double(noteShares.count), 0.85)
+        XCTAssertGreaterThan(chordShares.reduce(0, +) / Double(chordShares.count), 0.8)
+    }
+
+    /// E04-REQ-11: the guide is heard in the preview and only there.
+    func testTheGuidePlaysOnlyInThePreview() {
+        let lead = AudioSamples(sampleRate: 44_100, channels: [sine(220, level: 0.2, count: 44_100)]), mixer = Mixer(lead: lead), controls = MixControls([.init(level: 1)])
+        let song = GuideSound.Song(sine(880, level: 0.5, count: 66_150, rate: 22_050)), guide = GuideSound(mixer.copy(), song: song, offset: 1)
+        func pull(_ sound: any PlayableSound, from: Int, _ count: Int) -> [Float] {
+            var l = [Float](repeating: 0, count: count), r = l
+            l.withUnsafeMutableBufferPointer { l in r.withUnsafeMutableBufferPointer { r in sound.render(from: from, count: count, controls: controls, left: l.baseAddress!, right: r.baseAddress!) } }
+            return l
+        }
+        let alone = pull(mixer.copy(), from: 0, 8_820), together = pull(guide, from: 0, 8_820), theirs = sine(880, level: 0.5, count: 60_000)
+        let expected = alone.indices.map { 0.55 * alone[$0] + 0.45 * theirs[$0 + 44_100] }
+        XCTAssertLessThan(largestGap(together, expected), 0.01, "the song starts a second in")
+        var exported: [Float] = []
+        mixer.render(controls) { exported += $0.channels[0] }
+        XCTAssertEqual([Float](exported[..<8_820]), alone)
+        XCTAssertEqual(guide.end(controls), mixer.end(controls)); XCTAssertEqual(guide.frameCount, 44_100)
+        let before = GuideSound(mixer.copy(), song: song, offset: -0.5)
+        XCTAssertLessThan(largestGap(pull(before, from: 0, 4_410), alone.prefix(4_410).map { 0.55 * $0 }), 1e-6, "the song has not begun")
+    }
 }

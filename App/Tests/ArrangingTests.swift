@@ -107,6 +107,32 @@ final class ArrangingTests: XCTestCase {
         XCTAssertTrue(model.mixer === mixer)
     }
 
+    /// E05-REQ-11 and 15.
+    func testAnAcapellaGroupWithBeatboxAndAdLib() async throws {
+        var (model, take) = try await open()
+        take.styleID = "full-acapella"; take.beatbox = "easy-pop"; take.rollAdLib()
+        model.update(take)
+        XCTAssertFalse(model.controls.isAudible(1), "nothing of it sounds yet")
+        try await waitForVoices(model)
+        XCTAssertEqual(model.soundingStyle.voices.map(\.name), ["High", "Middle", "Low", "Bass", "Ad-lib", "Beatbox"])
+        let mixer = try XCTUnwrap(model.mixer)
+        XCTAssertEqual(mixer.channelCount, 7)
+        for channel in 1...6 { XCTAssertGreaterThan(mixer.stem(channel, model.controls).rms, 0.002, "\(channel)") }
+        let line = model.voices[4]
+        take.rollAdLib()
+        model.update(take)
+        try await waitForVoices(model)
+        XCTAssertNotEqual(model.voices[4], line)
+        // Without the ad-lib the beatbox keeps its own balance, also while the old voices still sound.
+        take.strips[6].isMuted = true
+        take.adLibSeed = nil
+        model.update(take)
+        XCTAssertTrue(model.isSinging)
+        XCTAssertFalse(model.controls.isAudible(6)); XCTAssertTrue(model.controls.isAudible(5))
+        try await waitForVoices(model)
+        XCTAssertFalse(model.controls.isAudible(5)); XCTAssertTrue(model.controls.isAudible(4))
+    }
+
     func testAStereoTakeKeepsItsSides() async throws {
         let sound = DemoTakes.solo(), one = sound.channels[0]
         let (model, _) = try await open(AudioSamples(sampleRate: sound.sampleRate, channels: [one, one.map { $0 * 0.5 }]))

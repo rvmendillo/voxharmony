@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.0
+
+A cappella and chords.
+
+- Ten more styles. Full Acapella gives you a whole group with a deep bass. Barbershop sings four parts, and Humming Choir hums behind your words.
+- Acapella Triad, Choir Stack, Open Tides and Pentatonic Parallel follow the harmonies of real recordings. Wide Halo, Jazz Color and Pop + Jazz are back.
+- Ad-lib: an improvised voice runs under your long notes. Re-roll until you like it.
+- Beatbox: four beats made with the mouth, on your own tempo.
+
+- Three chord progressions for your melody, with how sure the app is of each. Choose by ear.
+- The chords stand above your notes. Tap one to replace it, here or everywhere in a row. Your choice stays.
+- Harmonies follow the chords: where a voice would clash under a long note, it moves to the next note of the chord. You can turn this off.
+- Pick a song, and the app reads its chords and its beat and finds your singing in it. If it is not sure, play both and move them until they fit. The song never gets into your mix or your exports.
+- Sing with a guitar or a piano, and the chords come from your own recording.
+- Notes are found better when a guitar plays behind you.
+
 ## 0.7.0
 
 Tune and effects.

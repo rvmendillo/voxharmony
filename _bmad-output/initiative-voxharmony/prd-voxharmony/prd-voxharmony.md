@@ -180,9 +180,9 @@ Saved for this epic: "can you detect chords like suno from melody alone"; "its g
 
 ### E05: Styles
 
-Owns CAP-7 and completes CAP-3. A singer chooses among ten styles, four of them learned from the owner's samples, and can add improvised jazz lines. Done when each sample style reproduces the interval pattern measured in its sample. Needs chords from E04.
+Owns CAP-7 and completes CAP-3. A singer chooses among thirteen styles, four of them learned from the owner's samples and three for whole a cappella groups, and can add improvised lines and a beatbox. Done when each sample style reproduces the interval pattern measured in its sample. Needs chords from E04.
 
-Saved for this epic: "i want pop songs harmony but can also add jazz improvisation but take note of key and scale"; "use attached files for sample harmonies".
+Saved for this epic: "i want pop songs harmony but can also add jazz improvisation but take note of key and scale"; "use attached files for sample harmonies"; "implement all features first focusing on acapella".
 
 ### E07: Effects
 

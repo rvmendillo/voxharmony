@@ -5,6 +5,8 @@ import Foundation
 ///     <root>/Takes/<id>/take.json      the document
 ///     <root>/Takes/<id>/audio.<ext>    the recording
 ///     <root>/Takes/<id>/analysis.json  what was heard in it; made again when missing
+///     <root>/Takes/<id>/song.<ext>     a song that the singer picked for its chords
+///     <root>/Takes/<id>/song.json      what was read in that song
 ///     <root>/Vocal-*.m4a, Imported-*   recordings that version 0.3.0 left; used where they are
 ///
 /// Only `delete` ever removes a recording.
@@ -113,6 +115,44 @@ public struct TakeStore: Sendable {
     public func save(_ analysis: Analysis, of take: Take) throws {
         try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
         try Self.encoder.encode(analysis).write(to: folder(of: take).appendingPathComponent("analysis.json"), options: .atomic)
+    }
+
+    // MARK: The song for the chords
+
+    /// The file of the song, when there is one.
+    public func songURL(of take: Take) -> URL? {
+        (try? FileManager.default.contentsOfDirectory(at: folder(of: take), includingPropertiesForKeys: nil))?
+            .first { $0.deletingPathExtension().lastPathComponent == "song" && $0.pathExtension != "json" }
+    }
+
+    /// What was read in the song, unless an older build read it.
+    public func song(of take: Take) -> SongReading? {
+        guard let data = try? Data(contentsOf: folder(of: take).appendingPathComponent("song.json")),
+              let song = try? Self.decoder.decode(SongReading.self, from: data), song.version == SongReading.currentVersion else { return nil }
+        return song
+    }
+
+    public func save(_ song: SongReading, of take: Take) throws {
+        try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
+        try Self.encoder.encode(song).write(to: folder(of: take).appendingPathComponent("song.json"), options: .atomic)
+    }
+
+    /// Copies a song into the folder of the take. The one before it goes, as the singer has replaced it.
+    public func addSong(_ url: URL, to take: Take) throws -> URL {
+        try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
+        let ending = url.pathExtension.lowercased(), new = folder(of: take).appendingPathComponent("song-new.\(ending)")
+        try? FileManager.default.removeItem(at: new)
+        try FileManager.default.copyItem(at: url, to: new)
+        try removeSong(of: take)
+        let place = folder(of: take).appendingPathComponent("song.\(ending)")
+        try FileManager.default.moveItem(at: new, to: place)
+        return place
+    }
+
+    public func removeSong(of take: Take) throws {
+        if let old = songURL(of: take) { try FileManager.default.removeItem(at: old) }
+        let reading = folder(of: take).appendingPathComponent("song.json")
+        if FileManager.default.fileExists(atPath: reading.path) { try FileManager.default.removeItem(at: reading) }
     }
 
     /// True for a recording that version 0.3.0 left.

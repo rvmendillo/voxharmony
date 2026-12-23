@@ -138,4 +138,31 @@ final class TakeStoreTests: XCTestCase {
         let (take, _) = try store.prepare(name: "x", origin: .imported, fileExtension: "m4a")
         XCTAssertThrowsError(try store.save(take)) { XCTAssertEqual($0 as? TakeStore.Failure, .missingRecording) }
     }
+
+    /// The song for the chords lives and goes with its take.
+    func testASongStaysWithItsTake() throws {
+        let store = try TakeStore(root: root), (take, audio) = try store.prepare(name: "x", origin: .recorded, fileExtension: "wav")
+        try Data([1]).write(to: audio)
+        try store.save(take)
+        let file = root.appendingPathComponent("Our Song.M4A")
+        try Data([2, 3]).write(to: file)
+        XCTAssertNil(store.songURL(of: take)); XCTAssertNil(store.song(of: take))
+        let copy = try store.addSong(file, to: take)
+        XCTAssertEqual(copy.lastPathComponent, "song.m4a"); XCTAssertEqual(store.songURL(of: take)?.lastPathComponent, "song.m4a")
+        var reading = SongReading(name: "Our Song", chords: [ChordSpan(start: 0, end: 2, chord: Chord(5), confidence: 0.5)], beats: nil, place: .init(offset: 1.5, confidence: 0.9))
+        try store.save(reading, of: take)
+        XCTAssertEqual(store.song(of: take), reading)
+        XCTAssertEqual(store.load().map(\.id), [take.id], "the song is not taken for a recording")
+        reading.version = 0
+        try store.save(reading, of: take)
+        XCTAssertNil(store.song(of: take), "read by an older build")
+        let other = root.appendingPathComponent("other.wav")
+        try Data([4]).write(to: other)
+        _ = try store.addSong(other, to: take)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.folder(of: take).path).filter { $0.hasPrefix("song") }, ["song.wav"])
+        XCTAssertThrowsError(try store.addSong(root.appendingPathComponent("gone.mp3"), to: take))
+        XCTAssertEqual(store.songURL(of: take)?.lastPathComponent, "song.wav", "a failed copy leaves the old song")
+        try store.removeSong(of: take); try store.removeSong(of: take)
+        XCTAssertNil(store.songURL(of: take)); XCTAssertTrue(FileManager.default.fileExists(atPath: audio.path))
+    }
 }

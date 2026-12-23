@@ -3,8 +3,10 @@ import VoxCore
 
 /// One take, open for listening and arranging.
 struct StudioView: View {
-    private enum Sheet: Identifiable {
-        case key, tempo, effects, export
+    private enum Sheet: Hashable, Identifiable {
+        case key, tempo, chords, effects, export
+        /// One chord, at the moment that was tapped.
+        case chord(Double)
         var id: Self { self }
     }
 
@@ -15,7 +17,9 @@ struct StudioView: View {
     @State private var sheet: Sheet?
 
     private var key: Key? { take.key(model.analysis) }
-    private var beats: BeatGrid? { take.beats(model.analysis) }
+    private var beats: BeatGrid? { model.beats(take) }
+    private var chords: [ChordSpan] { model.chords.chords(take.chordChoice) }
+    private var runs: [ChordRun] { chords.runs(chosen: take.chordChoice?.edits(model.chords.source(take.chordChoice)) ?? []) }
 
     var body: some View {
         @Bindable var player = model.player
@@ -63,7 +67,7 @@ struct StudioView: View {
         return layout {
             VStack(spacing: 12) {
                 NoteView(player: model.player, waveform: model.waveform, analysis: model.analysis, key: key, beats: beats,
-                         style: model.soundingStyle, voices: model.voices, leadLine: model.leadLine, window: $window)
+                         style: model.soundingStyle, voices: model.voices, leadLine: model.leadLine, chords: runs, chooseChord: { sheet = .chord($0) }, window: $window)
                     .frame(minHeight: 120, maxHeight: isWide ? 460 : max(150, size.height * 0.4))
                 TransportBar(player: model.player, notes: model.analysis?.notes ?? [], key: key)
             }
@@ -95,6 +99,7 @@ struct StudioView: View {
                         // The music starts at once, and the voices join it when they are ready.
                         model.player.play()
                     }
+                    ExtrasControl(take: take, hasBeat: beats != nil, player: model.player) { sheet = .tempo }
                 }
                 Text("Voices").font(.headline).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 VoiceStrips(style: take.style, strips: analysis.hasMelody ? take.strips : [take.strips[0]]) { i, isDone, edit in
@@ -115,6 +120,14 @@ struct StudioView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func changeChords(_ edit: (inout ChordChoice) -> Void) {
+        library.change(take.id) { take in
+            var choice = take.chordChoice ?? ChordChoice()
+            edit(&choice)
+            take.chordChoice = choice
+        }
+    }
+
     private func chips(_ analysis: Analysis) -> some View {
         let best = analysis.keys.first
         return FlowLayout(spacing: 8) {
@@ -125,6 +138,10 @@ struct StudioView: View {
                     .accessibilityIdentifier("key")
                 Chip(label: "Tempo", symbol: "metronome", title: Wording.beat(beats), isChosen: take.chosenBeat != nil) { sheet = .tempo }
                     .accessibilityIdentifier("tempo")
+            }
+            if analysis.hasMelody {
+                Chip(label: "Chords", symbol: "pianokeys", title: "Chords", detail: Wording.name(model.chords.source(take.chordChoice))) { sheet = .chords }
+                    .accessibilityIdentifier("chords")
             }
             Chip(label: "Effects", symbol: "wand.and.rays", title: "Effects", detail: Wording.effects(take)) { sheet = .effects }
                 .accessibilityIdentifier("effects")
@@ -137,6 +154,16 @@ struct StudioView: View {
         case .key:
             KeySheet(candidates: model.analysis?.keys ?? [], inUse: key, isChosen: take.chosenKey != nil) { key in
                 library.change(take.id) { $0.chosenKey = key }
+            }
+        case .chords:
+            ChordsSheet(take: take, key: key, model: model, change: changeChords)
+        case .chord(let time):
+            ChordEditor(time: time, chords: chords, runs: runs, options: model.chords.options(at: time, take.chordChoice, key: key), key: key) { chord, start, end in
+                let source = model.chords.source(take.chordChoice)
+                changeChords { $0.put(chord, from: start, to: end, in: source) }
+                // The new chord is heard at once, from just before it.
+                model.player.seek(to: max(0, start - 0.4))
+                model.player.play()
             }
         case .effects:
             EffectsSheet(take: take, key: key, hasMelody: model.analysis?.hasMelody == true, isSinging: model.isSinging, player: model.player) { isDone, edit in

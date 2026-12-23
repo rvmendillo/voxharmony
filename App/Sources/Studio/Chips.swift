@@ -46,6 +46,16 @@ enum Wording {
         return milliseconds == 0 ? "At once" : "\(milliseconds) ms"
     }
 
+    static func seconds(_ seconds: Double) -> String { seconds.formatted(.number.precision(.fractionLength(2))) + " s" }
+
+    static func name(_ source: ChordSource) -> String {
+        switch source {
+        case .melody: "Melody"
+        case .recording: "Recording"
+        case .song: "Song"
+        }
+    }
+
     /// The one effect that is on, or how many are.
     static func effects(_ take: Take) -> String {
         var names = [take.leadEffect?.preset?.name, take.harmonyEffect?.preset?.name].compactMap(\.self)

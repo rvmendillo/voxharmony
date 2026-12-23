@@ -21,8 +21,10 @@ struct KeySheet: View {
                 }
                 ForEach(Key.Mode.allCases, id: \.self) { mode in
                     Section(mode == .major ? "Major" : "Minor") {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], spacing: 8) {
-                            ForEach(Key.all.filter { $0.mode == mode }, id: \.self, content: cell)
+                        LazyVGrid(columns: ChoiceCell.columns, spacing: 8) {
+                            ForEach(Key.all.filter { $0.mode == mode }, id: \.self) { key in
+                                ChoiceCell(name: key.shortName, spokenName: key.name, isSelected: key == inUse) { choose(key) }
+                            }
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
@@ -53,19 +55,5 @@ struct KeySheet: View {
         }
         .listRowBackground(Theme.raised)
         .accessibilityAddTraits(key == inUse ? .isSelected : [])
-    }
-
-    private func cell(_ key: Key) -> some View {
-        let isInUse = key == inUse, shape = RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-        return Button { choose(key) } label: {
-            Text(key.shortName)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(isInUse ? Color.white : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isInUse ? Theme.button : Theme.raised, in: shape)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(key.name)
-        .accessibilityAddTraits(isInUse ? .isSelected : [])
     }
 }

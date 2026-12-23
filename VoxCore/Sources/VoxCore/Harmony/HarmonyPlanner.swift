@@ -27,18 +27,39 @@ public enum HarmonyPlanner {
 
     /// One line of notes for each voice of the style. Under a held note of the chord, a voice that clashes with the chord
     /// goes on to its next note (E04-REQ-05).
-    public static func plan(_ notes: [SungNote], style: Style, key: Key, chords: [ChordSpan] = []) -> [[PlannedNote]] {
-        let below = chords.isEmpty ? [] : notes.map { chords.chord(from: $0.start, to: $0.end) }, isSignature = signature(notes, key)
+    ///
+    /// `beat` is the length of a beat in seconds, and `seed` chooses the improvised line.
+    public static func plan(_ notes: [SungNote], style: Style, key: Key, chords: [ChordSpan] = [], beat: Double = 0.55, seed: UInt64 = 0) -> [[PlannedNote]] {
+        let below = notes.map { chords.isEmpty ? nil : chords.chord(from: $0.start, to: $0.end) }, isSignature = signature(notes, key)
+        // Voices that stand in a chord need one under every note.
+        let all = zip(notes, below).map { note, chord in chord ?? ChordVoicing.usual(for: note.midi, key) }
+        var jazz: [Int]?
         return style.voices.map { voice in
-            let targets = notes.indices.map { i -> Int in
-                let usual = target(notes, i, voice.rule, key)
-                guard !below.isEmpty, let chord = below[i], !isSignature[i], notes[i].duration >= held else { return usual }
-                return fitted(usual, to: chord, lead: notes[i].midi, voice.rule)
+            let targets: [Int]
+            switch voice.rule {
+            case .percussion:
+                return []
+            case .bass:
+                targets = ChordVoicing.bass(notes, key: key, chords: all, isSignature: isSignature)
+            case .improvised:
+                return withinRange(AdLib.line(notes, key: key, chords: all, beat: beat, seed: seed))
+            case .chord(let root, let third, let fifth):
+                targets = ChordVoicing.targets(notes, (root, third, fifth), key: key, chords: all, isSignature: isSignature)
+            case .jazz(let side):
+                targets = JazzVoice.targets(notes, side: side, key: key, chords: all, other: jazz)
+                jazz = targets
+            case .scale, .pentatonic, .octaves:
+                targets = notes.indices.map { i in
+                    let usual = target(notes, i, voice.rule, key)
+                    guard let chord = below[i], !isSignature[i], notes[i].duration >= held else { return usual }
+                    return fitted(usual, to: chord, lead: notes[i].midi, voice.rule)
+                }
             }
-            let line = zip(notes, targets).map { PlannedNote(start: $0.start, end: $0.end, lead: $0.midi, target: $1) }
-            return withinRange(line)
+            return withinRange(zip(notes, targets).map { PlannedNote(start: $0.start, end: $0.end, lead: $0.midi, target: $1) })
         }
     }
+
+    private static func endsPhrase(_ notes: [SungNote], _ i: Int) -> Bool { i + 1 == notes.count || notes[i + 1].start - notes[i].end > 0.35 }
 
     /// The notes of every "mi, re, do". Their answer is always the same, whatever the chords are (INV-7).
     private static func signature(_ notes: [SungNote], _ key: Key) -> [Bool] {
@@ -56,9 +77,9 @@ public enum HarmonyPlanner {
     private static func fitted(_ target: Int, to chord: Chord, lead: Int, _ rule: VoiceRule) -> Int {
         guard chord.contains(lead), !chord.contains(target) else { return target }
         switch rule {
-        case .octaves: return target
         case .pentatonic where !chord.contains(target - 1) && !chord.contains(target + 1): return target
         case .scale, .pentatonic: break
+        default: return target
         }
         let step = target > lead ? 1 : -1
         return (1...12).lazy.map { target + step * $0 }.first { chord.contains($0) } ?? target
@@ -68,13 +89,14 @@ public enum HarmonyPlanner {
         let midi = notes[i].midi
         switch rule {
         case .octaves(let n): return midi + 12 * n
-        case .pentatonic(let n): return pentatonic(midi, n, key)
+        case .pentatonic(let n, let ending): return pentatonic(midi, endsPhrase(notes, i) ? ending ?? n : n, key)
         case .scale(let n):
             if let note = key.note(n, stepsFrom: midi) { return note }
             // A note outside the scale leans on a neighbour. It moves in parallel with it, which keeps the colour of the interval.
             let neighbours = [i + 1, i - 1].filter { notes.indices.contains($0) && abs(notes[$0].midi - midi) <= 2 }
             for j in neighbours { if let note = key.note(n, stepsFrom: notes[j].midi) { return midi + note - notes[j].midi } }
             return consonance(from: midi, near: 12.0 / 7 * Double(n)) { key.contains($0) }
+        case .chord, .jazz, .improvised, .bass, .percussion: return midi
         }
     }
 

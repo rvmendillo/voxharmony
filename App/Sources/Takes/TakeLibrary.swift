@@ -9,6 +9,7 @@ struct Problem: Equatable {
 
     static let noSound = Problem(title: "Nothing imported", message: "That file has no sound VoxHarmony can read.")
     static let tooLong = Problem(title: "Nothing imported", message: "VoxHarmony works with takes of up to 10 minutes. Import a shorter part.")
+    static let songTooLong = Problem(title: "Song not read", message: "A song can be up to 10 minutes long.")
     static let notCopied = Problem(title: "Nothing imported", message: "The sound could not be copied. Check the space on this device.")
     static let notSaved = Problem(title: "Not saved", message: "The change could not be saved. Check the space on this device.")
     static let notDeleted = Problem(title: "Not deleted", message: "The take could not be deleted. Try again.")
@@ -136,6 +137,26 @@ final class TakeLibrary {
             if !takes.contains(where: { $0.id == take.id }) { try? store.delete(take) }
         }
         return heard.analysis
+    }
+
+    /// Copies a song to a take, and reads its chords and where the take lies in it.
+    func addSong(_ url: URL, to take: Take, audio: AudioSamples, notes: [SungNote]) async -> SongReading? {
+        let store = store, name = url.deletingPathExtension().lastPathComponent
+        do {
+            return try await Task.detached(priority: .userInitiated) {
+                let file = try await AudioImporter.importSong(url, to: take, in: store)
+                let read = Listening.read(try AudioImporter.read(file), name: name, for: audio, notes: notes)
+                try store.save(read, of: take)
+                return read
+            }.value
+        } catch AudioImporter.Failure.tooLong {
+            problem = .songTooLong
+        } catch AudioImporter.Failure.noSound {
+            problem = .noSound
+        } catch {
+            problem = .notCopied
+        }
+        return nil
     }
 
     /// Reads the length of a take that 0.3.0 left or that was recovered.

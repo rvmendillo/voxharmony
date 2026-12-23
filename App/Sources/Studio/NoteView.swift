@@ -13,6 +13,8 @@ struct NoteView: View {
     let style: Style
     let voices: [[PlannedNote]]
     let leadLine: TuneLine
+    let chords: [ChordRun]
+    let chooseChord: (Double) -> Void
     @Binding var window: TimeWindow
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,17 +28,26 @@ struct NoteView: View {
 
     var body: some View {
         GeometryReader { area in
-            NoteCanvas(window: window, waveform: waveform, notes: notes, syllables: key.map { Solfege.syllables(notes, in: $0) } ?? [],
-                       voices: voices, symbols: style.voices.map(\.symbol), trace: analysis?.trace, leadLine: leadLine, tuning: analysis?.tuning ?? 0,
-                       beats: beats, doClass: key?.doClass, position: player.position)
-                .contentShape(Rectangle())
-                .onTapGesture { place in
-                    isFollowing = true
-                    player.seek(to: window.time(place.x))
-                }
-                .gesture(scroll.simultaneously(with: zoom))
-                .onChange(of: isTouched) { _, isTouched in if !isTouched { dragged = 0; pinched = 1 } }
-                .onChange(of: area.size.width, initial: true) { _, width in window.fit(width: width, duration: waveform.duration) }
+            VStack(spacing: 0) {
+                if !chords.isEmpty { ChordLane(runs: chords, key: key, window: window, choose: chooseChord) }
+                NoteCanvas(window: window, waveform: waveform, notes: notes, syllables: key.map { Solfege.syllables(notes, in: $0) } ?? [],
+                           voices: voices, symbols: style.voices.map(\.symbol), trace: analysis?.trace, leadLine: leadLine, tuning: analysis?.tuning ?? 0,
+                           beats: beats, doClass: key?.doClass, position: player.position)
+                    .contentShape(Rectangle())
+                    .onTapGesture { place in
+                        isFollowing = true
+                        player.seek(to: window.time(place.x))
+                    }
+                    .accessibilityElement()
+                    .accessibilityLabel("Notes")
+                    .accessibilityValue(spokenNote)
+                    .accessibilityHint(notes.isEmpty ? "" : "Swipe up or down to move note by note.")
+                    .accessibilityAdjustableAction(step)
+                    .accessibilityIdentifier("notes")
+            }
+            .gesture(scroll.simultaneously(with: zoom))
+            .onChange(of: isTouched) { _, isTouched in if !isTouched { dragged = 0; pinched = 1 } }
+            .onChange(of: area.size.width, initial: true) { _, width in window.fit(width: width, duration: waveform.duration) }
         }
         .background(Theme.raised)
         .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
@@ -44,12 +55,6 @@ struct NoteView: View {
             if player.isPlaying { if isFollowing { window.follow(now, byPage: reduceMotion) } } else { window.show(now) }
         }
         .onChange(of: player.isPlaying) { _, isPlaying in if isPlaying { isFollowing = true } }
-        .accessibilityElement()
-        .accessibilityLabel("Notes")
-        .accessibilityValue(spokenNote)
-        .accessibilityHint(notes.isEmpty ? "" : "Swipe up or down to move note by note.")
-        .accessibilityAdjustableAction(step)
-        .accessibilityIdentifier("notes")
     }
 
     private var scroll: some Gesture {

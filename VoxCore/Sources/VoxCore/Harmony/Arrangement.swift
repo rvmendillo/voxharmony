@@ -5,6 +5,10 @@ import Foundation
 public struct Arrangement: Equatable, Sendable {
     /// The notes of each harmony voice.
     public let plan: [[PlannedNote]]
+    /// The voices that sing them.
+    let parts: [Voice]
+    /// The beat made with the mouth, and the beats it follows.
+    public let beatbox: Beatbox?
     public let key: Key
     public let seed: UInt64
     public let looseness: Double
@@ -15,7 +19,7 @@ public struct Arrangement: Equatable, Sendable {
     public let harmonyFormant: Double
 
     /// Nil when the take has no melody, or when nothing has to be sung.
-    public init?(_ take: Take, _ analysis: Analysis?, chords: [ChordSpan] = []) {
+    public init?(_ take: Take, _ analysis: Analysis?, chords: [ChordSpan] = [], beats: BeatGrid? = nil) {
         guard let analysis, analysis.hasMelody, let key = take.key(analysis) else { return nil }
         self.key = key; seed = take.seedInUse; looseness = take.loosenessInUse
         tune = take.tuneInUse
@@ -25,7 +29,12 @@ public struct Arrangement: Equatable, Sendable {
         harmonyFormant = take.harmonyEffect?.formant ?? 1
         // With Tune on, the harmonies are planned for the notes that the lead is moved to.
         let notes = harmonyTune.isOff ? analysis.notes : Tuner.corrected(analysis.notes, key: key)
-        plan = HarmonyPlanner.plan(notes, style: take.style, key: key, chords: chords)
+        let grid = beats ?? take.beats(analysis)
+        parts = take.style.voices
+        // Whoever asks for a beatbox in free singing gets the best guess.
+        let pulse = grid ?? analysis.beats
+        beatbox = take.beatbox.flatMap { id in pulse.flatMap { Beatbox(id: id, beats: $0) } }
+        plan = HarmonyPlanner.plan(notes, style: take.style, key: key, chords: chords, beat: 60 / (grid?.beatsPerMinute ?? 110), seed: take.adLibSeed ?? 0)
         guard changesLead || !plan.isEmpty else { return nil }
     }
 
@@ -50,8 +59,12 @@ public struct Arrangement: Equatable, Sendable {
             lead = VoiceRenderer.lead(with: shifter, tune: line(tune), formant: leadFormant, stop: stop)
             if lead == nil { return nil }
         }
-        guard let stems = VoiceRenderer.stems(plan, with: shifter, seed: seed, looseness: looseness, tune: line(harmonyTune), formant: harmonyFormant, stop: stop)
+        guard var stems = VoiceRenderer.stems(plan, parts: parts, with: shifter, seed: seed, looseness: looseness, tune: line(harmonyTune), formant: harmonyFormant, stop: stop)
         else { return nil }
+        if let i = parts.firstIndex(where: { $0.rule == .percussion }), stems.indices.contains(i) {
+            stems[i] = beatbox?.sound(count: shifter.frameCount, sampleRate: shifter.sampleRate, loudness: Loudness.of(shifter.x, sampleRate: shifter.sampleRate), seed: seed)
+                ?? [Float](repeating: 0, count: shifter.frameCount)
+        }
         return Voices(lead: lead, stems: stems)
     }
 }

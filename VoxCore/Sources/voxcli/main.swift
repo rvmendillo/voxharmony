@@ -9,10 +9,11 @@ usage:
   voxcli info <in.wav>                  describe a WAV file
   voxcli listen <in.wav>                key, tempo and notes
   voxcli trace <in.wav>                 pitch over time: seconds, MIDI number or -1, clarity, level in dB
-  voxcli sing <in.wav> <out folder> [style=<id>] [looseness=<0…1>] [seed=<number>]
+  voxcli sing <in.wav> <out folder> [style=<id>] [looseness=<0…1>] [seed=<number>] [adlib=<seed>] [beatbox=<pattern>]
               [tune=<strength>,<seconds>] [lead=<effect>[,<amount>[,<size>]]] [harmony=<effect>[,<amount>[,<size>]]]
                                         write lead, voices and mix, with the planned notes as text
   voxcli effects <in.wav> <out folder>  write the lead alone, once with each effect
+beatbox patterns: \(Beatbox.all.map(\.id).joined(separator: ", "))
 styles: \(Style.all.map(\.id).joined(separator: ", "))
 effects: \(EffectPreset.all.map(\.id).joined(separator: ", "))
 """
@@ -49,6 +50,8 @@ func take(_ audio: AudioSamples, options: some Sequence<String>) -> Take {
         switch parts[0] {
         case "style": take.styleID = value
         case "looseness": take.looseness = Double(value)
+        case "adlib": take.adLibSeed = UInt64(value)
+        case "beatbox": take.beatbox = value
         case "seed": take.seed = UInt64(value)
         case "tune": take.tune = Tune(strength: (numbers.first ?? nil) ?? 1, speed: (numbers.count > 1 ? numbers[1] : nil) ?? 0)
         case "lead": take.leadEffect = effect()
@@ -61,7 +64,7 @@ func take(_ audio: AudioSamples, options: some Sequence<String>) -> Take {
 
 /// Sings an arrangement in the same way as the app.
 func sing(_ arrangement: Arrangement?, _ audio: AudioSamples, _ heard: Analysis) -> (mixer: Mixer, voices: Arrangement.Voices?) {
-    let voices = arrangement?.sing(heard, with: VoiceShifter(audio.mono(), sampleRate: audio.sampleRate, trace: heard.trace))
+    let voices = arrangement?.sing(heard, with: VoiceShifter(audio.voice(), sampleRate: audio.sampleRate, trace: heard.trace))
     let lead = voices?.lead.map { AudioSamples(sampleRate: audio.sampleRate, channels: [$0]) } ?? audio
     return (Mixer(lead: lead, voices: voices?.stems ?? []), voices)
 }

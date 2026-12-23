@@ -21,6 +21,19 @@ Tap a take to open it. The app listens to it, which takes a few seconds the firs
 
 The key button says which key your melody is probably in and how sure the app is. Tap it to choose another. Harmonies and solfège follow the key, so it is worth a look when something sounds odd. A lock shows that you chose it yourself.
 
+### Chords
+
+The chords stand above the notes. A dotted outline means that the app is guessing.
+
+- **Tap a chord** to replace it: with one of the likeliest here, a chord of the key, or any other. *Only here* changes this place, *All in a row* every neighbour with the same chord.
+- **Chords** shows where they come from:
+  - *Melody*: three progressions that suit your singing. A melody alone allows several chords, so listen and choose.
+  - *Recording*: the chords that the app heard in your take, when you sing with a guitar or a piano.
+  - *Song*: pick a song from Files. The app reads its chords and finds your singing in it. If it is not sure, turn on **Play the song too** and move the song until both fit. The song is never part of your mix or your exports.
+- **Harmonies follow the chords** moves a voice to the next note of the chord where it would clash under a long note. Mi, re, do keeps its answer over any chord.
+
+Every source keeps its own changes.
+
 ### Tempo
 
 The tempo button shows beats per minute, or **Free** when your singing has no steady beat. Tap it to change the count:
@@ -38,9 +51,23 @@ A style says which harmony voices sing with you. Tap one to hear it. The music g
 | Pop + Pentatonic | A third above, and an open, warm voice below. Mi, re, do gets sol, fa, mi above and do, la, sol below |
 | Pop Solfège | Thirds above and below |
 | Pentatonic Stack | Voices from the five-note scale on both sides, wide and folky |
+| Full Acapella | A whole group: high, middle, low and a deep bass |
+| Barbershop | Four parts close together, with you as the lead |
+| Humming Choir | Closed lips behind your words |
+| Acapella Triad | Two voices that complete a close chord under yours |
+| Choir Stack | A full chord around you, with octaves |
+| Open Tides | Wide fourths and fifths, calm and open |
+| Pentatonic Parallel | Two voices below that move with you, like a folk choir |
+| Wide Halo | Harmony with soft octaves around it |
+| Jazz Color | Sevenths and ninths of every chord |
+| Pop + Jazz | A pop third above, jazz around it |
 | Just you | The melody alone |
 
 All voices are your own voice, sung at other pitches. The note view shows them in their own colours.
+
+**Ad-lib** adds a voice that improvises under your long notes. **Re-roll** sings another line.
+
+**Beatbox** adds a beat made with the mouth, which the app makes itself. It follows your tempo. When you sing freely, set a tempo or tap one.
 
 ### Voices
 
@@ -69,7 +96,7 @@ Open the share menu and choose **Export**:
 
 ## When something is wrong
 
-- *"This take already has several voices."* Harmonies are made from one voice. Record or import the melody alone for the best result.
+- *"This take already has several voices."* Harmonies are made from one voice, so an instrument in the recording is shifted with it. Record or import the melody alone for the best result. The chords of such a take are still useful.
 - *"No steady melody found."* The recording is too quiet or too noisy, or nobody sings in it.
 
 ## Your privacy
