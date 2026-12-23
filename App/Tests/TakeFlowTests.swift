@@ -145,7 +145,8 @@ final class TakeFlowTests: XCTestCase {
         let both = AVMutableComposition()
         for (file, type) in [(silent, AVMediaType.video), (m4a, .audio)] {
             let asset = AVURLAsset(url: file)
-            let track = try XCTUnwrap(try await asset.loadTracks(withMediaType: type).first)
+            let tracks = try await asset.loadTracks(withMediaType: type)
+            let track = try XCTUnwrap(tracks.first)
             let range = try await track.load(.timeRange)
             try both.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(range, of: track, at: .zero)
         }
