@@ -10,7 +10,7 @@ sources:
 companions:
   - _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md
   - _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md
-after: ["epic-styles"]
+after: ["epic-styles", "epic-effects", "epic-studio-handoff"]
 refined: true
 risk: low
 ---
@@ -67,4 +67,4 @@ A singer uses every feature on any supported iPhone or iPad, with or without sig
 ## Notes
 
 - Decision: 2026-12-23. No separate epic PRD: the PRD, the UX system and the architecture settle this epic, at personal stakes.
-- Decision: 2026-12-23. Stories run in order; each touches the same screens and the same core as the one before.
+- Decision: 2026-12-23. Stories run in order, across epics too; each touches the same screens and the same core as the one before.

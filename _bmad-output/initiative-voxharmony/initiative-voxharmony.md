@@ -28,7 +28,7 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | OKR-1 | Vowel colour kept: largest move of the first two formants, −12 to +12 semitones | 15 to 54 % | 10 % | 8 % | 4 % | Core test on synthetic vowels, repeated with Praat | epic-your-voice-in-harmony |
 | OKR-2 | In time: delay behind the lead with humanising off | not compensated | 2 ms | 1 ms | 0.2 ms | Core test by cross-correlation | epic-your-voice-in-harmony |
-| OKR-3 | In tune: distance from the planned pitch | one step per 46 ms | 10 cents | 5 cents | 2 cents | Core test with a separate pitch reader | epic-your-voice-in-harmony |
+| OKR-3 | In tune: distance from the planned pitch | one step per 46 ms | 10 cents | 5 cents | 2 cents | Core test with a separate pitch reader | epic-your-voice-in-harmony, epic-effects |
 | OKR-4 | Melody read right: share of voiced frames within 20 cents | whole semitones only | 95 % | 98 % | 99.5 % | Core test on synthetic singing | epic-listening |
 | OKR-5 | Key read right: first choice on folk songs moved through 12 keys | not measured | 90 % | 95 % | 100 % | Core test on public-domain melodies | epic-listening |
 | OKR-6 | Useful chords: share of beats where the songbook chord is in one of the three proposals | not measured | 60 % | 75 % | 85 % | Core test on public-domain songs | epic-chords |
@@ -46,6 +46,8 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 | CAP-6 | Chords: find, show and edit chords from the melody or a song | epic-chords | OKR-6 |
 | CAP-7 | Jazz improvisation: add moving lines that respect key and chords | epic-styles | – |
 | CAP-8 | Ready for everyone: every screen on iPhone and iPad, accessible and documented | epic-release | – |
+| CAP-9 | Effects: tune the lead to the key and colour the voices | epic-effects | OKR-3 |
+| CAP-10 | Studio hand-off: open the work in other music programs | epic-studio-handoff | – |
 
 ## Invariants
 
@@ -58,6 +60,7 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 - **INV-7 — Signature rule:** The harmony planner shall answer mi–re–do with sol–fa–mi above and do–la–sol below in every major key.
 - **INV-8 — No clipping:** The mixer shall keep every output sample at or below −1 dBFS.
 - **INV-9 — No audio in the repository:** IF an audio file is tracked in the repository, THEN the repository check shall fail.
+- **INV-10 — Original kept:** The app shall leave every recording file as it was sung.
 
 ## Done when
 
@@ -68,7 +71,7 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 
 ## Boundaries
 
-- Non-goal: cloud processing, accounts, analytics, synthetic singers, live effects, correcting the lead.
+- Non-goal: cloud processing, accounts, analytics, synthetic singers, effects on a live microphone, a multitrack editor.
 - Non-goal: signing, TestFlight and the App Store.
 - Touch point: `Documents/VoxHarmony/` as 0.3.0 left it — read in place; owner: epic-studio-base.
 
@@ -84,6 +87,8 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 
 - Decision: 2026-12-23. The owner approved the scope, the epics and their order with the implementation plan. BMAD's checkpoints are taken by the builder within that scope, and each decision is recorded in this tree.
 - Decision: 2026-12-23. The split follows the PRD's epic map. E05 completes CAP-3, which E03 starts, because the sample styles need chords.
+- Decision: 2026-12-23. The owner asked for auto-tune, vocal effects like those of Smule, and support for BandLab, FL Studio, Sibelius, Pro Tools and Cubase. Two epics were added: epic-effects (7) after epic-your-voice-in-harmony, because it uses the same shifter and mixer, and epic-studio-handoff (8) before the release.
+- Assumption: "support" means files that these programs open, not an editor like theirs inside the app. The owner was told and can correct it.
 - Decision: 2026-12-23. Bark is not used. It generates audio and cannot read notes or chords; Basic Pitch does that job.
 - Open question: how far may a voice be humanised before it sounds loose (OQ-1)? The owner answers by listening after epic-your-voice-in-harmony.
 - Open question: which chord proposals feel right for the owner's songs (OQ-2)? The owner answers by listening after epic-chords.

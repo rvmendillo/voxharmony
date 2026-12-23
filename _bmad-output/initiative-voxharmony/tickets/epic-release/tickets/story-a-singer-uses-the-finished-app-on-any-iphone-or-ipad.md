@@ -7,7 +7,7 @@ covers: ["E06-REQ-01", "E06-REQ-02", "E06-REQ-03", "E06-REQ-04", "E06-REQ-05", "
 okrs: []
 invariants: ["INV-2", "INV-3"]
 context: ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
-after: ["5.2"]
+after: ["8.1"]
 refined: true
 hitl: false
 risk: low

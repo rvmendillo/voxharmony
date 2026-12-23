@@ -1,0 +1,32 @@
+# Stories of epic-effects in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer tunes the lead to the key"
+description = "Tune moves the sung notes to the key, with a strength and a speed. The harmonies follow, and the recording itself never changes."
+verify = "Sing the demo 40 cents flat, turn on Tune at full strength: librosa reads every note within 10 cents of the key."
+covers = ["E07-REQ-01", "E07-REQ-02", "E07-REQ-03", "E07-REQ-04", "E07-REQ-05", "E07-REQ-06", "E07-REQ-12"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-5", "INV-8", "INV-10"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-3, AD-4, AD-9, AD-13)"]
+after = ["3.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A singer gives the voices effects"
+description = "Presets such as a studio room, a great hall, an old radio or a robot colour the lead and the harmonies, live and in every export."
+verify = "Play the demo take and step through all presets: each one is audible in the rendered file, and none clips."
+covers = ["E07-REQ-07", "E07-REQ-08", "E07-REQ-09", "E07-REQ-10", "E07-REQ-11"]
+invariants = ["INV-1", "INV-5", "INV-8", "INV-10"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-5, AD-6, AD-12)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

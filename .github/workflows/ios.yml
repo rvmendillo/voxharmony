@@ -27,7 +27,7 @@ jobs:
       - run: swift --version
       - run: scripts/check.sh
 
-  # Intel runners: the arm64 ones (macos-26) had no free machine for over 20 minutes in December 2026.
+  # Intel runners: arm64 ones (macos-26) were short of capacity in December 2026. The first run here waited six minutes unstarted.
   ipa:
     name: Unsigned IPA
     runs-on: macos-26-intel

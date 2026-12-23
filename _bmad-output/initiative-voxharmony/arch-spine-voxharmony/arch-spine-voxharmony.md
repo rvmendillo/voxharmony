@@ -105,7 +105,7 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 
 - **Binds:** E03, E05
 - **Prevents:** an export that differs from the preview.
-- **Rule:** the audio callback and the exporter call the same `Mixer`. Inside the callback there is no allocation, lock, file or Objective-C call.
+- **Rule:** the audio callback and the exporter call the same `Mixer`. Inside the callback nothing can wait: no allocation, no lock that blocks, no file and no Objective-C call. New settings are picked up with a lock attempt that gives up at once.
 - **Why:** INV-5.
 
 ### AD-7 — Chosen beats estimated
@@ -138,6 +138,25 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 - **Binds:** all
 - **Prevents:** licence and supply surprises in an app that handles private singing.
 - **Rule:** the app links Apple frameworks and `VoxCore` only. The Basic Pitch model is vendored with its licence.
+
+### AD-12 — Effects sit in the mixer
+
+- **Binds:** E07
+- **Prevents:** effects that are heard but not exported, or that need a new render for every slider move.
+- **Rule:** the order is voice level and pan, then the effect of the lead or of the harmonies, then their sum, then the limiter. An effect owns its memory from the start and changes settings over a short crossfade. An effect that is off is skipped, not run at zero.
+
+### AD-13 — Tune is a pitch plan
+
+- **Binds:** E07
+- **Prevents:** a second pitch engine, and harmonies that clash with a tuned lead.
+- **Rule:** Tune turns the lead's own pitch trace into a corrected one. The lead is then sung by the same shifter as any harmony voice. Harmony targets are taken from the corrected line.
+- **Why:** AD-4 and AD-9 already give a shifter that keeps vowels and timing.
+
+### AD-14 — One score for every program
+
+- **Binds:** E08
+- **Prevents:** a MIDI file, a score and a project that disagree.
+- **Rule:** one `Score` value holds tempo, metre, key, chords and every voice's notes and stem. MIDI, MusicXML and DAWproject are written from it by pure functions in `VoxCore`. The app only puts the files into the share sheet.
 
 ## Consistency conventions
 
@@ -175,7 +194,9 @@ VoxCore/
     Listen/    PitchTracker, Tuning, NoteFinder, BasicPitch, KeyFinder, BeatFinder
     Chords/    MelodyChords, SongChords, SongAligner
     Harmony/   Style, HarmonyPlanner, JazzLine
-    Voice/     PeriodMarks, VoiceShifter, Humanizer, Mixer
+    Voice/     PeriodMarks, VoiceShifter, Humanizer, Tuner, Mixer
+    Effects/   filters, compressor, delay, reverb, presets
+    Handoff/   Score, MIDIFile, MusicXML, DAWProject, ZIP
     Take/      Take, the document
   Sources/voxcli/        analyse and render a WAV from the command line
   Tests/VoxCoreTests/    includes SyntheticVoice
@@ -200,6 +221,8 @@ Before a release, `scripts/check.sh` and CI are green, the OKR tests are at leas
 | E03 Your voice in harmony | `Harmony/`, `Voice/`, `App/Audio` | AD-3, AD-4, AD-6, AD-8, AD-9 |
 | E04 Chords | `Chords/`, `App/Studio` | AD-2, AD-7 |
 | E05 Styles | `Harmony/` | AD-4, AD-8 |
+| E07 Effects | `Voice/`, `Effects/`, `App/Studio` | AD-4, AD-6, AD-9, AD-12, AD-13 |
+| E08 Studio hand-off | `Handoff/`, `App/Studio` | AD-2, AD-11, AD-14 |
 | E06 Release 1.0 | `App/`, `docs/` | AD-10, AD-11 |
 
 ## Explicitly deferred decisions

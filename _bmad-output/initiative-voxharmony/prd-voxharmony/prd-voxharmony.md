@@ -30,9 +30,9 @@ This document is for whoever builds or reviews the app. It builds on version 0.3
 
 A singer has a melody and wants to hear it with harmonies, in their own voice, without a studio, other singers or music theory. Version 0.3.0 tried this. It moved the vowel colour together with the pitch, so the harmonies stopped sounding like the singer. Its harmonies trailed the lead, changed in steps and ignored singing that sat between two piano keys. Its key and chords were rough guesses that nobody could correct.
 
-VoxHarmony Studio records or imports one sung melody and returns it with harmony voices made from that same recording. It works out the key, the notes and likely chords, offers pop, solfège, pentatonic and jazz styles, and exports the result. Everything runs on the iPhone or iPad.
+VoxHarmony Studio records or imports one sung melody and returns it with harmony voices made from that same recording. It works out the key, the notes and likely chords, and offers pop, solfège, pentatonic and jazz styles. It can tune the lead and give the voices effects. The result leaves as a finished mix, or as files that other music programs open. Everything runs on the iPhone or iPad.
 
-It serves singers who arrange by ear: people who know solfège, sing in groups or record covers. It is not for professional mixing, live effects on stage or correcting a lead vocal.
+It serves singers who arrange by ear: people who know solfège, sing in groups or record covers. It is not a multitrack editor and not for effects on a live microphone.
 
 ## OKRs
 
@@ -70,13 +70,17 @@ Counter-metrics: no sample above −1 dBFS keeps OKR-1 to OKR-3 honest. An IPA o
 - Chords from the melody alone, and from an imported song.
 - Improvised jazz lines that stay in key and can be re-rolled.
 - Per-voice level, pan, mute and solo. Export to M4A, WAV and stems.
+- Tune: the lead moves to the key, from a gentle touch to the hard-tuned sound. The harmonies follow.
+- Vocal effects for the lead and the harmonies, as presets with an amount and a room size, and deeper or brighter voice types.
+- Hand-off to BandLab, FL Studio, Sibelius, Pro Tools and Cubase: lined-up stems, MIDI, a MusicXML score and a DAWproject file.
 - iPhone and iPad, portrait and landscape, VoiceOver and Dynamic Type.
 
 **Later, if asked for**
 
 - Learning a style inside the app from any imported harmony file.
 - Recording while a backing track plays in headphones.
-- Reverb and other effects.
+- Moving single notes by hand.
+- VoxHarmony as a plug-in inside other programs.
 
 **Never**
 
@@ -95,6 +99,7 @@ Counter-metrics: no sample above −1 dBFS keeps OKR-1 to OKR-3 honest. An IPA o
 - **INV-7 — Signature rule:** The harmony planner shall answer mi–re–do with sol–fa–mi above and do–la–sol below in every major key.
 - **INV-8 — No clipping:** The mixer shall keep every output sample at or below −1 dBFS.
 - **INV-9 — No audio in the repository:** IF an audio file is tracked in the repository, THEN the repository check shall fail.
+- **INV-10 — Original kept:** The app shall leave every recording file as it was sung.
 
 ## Shared nouns and seams
 
@@ -110,6 +115,9 @@ Counter-metrics: no sample above −1 dBFS keeps OKR-1 to OKR-3 honest. An IPA o
 | Voice | One harmony part of a style | playing, muted, soloed | the take's mix |
 | Arrangement | The planned notes of every voice for one take | – | made again when needed |
 | Stem | The rendered sound of one voice | – | a cache, made again when needed |
+| Tune | How far and how fast the lead moves to the key | off, on | the take |
+| Effect | A preset that colours the lead or the harmonies, with an amount and a size | off, on | the take |
+| Hand-off | The files one music program can open | – | made when exported |
 
 Seams: the microphone; the system file picker; the share sheet; the Files app, which shows the take folder; the Basic Pitch model, which turns audio into note events; and the `Documents/VoxHarmony/` folder that 0.3.0 wrote.
 
@@ -117,6 +125,7 @@ Seams: the microphone; the system file picker; the share sheet; the Files app, w
 
 - **UJ-1 — From chorus to stack.** Ana records a chorus on her phone (E01). The app shows her notes as mi, re, do and names the key (E02). She picks Pop + Pentatonic and hears herself above and below the melody (E03). She turns the lower voice down and shares an M4A (E03).
 - **UJ-2 — The right chords.** Ben imports an old voice memo (E01). The app proposes three chord progressions for the melody (E04). Ben swaps one chord, and the harmony follows it (E04). He chooses Acapella Triad (E05) and exports the stems for his own mix (E03).
+- **UJ-4 — On to the studio.** Dani tunes the lead a little and puts the harmonies in a great hall (E07). Dani then picks Cubase in the export sheet, opens the project there and finds the stems, notes, chords and tempo in place (E08).
 - **UJ-3 — Over a real song.** Cara sings a cover and imports the song it belongs to (E04). The app lines the two up and reads the chords from the song. She chooses Jazz Color, adds an improvised line, does not like it, and re-rolls it (E05).
 
 ## Capabilities Matrix
@@ -131,6 +140,8 @@ Seams: the microphone; the system file picker; the share sheet; the Files app, w
 | CAP-6 | **Chords:** find, show and edit chords from the melody or a song | E04 | OKR-6 |
 | CAP-7 | **Jazz improvisation:** add moving lines that respect key and chords | E05 | – |
 | CAP-8 | **Ready for everyone:** every screen on iPhone and iPad, accessible and documented | E06 | – |
+| CAP-9 | **Effects:** tune the lead to the key and colour the voices | E07 | OKR-3 |
+| CAP-10 | **Studio hand-off:** open the work in other music programs | E08 | – |
 
 ## Epic map
 
@@ -164,11 +175,23 @@ Owns CAP-7 and completes CAP-3. A singer chooses among ten styles, four of them 
 
 Saved for this epic: "i want pop songs harmony but can also add jazz improvisation but take note of key and scale"; "use attached files for sample harmonies".
 
+### E07: Effects
+
+Owns CAP-9 and moves OKR-3. A singer tunes the lead to the key and gives the lead and the harmonies effects. Done when a flat take sounds in tune at full strength and every preset is heard in the export. Needs the shifter and the mixer from E03, and is built right after it.
+
+Saved for this epic: "add autotune support and other effects found on smule". Smule sells studio reverb with a room size, level polish, a big reverb, a doubler, tuned pop, hard tune and voice types. The presets here do the same jobs under their own names.
+
+### E08: Studio hand-off
+
+Owns CAP-10. A singer continues in another music program. Done when each program's files pass a check by a tool the app does not use. Needs chords from E04 and every style from E05.
+
+Saved for this epic: "can extend it to have like bandlab/fl studio/sibelius/pro tools/cubase support". BandLab for iOS takes single WAV and MIDI files; FL Studio Mobile takes a ZIP archive and MIDI; Sibelius takes MusicXML; Pro Tools takes WAV and a MIDI tempo map; Cubase 14 and Cubasis open DAWproject.
+
 ### E06: Release 1.0
 
 Owns CAP-8. The app works on every iPhone and iPad size, with VoiceOver and large text, and comes with a guide. Done when version 1.0.0 is published as an IPA. Needs every epic above.
 
-E01 comes first, because every other epic needs a take and a build to check it in. E04 is the least certain: a melody alone never proves its chords.
+The build order is E01, E02, E03, E07, E04, E05, E08, E06. E01 comes first, because every other epic needs a take and a build to check it in. E04 is the least certain: a melody alone never proves its chords.
 
 ## Deferred decisions and risks
 
@@ -176,6 +199,7 @@ E01 comes first, because every other epic needs a take and a build to check it i
 |---|---|---|---|
 | OQ-1 | How far may a voice be humanised before it sounds loose? | E03, then the owner by listening | E03 |
 | OQ-2 | Which chord proposals feel right for songs the owner sings? | the owner by listening | E04 |
+| OQ-3 | Does "support" for other programs mean files they open, as planned, or an editor like theirs? | the owner | E08 |
 
 | Risk | What is done about it |
 |---|---|

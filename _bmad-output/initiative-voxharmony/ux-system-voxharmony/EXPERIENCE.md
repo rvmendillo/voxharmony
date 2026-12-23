@@ -24,14 +24,15 @@ A native SwiftUI app for iOS 17 and later, on iPhone and iPad, in light and dark
 | Key | Key chip in the Studio | Three likeliest keys with their confidence, and all 24 keys |
 | Tempo | Tempo chip in the Studio | Tempo, tap, half and double, first beat |
 | Chords | Chord lane or chord chip in the Studio | Three progressions, any single chord, Melody or Song |
-| Export | Export in the Studio | M4A, WAV or stems |
+| Effects | Effects in the Studio | Tune for the lead, effect presets for the lead and the harmonies |
+| Export | Export in the Studio | M4A, WAV or stems, and files for BandLab, FL Studio, Sibelius, Pro Tools and Cubase |
 | About | Info button on Takes | Version, privacy, licences, guide |
 
 On iPhone the Studio opens on top of Takes. On iPad, Takes is the sidebar and the Studio the detail. Sheets are one level deep, never two.
 
 ## Studio
 
-From top to bottom on iPhone in portrait: chord lane, note view, transport, chips (key, tempo, chords), styles, voices. In landscape and on iPad, the first three stay in view on the left while the rest scrolls on the right.
+From top to bottom on iPhone in portrait: chord lane, note view, transport, chips (key, tempo, chords, effects), styles, voices. In landscape and on iPad, the first three stay in view on the left while the rest scrolls on the right.
 
 - The note view scrolls sideways and follows the playhead while playing. A pinch changes the time scale. A tap moves the playhead.
 - Play starts at once with whatever is ready. A new style replaces the harmony as soon as its voices are rendered, without stopping playback.
@@ -61,7 +62,10 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 | Chord chip | Tap to see the three best chords for that spot, then every chord in the key, then any chord |
 | Style card | Tap to hear it. Jazz styles show Re-roll |
 | Voice strip | Level, pan, mute, solo. Double-tap a slider to reset it. Changes are heard at once |
+| Tune | Off, Gentle, Pop and Hard set strength and speed together; both sliders stay open for a finer choice. The note view shows the tuned line over the sung one |
+| Effect card | Tap to hear it, tap again to turn it off. Amount, and Size where there is a room |
 | Export | Shows progress, then the share sheet |
+| Program row | Names the program, lists its files in a line, and shows two or three steps for opening them there |
 
 ## State Patterns
 
@@ -113,6 +117,15 @@ If no melody is found, the Studio says what kind of take works, and her recordin
 3. He taps the second G and picks Em instead.
 4. **Climax:** the harmony changes there and nowhere else.
 5. He chooses Acapella Triad and exports stems.
+
+### UJ-4 — On to the studio
+
+1. Dani opens Effects, sets Tune to Gentle and picks Great Hall for the harmonies.
+2. Dani taps Export, then Cubase, and reads two steps.
+3. The project goes to the computer through the share sheet.
+4. **Climax:** Cubase opens it with every voice, note, chord and the tempo in place.
+
+If the take has no beat, the steps say that notes keep their sung times.
 
 ### UJ-3 — Over a real song
 

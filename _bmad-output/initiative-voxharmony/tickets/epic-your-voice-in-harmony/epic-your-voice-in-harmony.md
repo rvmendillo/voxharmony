@@ -92,4 +92,4 @@ A singer hears mi–re–do answered by sol–fa–mi above and do–la–sol be
 ## Notes
 
 - Decision: 2026-12-23. No separate epic PRD: the PRD, the UX system and the architecture settle this epic, at personal stakes.
-- Decision: 2026-12-23. Stories run in order; each touches the same screens and the same core as the one before.
+- Decision: 2026-12-23. Stories run in order, across epics too; each touches the same screens and the same core as the one before.

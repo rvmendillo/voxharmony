@@ -37,7 +37,7 @@ Tapping a style plays the melody with harmony voices made from the same recordin
 ## Invariants & Boundaries
 
 - Binding invariants: `INV-1` (own voice), `INV-4` (one choice per note), `INV-5` (heard is exported), `INV-7` (signature rule), `INV-8` (no clipping)
-- Must not change: The lead: it is always the untouched recording.
+- Must not change: The lead: it is the untouched recording until the singer turns on Tune or an effect.
 
 ## Verification
 

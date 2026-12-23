@@ -26,13 +26,22 @@ okrs = ["OKR-1", "OKR-2", "OKR-3", "OKR-7"]
 after = [{ epic = 2, needs = "sung notes, tuning and key" }]
 
 [[epic]]
+id = 7
+slug = "epic-effects"
+title = "Effects"
+description = "A singer tunes the lead to the key, from a gentle touch to the hard-tuned sound, and gives the lead and the harmonies vocal effects."
+covers = ["CAP-9"]
+okrs = ["OKR-3"]
+after = [{ epic = 3, needs = "the shifter and the mixer" }]
+
+[[epic]]
 id = 4
 slug = "epic-chords"
 title = "Chords"
 description = "A singer sees chords for the melody, corrects them, or takes them from the real song. The harmony follows the chords."
 covers = ["CAP-6"]
 okrs = ["OKR-6"]
-after = [{ epic = 3, needs = "the harmony planner" }]
+after = [{ epic = 3, needs = "the harmony planner" }, { epic = 7, needs = "the finished mixer, whose code it shares" }]
 
 [[epic]]
 id = 5
@@ -43,9 +52,17 @@ covers = ["CAP-3", "CAP-7"]
 after = [{ epic = 4, needs = "the chord lane" }]
 
 [[epic]]
+id = 8
+slug = "epic-studio-handoff"
+title = "Studio hand-off"
+description = "A singer continues in BandLab, FL Studio, Sibelius, Pro Tools or Cubase: the voices, notes, chords and tempo arrive there lined up."
+covers = ["CAP-10"]
+after = [{ epic = 4, needs = "chords for the score" }, { epic = 5, needs = "every style" }]
+
+[[epic]]
 id = 6
 slug = "epic-release"
 title = "Release 1.0"
 description = "The app works on every iPhone and iPad size, with VoiceOver and large text, and comes with a guide. Version 1.0.0 is published as an IPA."
 covers = ["CAP-8"]
-after = [{ epic = 5, needs = "every style" }]
+after = [{ epic = 5, needs = "every style" }, { epic = 7, needs = "effects" }, { epic = 8, needs = "the export sheet" }]
