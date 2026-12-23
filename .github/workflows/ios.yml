@@ -37,7 +37,7 @@ jobs:
       - name: Newest Xcode 26
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-      - run: xcodebuild -version && brew install xcodegen && xcodegen generate
+      - run: xcodebuild -version && scripts/xcodegen.sh
       - name: Archive
         run: |
           set -o pipefail
@@ -86,7 +86,7 @@ jobs:
       - name: Newest Xcode 26
         run: |
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-      - run: xcodebuild -version && brew install xcodegen && xcodegen generate
+      - run: xcodebuild -version && scripts/xcodegen.sh
       - name: Start the simulator
         run: |
           runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
