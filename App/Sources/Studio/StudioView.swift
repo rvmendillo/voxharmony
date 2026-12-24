@@ -10,9 +10,9 @@ struct StudioView: View {
         var id: Self { self }
     }
 
-    /// Two views of the same song.
+    /// Three views of the same song.
     private enum Room: String, CaseIterable, Identifiable {
-        case voice = "Voice", tracks = "Tracks"
+        case voice = "Voice", tracks = "Tracks", score = "Score"
         var id: Self { self }
     }
 
@@ -48,6 +48,7 @@ struct StudioView: View {
                         switch room {
                         case .voice: studio(area.size)
                         case .tracks: tracks
+                        case .score: paper
                         }
                     }
                 }
@@ -73,11 +74,22 @@ struct StudioView: View {
             Button("OK", role: .cancel) {}
         } message: { Text("Another app or a call may be using it. Try again in a moment.") }
         .sheet(item: $sheet, content: open)
-        .task { await model.open(take, in: library) }
+        .task { await stay() }
         .onChange(of: take) { _, take in model.update(take) }
-        .onDisappear {
-            model.close()
-            library.saveChanges()
+    }
+
+    /// Lasts as long as the take is on the screen. SwiftUI ends this task when the view goes, and starts it again when the
+    /// same view comes back, which `onDisappear` alone does not tell apart.
+    private func stay() async {
+        let visit = model.arrive()
+        await withTaskCancellationHandler {
+            await model.open(library.takes.first { $0.id == take.id } ?? take, in: library)
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(3_600)) }
+        } onCancel: {
+            Task { @MainActor in
+                model.close(visit)
+                library.saveChanges()
+            }
         }
     }
 
@@ -94,6 +106,19 @@ struct StudioView: View {
             }
             ScrollView { controls }
                 .frame(maxWidth: isWide ? max(280, size.width * 0.36) : .infinity)
+        }
+        .padding(16)
+    }
+
+    private var paper: some View {
+        VStack(spacing: 12) {
+            if let score = model.score(take) {
+                if !score.hasBeat { Notice(symbol: "metronome", text: "You sing freely, so the note values are rough. Set a tempo for a clearer score.") }
+                ScoreView(score: score, song: model.frame(take), player: model.player)
+            } else {
+                ContentUnavailableView(model.analysis == nil ? "Listening to your melody" : "No notes to write down", systemImage: "music.note.list")
+            }
+            TransportBar(player: model.player, notes: [], key: key)
         }
         .padding(16)
     }
@@ -213,7 +238,12 @@ struct StudioView: View {
         case .export:
             if let mixer = model.mixer {
                 ExportSheet(title: model.soundingStyle.voices.isEmpty ? take.name : "\(take.name) (\(model.soundingStyle.name))",
-                            names: ["You"] + model.soundingStyle.voices.map(\.name), tracks: model.tracks.order.compactMap { id in take.trackList.first { $0.id == id }?.name }, mixer: mixer, controls: model.controls)
+                            names: ["You"] + model.soundingStyle.voices.map(\.name), tracks: model.tracks.order.compactMap { id in take.trackList.first { $0.id == id }?.name },
+                            notes: model.score(take).map { score in
+                                var voices = take
+                                voices.styleID = model.soundingStyle.id
+                                return Exporter.Notes(score: score, song: model.frame(take), tracks: model.tracks.order.compactMap { id in take.trackList.first { $0.id == id } }, strips: voices.strips)
+                            }, mixer: mixer, controls: model.controls)
             }
         case .tempo:
             TempoSheet(player: model.player, heard: model.analysis?.beats, inUse: beats, choice: take.chosenBeat) { choice in

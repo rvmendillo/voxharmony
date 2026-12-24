@@ -242,11 +242,44 @@ final class ArrangingTests: XCTestCase {
     func testACancelledExportLeavesNothingBehind() {
         let stop = StopSign()
         stop.raise()
-        for kind in Exporter.Kind.allCases {
+        for kind in [Exporter.Kind.m4a, .wav, .stems] {
             XCTAssertThrowsError(try Exporter.export(kind, mixer, MixControls([.lead, .lead]), names: ["You", "High"], title: "Take", to: folder, stop: stop)) { XCTAssertTrue($0 is Exporter.Cancelled) }
         }
         XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.filter { $0.hasPrefix("Take") }, [])
         XCTAssertTrue(Exporter.isFull(CocoaError(.fileWriteOutOfSpace))); XCTAssertFalse(Exporter.isFull(CocoaError(.fileNoSuchFile)))
+    }
+
+    /// E08: every file with notes is written and can be read.
+    func testNotesLeaveTheApp() async throws {
+        let (model, take) = try await open()
+        try await waitForVoices(model)
+        XCTAssertNotNil(UIFont(name: "Bravura", size: 20), "the music font is in the app")
+        let score = try XCTUnwrap(model.score(take)), mixer = try XCTUnwrap(model.mixer)
+        XCTAssertEqual(score.parts.count, 3); XCTAssertEqual(score.parts[0].notes.count, Song.mary.notes.count)
+        let notes = Exporter.Notes(score: score, song: model.frame(take), tracks: [], strips: take.strips), names = ["You", "High", "Low"]
+        func export(_ kind: Exporter.Kind) throws -> URL { try XCTUnwrap(Exporter.export(kind, mixer, model.controls, names: names, notes: notes, title: "Song", to: folder).first) }
+        let pdf = try export(.pdf)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(CGPDFDocument(pdf as CFURL)).numberOfPages, 1)
+        let picture = XCTAttachment(image: try XCTUnwrap(drawn(pdf)))
+        picture.name = "iphone-score-pdf"; picture.lifetime = .keepAlways
+        add(picture)
+        XCTAssertEqual(try MIDIFile(Data(contentsOf: export(.midi))).parts.count, 3)
+        XCTAssertTrue(XMLParser(data: try Data(contentsOf: export(.musicxml))).parse())
+        let project = try Data(contentsOf: export(.dawproject))
+        XCTAssertEqual(Array(project.prefix(2)), Array("PK".utf8)); XCTAssertGreaterThan(project.count, 3 * 4 * mixer.frameCount)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("part.wav").path))
+        // The stamped stems still open.
+        for url in try Exporter.export(.stems, mixer, model.controls, names: names, title: "Song", to: folder) { XCTAssertEqual(try AudioImporter.read(url).frameCount, mixer.frameCount) }
+    }
+
+    private func drawn(_ pdf: URL) -> UIImage? {
+        guard let page = CGPDFDocument(pdf as CFURL)?.page(at: 1) else { return nil }
+        let box = page.getBoxRect(.mediaBox)
+        return UIGraphicsImageRenderer(size: box.size).image { context in
+            UIColor.white.setFill(); context.fill(box)
+            context.cgContext.translateBy(x: 0, y: box.height); context.cgContext.scaleBy(x: 1, y: -1)
+            context.cgContext.drawPDFPage(page)
+        }
     }
 
     func testAFailedExportLeavesNothingBehind() throws {

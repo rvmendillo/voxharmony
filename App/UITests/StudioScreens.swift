@@ -203,6 +203,24 @@ final class StudioScreens: ScreenTestCase {
         picture("piano-roll")
     }
 
+    /// E08: the song on paper, and the way into other programs.
+    func testScoreAndPrograms() {
+        let app = open("-demo")
+        openDemo(app)
+        XCTAssertTrue(app.buttons["harmony-notes"].waitForExistence(timeout: 90))
+        app.buttons["Score"].firstMatch.tap()
+        let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bar 1.'")).firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        picture("score")
+        app.buttons["share"].firstMatch.tap()
+        app.buttons["Export"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["export-m4a"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        picture("export-notes")
+        reach(app, app.buttons["export-pdf"].firstMatch).tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60))
+    }
+
     /// Tune and effects are chosen by ear: a tap turns them on and starts the music.
     func testEffects() {
         let app = open("-demo")
@@ -230,9 +248,11 @@ final class StudioScreens: ScreenTestCase {
         picture("effects-harmonies")
         // A second tap turns an effect off again.
         let radio = app.buttons["effect-old-radio"].firstMatch
-        radio.tap()
-        XCTAssertFalse(radio.isSelected)
-        radio.tap()
+        XCTAssertTrue(radio.isSelected)
+        reach(app, radio).tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: radio)], timeout: 10)
+        reach(app, radio).tap()
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: radio)], timeout: 10)
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 10))
         XCTAssertEqual(value(chip), "Effects, 3 on")

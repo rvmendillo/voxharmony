@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0
+
+On paper and into other programs.
+
+- Score: your song on staves, with chords above and solfège below, for you, every harmony voice and every instrument. The bar that sounds is marked.
+- Export the score as PDF or MusicXML, the notes as MIDI, or the whole song as a DAWproject with stems, notes, tempo and levels.
+- Stems start together, have the same length and carry a time stamp.
+- Steps for BandLab, FL Studio, Sibelius, Pro Tools and Cubase in the export sheet.
+
 ## 0.10.0
 
 Beats and instruments.

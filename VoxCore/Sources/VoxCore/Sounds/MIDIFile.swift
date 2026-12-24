@@ -19,6 +19,10 @@ public struct MIDIFile: Equatable, Sendable {
     /// Tempo changes: quarter note, and beats per minute from there on.
     public var tempos: [(beat: Double, bpm: Double)]
     public var beatsPerBar: Int
+    /// Sharps of the key, or minus the flats. Only written.
+    public var fifths: (count: Int, isMinor: Bool)?
+    /// Words at places of the song, such as chord names. Only written.
+    public var marks: [(beat: Double, text: String)] = []
 
     public init(parts: [Part], tempos: [(beat: Double, bpm: Double)] = [(0, 120)], beatsPerBar: Int = 4) { self.parts = parts; self.tempos = tempos; self.beatsPerBar = beatsPerBar }
 
@@ -125,7 +129,11 @@ public struct MIDIFile: Equatable, Sendable {
         func meta(_ kind: UInt8, _ body: [UInt8]) -> [UInt8] { [0xFF, kind] + length7(body.count) + body }
         func tick(_ beat: Double) -> Int { max(0, Int((beat * Double(MIDIFile.quarter)).rounded())) }
         var out = Array("MThd".utf8) + bytes(6, 4) + bytes(1, 2) + bytes(parts.count + 1, 2) + bytes(MIDIFile.quarter, 2)
-        out += chunk([(0, 0, meta(0x58, [UInt8(beatsPerBar), 2, 24, 8]))] + tempos.map { (tick($0.beat), 1, meta(0x51, bytes(Int((60_000_000 / $0.bpm).rounded()), 3))) })
+        var song: [(tick: Int, order: Int, body: [UInt8])] = [(0, 0, meta(0x58, [UInt8(beatsPerBar), 2, 24, 8]))]
+        if let fifths { song.append((0, 0, meta(0x59, [UInt8(bitPattern: Int8(fifths.count)), fifths.isMinor ? 1 : 0]))) }
+        for tempo in tempos { song.append((tick(tempo.beat), 1, meta(0x51, bytes(Int((60_000_000 / tempo.bpm).rounded()), 3)))) }
+        for mark in marks { song.append((tick(mark.beat), 2, meta(0x06, Array(mark.text.utf8)))) }
+        out += chunk(song)
         var next = 0
         for part in parts {
             let channel = part.isDrums ? 9 : next

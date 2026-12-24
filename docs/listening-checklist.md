@@ -41,6 +41,12 @@ This is the most important part. Use headphones.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
 
+## Score and exchange (0.11.0 and later)
+
+- [ ] Read your own song from the score. Which bar would you write in another way?
+- [ ] Open the MusicXML file in a notation program, and the stems with the MIDI file in a music program. Are they in time from start to end?
+- [ ] Open the DAWproject in Cubase or another program that reads it, if you have one.
+
 ## Beats and instruments (0.10.0 and later)
 
 - [ ] Add a beat with the Mouth kit under Full Acapella. Would you take it for a person?

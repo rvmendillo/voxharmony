@@ -108,6 +108,10 @@ In **Tracks**, tap **Add**.
 
 **Notes**, beside Key and Tempo, shows the harmony voices in the same kind of piano roll. Move a note up or down, and your voice sings it there. **As planned** gives it back to the app.
 
+### Score
+
+Tap **Score** at the top to see your song on staves. Tap a bar to go there. Note values are rounded to sixteenths, so a clear tempo gives a clear score.
+
 ### Export
 
 Open the share menu and choose **Export**:
@@ -124,3 +128,5 @@ Open the share menu and choose **Export**:
 ## Your privacy
 
 Everything happens on your device. VoxHarmony has no account and never connects to the internet. A sound leaves your device only when you share it.
+
+The export sheet also writes the score as **PDF** or **MusicXML**, the notes as **MIDI**, and the song as a **DAWproject**. Under *Go on in another program* are the steps for BandLab, FL Studio, Sibelius, Pro Tools and Cubase.

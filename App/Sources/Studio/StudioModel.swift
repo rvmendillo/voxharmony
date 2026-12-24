@@ -51,6 +51,7 @@ final class StudioModel {
     @ObservationIgnored private var shifter: Task<VoiceShifter, Never>?
     /// Raised when the singer leaves the take.
     @ObservationIgnored private var leaving = StopSign()
+    @ObservationIgnored private var visit = 0
     @ObservationIgnored private var take: Take?
     /// What the voices are made from, or will be in a moment.
     @ObservationIgnored private var arrangement: Arrangement?
@@ -127,13 +128,24 @@ final class StudioModel {
         tracks.update(take.trackList.filter { $0.id != take.leadTrack }, of: take, in: library.store, song: frame(take), sampleRate: audio.sampleRate) { [weak self] in self?.join() }
     }
 
+    /// The song on paper: the lead, the harmonies that sound now, and the instruments.
+    func score(_ take: Take) -> Score? {
+        guard let analysis, analysis.hasMelody else { return nil }
+        let voices = zip(soundingStyle.voices, voices).filter { $0.0.rule != .percussion }.map { (name: $0.0.name, notes: $0.1) }
+        return Score(title: take.name, lead: analysis.notes, voices: voices, key: take.key(analysis), song: frame(take), hasBeat: beats(take) != nil, tracks: take.trackList)
+    }
+
     /// Beats, chords and length of the song, for everything that the app plays itself.
     func frame(_ take: Take) -> SongFrame {
         SongFrame(beats: beats(take) ?? analysis?.beats, chords: chords.chords(take.chordChoice), length: take.songLength(waveform.duration))
     }
 
+    /// A number for this visit. A late goodbye of an earlier one must not close the take under the singer.
+    func arrive() -> Int { visit += 1; return visit }
+
     /// The singer leaves. Nothing that nobody will hear is made any longer.
-    func close() {
+    func close(_ visit: Int? = nil) {
+        guard visit == nil || visit == self.visit else { return }
         leaving.raise()
         stop?.raise()
         isSinging = false

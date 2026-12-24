@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.10.0"
+    MARKETING_VERSION: "0.11.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
@@ -32,6 +32,8 @@ targets:
         buildPhase: sources
       - path: THIRD_PARTY_NOTICES.md
         buildPhase: resources
+      - path: App/Resources/Fonts/Bravura.otf
+        buildPhase: resources
       # Fetched by scripts/fetch_sounds.sh.
       - path: App/Sounds/GeneralUser-GS.sf2
         buildPhase: resources
@@ -54,6 +56,7 @@ targets:
         UIBackgroundModes: [audio]
         # The Files app shows the take folder, and other apps can send recordings here.
         UIFileSharingEnabled: true
+        UIAppFonts: [Bravura.otf]
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleDocumentTypes:
           - CFBundleTypeName: Audio and video

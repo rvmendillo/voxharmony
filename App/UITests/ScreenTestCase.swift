@@ -6,7 +6,11 @@ import XCTest
 class ScreenTestCase: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
-    override func tearDown() async throws { XCUIDevice.shared.orientation = .portrait }
+    override func tearDown() async throws {
+        // What was on the screen when a test failed says more than its line.
+        if testRun?.hasSucceeded == false { picture("failed-" + name.filter { $0.isLetter }) }
+        XCUIDevice.shared.orientation = .portrait
+    }
 
     func open(_ arguments: String...) -> XCUIApplication {
         let app = XCUIApplication()

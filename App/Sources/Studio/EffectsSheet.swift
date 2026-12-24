@@ -25,7 +25,7 @@ struct EffectsSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            ScrollViewReader { scroller in ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if hasMelody, let key {
                         header("Tune")
@@ -43,11 +43,17 @@ struct EffectsSheet: View {
                             ChoiceCard(symbol: preset.symbol, name: preset.name, hint: preset.hint, isSelected: preset.id == choice?.id,
                                        isBusy: isSinging && preset.singsAgain) { choose(preset) }
                                 .accessibilityIdentifier("effect-\(preset.id)")
+                                .id(preset.id)
                         }
                     }
                 }
                 .padding(16)
             }
+            // The sliders come in from below and would cover the card that was just tapped.
+            .onChange(of: choice?.id) { _, id in
+                guard let id else { return }
+                Task { withAnimation { scroller.scrollTo(id, anchor: .center) } }
+            } }
             .background(Theme.surface)
             .safeAreaInset(edge: .bottom, spacing: 0) { dials }
             .navigationTitle("Effects")
