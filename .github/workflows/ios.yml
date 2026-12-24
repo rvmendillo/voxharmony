@@ -227,3 +227,9 @@ jobs:
           else
             gh release create nightly VoxHarmony-unsigned.ipa --prerelease --title "$title" --notes-file notes.md
           fi
+          # From 1.0 on, every new version also gets a release of its own that stays.
+          if [ "${version%%.*}" -ge 1 ] && ! gh release view "v$version" > /dev/null 2>&1; then
+            awk '/^## /{n++} n==1' CHANGELOG.md | sed 1d > release.md
+            printf '\nThe IPA is unsigned. Sign it with your own certificate or sideloading tool.\n' >> release.md
+            gh release create "v$version" VoxHarmony-unsigned.ipa --target "$GITHUB_SHA" --title "VoxHarmony Studio $version" --notes-file release.md
+          fi

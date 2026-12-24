@@ -93,14 +93,49 @@ final class TakeScreens: ScreenTestCase {
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))
     }
 
-    /// Constitution VIII: the licences of others are shown in the app.
-    func testLicences() {
+    /// E06-REQ-05 and 06: version, privacy, guide and licences, all without a network.
+    func testAbout() {
         let app = open("-demo")
-        let button = app.buttons["licences"].firstMatch
+        let button = app.buttons["about"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 30))
         button.tap()
+        XCTAssertTrue(app.staticTexts["version"].waitForExistence(timeout: 10))
+        picture("about")
+        reach(app, app.buttons["guide"].firstMatch).tap()
+        XCTAssertTrue(app.staticTexts["VoxHarmony Studio: user guide"].waitForExistence(timeout: 10))
+        picture("guide")
+        app.navigationBars.buttons.firstMatch.tap()
+        reach(app, app.buttons["licences"].firstMatch).tap()
         XCTAssertTrue(app.staticTexts["Basic Pitch"].waitForExistence(timeout: 10))
         picture("licences")
-        app.buttons["Done"].firstMatch.tap()
+    }
+
+    /// E06-REQ-02 and 04: the main actions stay in reach with the largest text and in landscape.
+    func testLargestTextAndLandscape() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 30))
+        picture("takes-largest-text")
+        let take = app.staticTexts["Mary Had a Little Lamb"].firstMatch
+        for _ in 0..<6 where !take.isHittable { app.swipeUp() }
+        take.tap()
+        let play = app.buttons["play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 60))
+        XCTAssertTrue(play.isHittable)
+        XCTAssertTrue(app.buttons["key"].waitForExistence(timeout: 60))
+        picture("studio-largest-text")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        XCTAssertTrue(play.isHittable)
+        picture("studio-landscape-largest-text")
+        app.terminate()
+        app.launchArguments = ["-keep"]
+        app.launch()
+        openDemo(app)
+        XCTAssertTrue(app.buttons["key"].waitForExistence(timeout: 60))
+        let notes = app.otherElements["notes"].firstMatch, key = app.buttons["key"].firstMatch
+        XCTAssertLessThanOrEqual(notes.frame.maxX, key.frame.minX + 1, "the notes stand beside the controls")
+        picture("studio-landscape")
     }
 }

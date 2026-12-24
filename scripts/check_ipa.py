@@ -14,6 +14,7 @@ PARTS = {
     "PrivacyInfo.xcprivacy": "the privacy manifest",
     "THIRD_PARTY_NOTICES.md": "the third-party licences",
     "NMPModel.mlmodelc": "the compiled Basic Pitch model",
+    "guide.md": "the user guide",
     "Bravura.otf": "the music font",
     "GeneralUser-GS.sf2": "the sounds of the instruments",
 }

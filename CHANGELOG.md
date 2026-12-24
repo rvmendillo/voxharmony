@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+Ready to live with.
+
+- About: the version, the privacy promise, the whole user guide and every licence, inside the app.
+- The app is tested with the largest text and in landscape.
+
 ## 0.11.0
 
 On paper and into other programs.
