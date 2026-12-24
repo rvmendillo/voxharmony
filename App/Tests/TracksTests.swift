@@ -88,7 +88,7 @@ final class TracksTests: XCTestCase {
         model.update(try current(id))
         try await wait("the new lead") { model.analysis != nil && model.lead?.id == verse.id && !model.isSinging && model.voices.count == 2 }
         XCTAssertEqual(try current(id).trackList.map(\.name), ["High", "Low", "Verse 2", "First take"], "the first recording stays in the song")
-        XCTAssertEqual(try XCTUnwrap(model.analysis?.notes.first).midi, Song.mary.notes[0].midi + 5)
+        XCTAssertEqual(try XCTUnwrap(model.analysis?.notes.first).midi, try XCTUnwrap(Song.mary.notes[0].midi) + 5)
         XCTAssertEqual(try XCTUnwrap(model.analysis?.notes.first).start, 1.4, accuracy: 0.2)
         try await wait("three tracks") { model.mixer?.trackCount == 3 }
         XCTAssertNotNil(library.store.analysis(of: try current(id), lead: verse))
