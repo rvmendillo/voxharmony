@@ -18,7 +18,7 @@ struct StudioView: View {
 
     let take: Take
     @Environment(TakeLibrary.self) private var library
-    @State private var model = StudioModel()
+    let model: StudioModel
     @State private var window = TimeWindow()
     @State private var sheet: Sheet?
     @State private var room = Room.voice
@@ -74,23 +74,12 @@ struct StudioView: View {
             Button("OK", role: .cancel) {}
         } message: { Text("Another app or a call may be using it. Try again in a moment.") }
         .sheet(item: $sheet, content: open)
-        .task { await stay() }
-        .onChange(of: take) { _, take in model.update(take) }
-    }
-
-    /// Lasts as long as the take is on the screen. SwiftUI ends this task when the view goes, and starts it again when the
-    /// same view comes back, which `onDisappear` alone does not tell apart.
-    private func stay() async {
-        let visit = model.arrive()
-        await withTaskCancellationHandler {
-            await model.open(library.takes.first { $0.id == take.id } ?? take, in: library)
-            while !Task.isCancelled { try? await Task.sleep(for: .seconds(3_600)) }
-        } onCancel: {
-            Task { @MainActor in
-                model.close(visit)
-                library.saveChanges()
-            }
+        // The desk in `RootView` opens and closes the take. Here SwiftUI may say goodbye to a view that stays.
+        .onDisappear {
+            model.player.pause()
+            library.saveChanges()
         }
+        .onChange(of: take) { _, take in model.update(take) }
     }
 
     /// Notes and transport stay in view while the rest scrolls: below them, or beside them where there is room.
@@ -197,8 +186,12 @@ struct StudioView: View {
                 Chip(label: "Chords", symbol: "pianokeys", title: "Chords", detail: Wording.name(model.chords.source(take.chordChoice))) { sheet = .chords }
                     .accessibilityIdentifier("chords")
             }
-            if !model.voices.isEmpty {
-                Chip(label: "Harmony notes", symbol: "pianokeys", title: "Notes") { sheet = .notes }.accessibilityIdentifier("harmony-notes")
+            // Always in its place, or the chips after it would jump away under a finger when the voices are ready.
+            if analysis.hasMelody {
+                Chip(label: "Harmony notes", symbol: "pianokeys", title: "Notes") { sheet = .notes }
+                    .disabled(model.voices.isEmpty)
+                    .opacity(model.voices.isEmpty ? 0.5 : 1)
+                    .accessibilityIdentifier("harmony-notes")
             }
             Chip(label: "Effects", symbol: "wand.and.rays", title: "Effects", detail: Wording.effects(take)) { sheet = .effects }
                 .accessibilityIdentifier("effects")
@@ -309,6 +302,8 @@ struct TransportBar: View {
             VStack(alignment: .trailing, spacing: 4) {
                 Text("\(Format.clock(player.position)) / \(Format.clock(player.duration))")
                     .font(.body.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.4)
                     .foregroundStyle(Theme.secondary)
                     .accessibilityLabel("Position")
                     .accessibilityValue("\(Format.spoken(player.position)) of \(Format.spoken(player.duration))")

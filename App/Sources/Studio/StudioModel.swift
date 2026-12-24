@@ -51,7 +51,6 @@ final class StudioModel {
     @ObservationIgnored private var shifter: Task<VoiceShifter, Never>?
     /// Raised when the singer leaves the take.
     @ObservationIgnored private var leaving = StopSign()
-    @ObservationIgnored private var visit = 0
     @ObservationIgnored private var take: Take?
     /// What the voices are made from, or will be in a moment.
     @ObservationIgnored private var arrangement: Arrangement?
@@ -140,12 +139,8 @@ final class StudioModel {
         SongFrame(beats: beats(take) ?? analysis?.beats, chords: chords.chords(take.chordChoice), length: take.songLength(waveform.duration))
     }
 
-    /// A number for this visit. A late goodbye of an earlier one must not close the take under the singer.
-    func arrive() -> Int { visit += 1; return visit }
-
     /// The singer leaves. Nothing that nobody will hear is made any longer.
-    func close(_ visit: Int? = nil) {
-        guard visit == nil || visit == self.visit else { return }
+    func close() {
         leaving.raise()
         stop?.raise()
         isSinging = false

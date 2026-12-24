@@ -23,6 +23,8 @@ struct RootView: View {
     @Environment(TakeLibrary.self) private var library
     /// An iPad held upright would hide the takes, and with them the first screen.
     @State private var columns = NavigationSplitViewVisibility.all
+    /// The open take. It belongs to the choice in the list and not to the view that shows it.
+    @State private var open: (id: Take.ID, model: StudioModel)?
 
     var body: some View {
         @Bindable var library = library
@@ -30,14 +32,24 @@ struct RootView: View {
             TakesView()
         } detail: {
             NavigationStack {
-                if let take = library.selected {
-                    StudioView(take: take).id(take.id)
+                if let take = library.selected, let open, open.id == take.id {
+                    StudioView(take: take, model: open.model).id(take.id)
+                } else if library.selected != nil {
+                    ProgressView()
                 } else {
                     ContentUnavailableView("Choose a take", systemImage: "waveform", description: Text("Or record a new one."))
                 }
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .onChange(of: library.selection, initial: true) { _, id in
+            open?.model.close()
+            library.saveChanges()
+            guard let id, let take = library.selected else { open = nil; return }
+            let model = StudioModel()
+            open = (id, model)
+            Task { await model.open(take, in: library) }
+        }
         .alert(library.problem?.title ?? "", isPresented: $library.isShowingProblem, presenting: library.problem) { _ in
             Button("OK", role: .cancel) {}
         } message: { Text($0.message) }

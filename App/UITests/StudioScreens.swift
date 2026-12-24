@@ -14,8 +14,7 @@ final class StudioScreens: ScreenTestCase {
         let g = app.buttons["G major"].firstMatch
         XCTAssertTrue(g.waitForExistence(timeout: 10))
         picture("key")
-        for _ in 0..<4 where !g.isHittable { app.swipeUp() }
-        g.tap()
+        reach(app, g).tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(key.waitForExistence(timeout: 10))
         XCTAssertTrue(value(key).hasPrefix("G major"), value(key))
@@ -93,8 +92,7 @@ final class StudioScreens: ScreenTestCase {
         if play.label == "Pause" { play.tap() }
         picture("styles")
         let mute = app.buttons["Mute High"]
-        for _ in 0..<6 where !mute.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
-        XCTAssertTrue(mute.isHittable)
+        XCTAssertTrue(reach(app, mute).isHittable)
         mute.tap()
         XCTAssertTrue(mute.isSelected)
         picture("voices")
@@ -280,6 +278,8 @@ final class StudioScreens: ScreenTestCase {
         reach(app, minor).tap()
         XCTAssertEqual(name.label, "A minor")
         app.buttons["Done"].firstMatch.tap()
+        // The song plays on and takes the lane with it.
+        app.buttons["Back to the start"].firstMatch.tap()
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertEqual(first.label, "A minor")
         XCTAssertEqual(value(first), "your choice")

@@ -8,7 +8,7 @@ class ScreenTestCase: XCTestCase {
 
     override func tearDown() async throws {
         // What was on the screen when a test failed says more than its line.
-        if testRun?.hasSucceeded == false { picture("failed-" + name.filter { $0.isLetter }) }
+        if (testRun?.failureCount ?? 0) > 0 { picture("failed-" + name.filter { $0.isLetter }) }
         XCUIDevice.shared.orientation = .portrait
     }
 
@@ -29,7 +29,29 @@ class ScreenTestCase: XCTestCase {
     /// Scrolls until the element can be tapped.
     func reach(_ app: XCUIApplication, _ element: XCUIElement) -> XCUIElement {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
-        for _ in 0..<6 where !element.isHittable { app.swipeUp() }
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<14 {
+            // Small steps with a halt, because a swipe runs on and passes what it should reach.
+            let place = element.frame
+            if element.isHittable, place.midY < screen.maxY - 70 { break }
+            // At the edge, where no slider is that would take the drag.
+            let isBelow = place.midY > screen.minY + 0.6 * screen.height
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: isBelow ? 0.82 : 0.64)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: isBelow ? 0.64 : 0.82))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        return steady(element)
+    }
+
+    /// Waits until an element has stopped moving, so that a tap does not hit its neighbour.
+    @discardableResult
+    func steady(_ element: XCUIElement) -> XCUIElement {
+        var last = element.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.25)
+            let now = element.frame
+            if now == last { break }
+            last = now
+        }
         return element
     }
 

@@ -52,7 +52,7 @@ public struct ScoreLayout: Equatable, Sendable {
             // The last line is only stretched when it is nearly full.
             let stretch = isLast && used < 0.7 * full ? min(1.25, (full - front) / max(1, used - front)) : (full - front) / max(1, used - front)
             system(score, bars: bar..<(bar + count), widths: widths, stretch: stretch, left: left, top: y, front: front)
-            y += tall + 9
+            y += tall + 10.5
             bar += count
         }
         pages[pages.count - 1].height = height ?? y

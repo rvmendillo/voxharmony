@@ -509,7 +509,7 @@ struct ClipView: View {
                 .overlay(alignment: .trailing) { if isSelected { handle(.end) } }
                 .offset(x: left, y: 2)
                 .accessibilityElement()
-                .accessibilityLabel("Clip at \(Format.spoken(clip.start)), \(Format.spoken(clip.length)) long")
+                .accessibilityLabel("Clip at \(clip.start.formatted(.number.precision(.fractionLength(1)))) seconds, \(clip.length.formatted(.number.precision(.fractionLength(1)))) seconds long")
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(.default, select)
                 .accessibilityIdentifier("clip")

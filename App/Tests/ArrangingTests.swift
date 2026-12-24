@@ -35,7 +35,7 @@ final class ArrangingTests: XCTestCase {
 
     private func planned(_ take: Take, _ model: StudioModel) throws -> [[PlannedNote]] {
         let analysis = try XCTUnwrap(model.analysis)
-        return Arrangement(take, analysis)?.plan ?? []
+        return Arrangement(take, analysis, chords: model.chords.chords(take.chordChoice), beats: model.beats(take))?.plan ?? []
     }
 
     func testAnOpenedTakeHasItsVoices() async throws {
