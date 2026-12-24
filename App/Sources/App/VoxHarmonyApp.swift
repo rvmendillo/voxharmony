@@ -48,7 +48,11 @@ struct RootView: View {
             guard let id, let take = library.selected else { open = nil; return }
             let model = StudioModel()
             open = (id, model)
-            Task { await model.open(take, in: library) }
+            Task {
+                // Another take may have been chosen before this one began to open.
+                guard self.open?.model === model else { return }
+                await model.open(take, in: library)
+            }
         }
         .alert(library.problem?.title ?? "", isPresented: $library.isShowingProblem, presenting: library.problem) { _ in
             Button("OK", role: .cancel) {}

@@ -120,6 +120,17 @@ final class TracksTests: XCTestCase {
         try await wait("the missing file") { again.tracks.unreadable == [clip.file] }
     }
 
+    /// Another track begins to lead, and the singer leaves before it is read. Nobody will hear it, so nothing is made.
+    func testNothingIsMadeForAClosedTake() async throws {
+        let (model, id) = try await open()
+        await library.addTrack(from: try file("Lead.wav", tone(3)), to: id, at: 0)
+        library.lead(with: try current(id).trackList[0].id, of: id)
+        model.update(try current(id))
+        model.close()
+        try await Task.sleep(for: .seconds(3))
+        XCTAssertNil(model.analysis); XCTAssertFalse(model.isSinging); XCTAssertFalse(model.tracks.isWorking)
+    }
+
     /// The singer was told that everything made from a take goes with it.
     func testATakeThatIsDeletedDuringAnImportStaysAway() async throws {
         let (model, id) = try await open(), take = try current(id), sound = try file("Long.wav", tone(20))

@@ -151,8 +151,9 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     /// The key in use: the singer's choice, or else the likeliest one.
     public func key(_ analysis: Analysis?) -> Key? { chosenKey ?? analysis?.keys.first?.key }
 
-    /// Seconds of what leads: the first recording, or an added track up to its end.
-    func leadLength(_ analysis: Analysis) -> Double { leadTrack == nil ? duration ?? analysis.duration : analysis.duration }
+    /// Seconds of what leads: the first recording, or an added track up to its end. The first recording stays in the song when
+    /// another track leads, so its length counts too.
+    func leadLength(_ analysis: Analysis) -> Double { leadTrack == nil ? duration ?? analysis.duration : max(duration ?? 0, analysis.duration) }
 
     /// The beats in use, or nil when the singing is free. Players keep the beat better than a singer, so those of a song that
     /// surely belongs to the take count more than what was heard in the singing.

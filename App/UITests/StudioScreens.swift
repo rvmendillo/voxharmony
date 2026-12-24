@@ -168,8 +168,8 @@ final class StudioScreens: ScreenTestCase {
         openDemo(app)
         XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
         let notes = app.buttons["harmony-notes"].firstMatch
-        XCTAssertTrue(notes.waitForExistence(timeout: 60))
-        notes.tap()
+        waitForVoices(app)
+        reach(app, notes).tap()
         let next = app.buttons["roll-Next"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 10))
         next.tap()
@@ -205,7 +205,7 @@ final class StudioScreens: ScreenTestCase {
     func testScoreAndPrograms() {
         let app = open("-demo")
         openDemo(app)
-        XCTAssertTrue(app.buttons["harmony-notes"].waitForExistence(timeout: 90))
+        waitForVoices(app)
         app.buttons["Score"].firstMatch.tap()
         let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bar 1.'")).firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 10))

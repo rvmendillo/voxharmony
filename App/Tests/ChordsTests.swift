@@ -73,6 +73,7 @@ final class ChordsTests: XCTestCase {
     /// E04-REQ-07, 08, 10 and 11.
     func testASongGivesChordsAndStaysOutOfTheExport() async throws {
         let (model, take) = try await open(), url = try band()
+        model.isClicking = true
         await model.pickSong(url, in: library)
         XCTAssertNil(library.problem)
         let song = try XCTUnwrap(model.song)
@@ -82,6 +83,8 @@ final class ChordsTests: XCTestCase {
         let kept = try XCTUnwrap(library.takes.first)
         XCTAssertEqual(kept.chordChoice?.source, .song)
         XCTAssertEqual(model.chords.chords(kept.chordChoice), model.chords.song)
+        XCTAssertEqual(model.clicked, model.beats(kept), "the click follows the beats of the song")
+        model.isClicking = false
         try await waitForVoices(model)
 
         await model.playSong(true, in: library)

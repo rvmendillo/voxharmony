@@ -57,6 +57,14 @@ class ScreenTestCase: XCTestCase {
 
     func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
 
+    /// Waits until the harmonies are made. Their notes can be opened from then on, and the song can be exported.
+    func waitForVoices(_ app: XCUIApplication) {
+        let notes = app.buttons["harmony-notes"].firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 90))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: notes)
+        wait(for: [ready], timeout: 90)
+    }
+
     func openDemo(_ app: XCUIApplication, _ name: String = "Mary Had a Little Lamb") {
         let take = app.staticTexts[name].firstMatch
         XCTAssertTrue(take.waitForExistence(timeout: 30))

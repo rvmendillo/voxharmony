@@ -151,8 +151,8 @@ final class TakeLibrary {
     /// that Undo and Redo know.
     func forgetSong(_ id: Take.ID, isRemoved: Bool) {
         let forget: (inout Take) -> Void = { $0.chordChoice?.forgetSong(isRemoved: isRemoved) }
-        histories[id]?.rewrite(forget)
         change(id, isUndoable: false, forget)
+        if let now = takes.first(where: { $0.id == id }) { histories[id]?.rewrite(now, forget) }
     }
 
     /// False when the take was deleted while something was copied into it. Then the copy goes too, as the singer was told.

@@ -223,14 +223,16 @@ public struct History: Sendable {
     /// A slider that rests has ended its change, also when nobody says that it was let go.
     public mutating func rest() { isMoving = false }
 
-    /// Changes every state that Undo and Redo know, for something that they cannot bring back.
-    public mutating func rewrite(_ change: (inout Take) -> Void) {
+    /// Changes every state that Undo and Redo know, for something that they cannot bring back. `now` is the take after that change.
+    public mutating func rewrite(_ now: Take, _ change: (inout Take) -> Void) {
         for i in past.indices { change(&past[i]) }
         for i in future.indices { change(&future[i]) }
         // Two states can be the same now, and a step between them would seem to do nothing.
         let (before, after) = (past, future)
         past = before.indices.filter { $0 == 0 || before[$0] != before[$0 - 1] }.map { before[$0] }
         future = after.indices.filter { $0 == 0 || after[$0] != after[$0 - 1] }.map { after[$0] }
+        if past.last == now { past.removeLast() }
+        if future.last == now { future.removeLast() }
     }
 
     /// Call after a change that turned out to change nothing.

@@ -31,6 +31,8 @@ final class StudioModel {
     let tracks = TrackRoom()
     /// Clicks on every beat, only for the ears.
     var isClicking = false { didSet { if isClicking != oldValue { play() } } }
+    /// The beats of the click that the player has. A song for the chords can bring others.
+    @ObservationIgnored private(set) var clicked: BeatGrid?
     @ObservationIgnored private weak var library: TakeLibrary?
     /// The added track that leads, as it was when its sound was read.
     private(set) var lead: Track?
@@ -118,8 +120,8 @@ final class StudioModel {
         let wanted = lead
         Task {
             await read(take, library.store)
-            // It may have changed again while this one was read.
-            guard lead == wanted || self.take?.leadTrack == take.leadTrack else { return }
+            // It may have changed again while this one was read, or the singer has left.
+            guard !leaving.isUp, lead == wanted || self.take?.leadTrack == take.leadTrack else { return }
             await open(self.take ?? take, in: library)
         }
     }
@@ -152,7 +154,7 @@ final class StudioModel {
 
     /// Follows what the singer changed. New voices replace the old ones as soon as they are ready; the music goes on.
     func update(_ take: Take) {
-        let nudge = self.take?.chordChoice?.nudge, oldBeats = self.take.flatMap { beats($0) }
+        let nudge = self.take?.chordChoice?.nudge
         self.take = take
         let wantedLead = take.leadTrack.flatMap { id in take.trackList.first { $0.id == id } }
         if phase == .ready, wantedLead?.id != lead?.id || wantedLead?.clips != lead?.clips { return switchLead() }
@@ -161,7 +163,7 @@ final class StudioModel {
         if sheet != chords { chords = sheet }
         // Tempo and chords can have changed, and beats and backings follow them.
         updateTracks()
-        if isSongPlaying && nudge != take.chordChoice?.nudge || isClicking && oldBeats != beats(take) { play() }
+        if isSongPlaying && nudge != take.chordChoice?.nudge || isClicking && clicked != beats(take) { play() }
         let isFollowed = take.chordChoice?.isFollowed ?? true, style = take.style
         let wanted = Arrangement(take, analysis, chords: isFollowed ? sheet.chords(take.chordChoice) : [], beats: beats(take))
         guard wanted != arrangement || wanted == nil else {
@@ -276,7 +278,8 @@ final class StudioModel {
         guard let mixer else { return }
         var sound: any PlayableSound = mixer
         if isSongPlaying, let guide, let song { sound = GuideSound(mixer, song: guide, offset: song.place.offset + (take?.chordChoice?.nudge ?? 0)) }
-        if isClicking, let take, let beats = beats(take) { sound = StudioSound(sound, beats: beats, isClicking: true) }
+        clicked = isClicking ? take.flatMap { beats($0) } : nil
+        if let clicked { sound = StudioSound(sound, beats: clicked, isClicking: true) }
         player.load(sound, controls)
     }
 

@@ -188,8 +188,8 @@ struct TracksView: View {
         if take.loop?.isOn == true { return nil }
         if let beats { return LoopRange(bars: 4, at: player.position, beats: beats) }
         // Not behind the end, where there would be nothing to hear.
-        let start = min(player.position, max(0, model.songLength - 8))
-        return LoopRange(start: start, end: start + 8)
+        let length = model.songLength, start = min(player.position, max(0, length - 8))
+        return LoopRange(start: start, end: min(length, start + 8))
     }
 
     // MARK: Timeline

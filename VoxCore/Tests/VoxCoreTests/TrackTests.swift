@@ -75,6 +75,9 @@ final class TrackTests: XCTestCase {
         XCTAssertGreaterThan(heard.duration, 3); XCTAssertLessThan(try XCTUnwrap(t.beats(heard)?.beats.last), 2)
         t.leadTrack = UUID()
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(t.beats(heard)?.beats.last), heard.duration)
+        // A short lead does not end the song before the first recording does.
+        t.duration = heard.duration + 6
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(t.beats(heard)?.beats.last), heard.duration + 5)
     }
 
     /// E09-REQ-06.
@@ -132,8 +135,9 @@ final class TrackTests: XCTestCase {
         var c = b; c.name = "renamed"
         var history = History()
         for take in [a, b, c] { history.willChange(take, isDone: true) }
-        history.rewrite { $0.chordChoice?.forgetSong(isRemoved: true) }
-        XCTAssertEqual(history.past.map(\.name), ["song", "renamed"], "two states that are the same now are one step")
+        var now = c; now.chordChoice?.nudge = 0.9; now.chordChoice?.forgetSong(isRemoved: true)
+        history.rewrite(now) { $0.chordChoice?.forgetSong(isRemoved: true) }
+        XCTAssertEqual(history.past.map(\.name), ["song"], "a step to a state that is the same now would seem to do nothing")
         let left = try XCTUnwrap(history.past[0].chordChoice)
         XCTAssertNil(left.source); XCTAssertEqual(left.nudge, 0); XCTAssertTrue(left.edits(.song).isEmpty); XCTAssertEqual(left.edits(.melody).count, 1)
     }
