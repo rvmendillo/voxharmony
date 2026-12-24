@@ -31,10 +31,10 @@ final class OverdubSession {
     private var ticker: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
 
-    init(_ take: Take, store: TakeStore, sound: StudioSound, controls: MixControls, microphone: any Microphone, player: TakePlayer = TakePlayer(isWithRecording: true),
+    init(_ take: Take, store: TakeStore, sound: StudioSound, controls: MixControls, microphone: any Microphone, player: TakePlayer? = nil,
          correction: Double = UserDefaults.standard.double(forKey: OverdubSession.correctionKey) / 1_000) {
         self.take = take; self.store = store; self.sound = sound; self.controls = controls
-        self.microphone = microphone; self.player = player; self.correction = correction
+        self.microphone = microphone; self.player = player ?? TakePlayer(isWithRecording: true); self.correction = correction
     }
 
     private var start: Double { Double(sound.start) / sound.sampleRate }

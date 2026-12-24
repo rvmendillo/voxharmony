@@ -37,7 +37,7 @@ public enum PitchClass {
     public static func of(_ midi: Int) -> Int { wrap(midi, 12) }
 
     /// Remainder that is never negative.
-    static func wrap(_ value: Int, _ size: Int) -> Int { ((value % size) + size) % size }
+    public static func wrap(_ value: Int, _ size: Int) -> Int { ((value % size) + size) % size }
 
     private static let sharps = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
     private static let flats = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
