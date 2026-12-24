@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.1
+
+What the review of the last versions found.
+
+- Opening a second take on an iPhone no longer hangs at "Opening the take".
+- MIDI and DAWproject now hold everything that plays notes: imported drums and backings were missing.
+- The score shows an intro that is longer than one bar, and a song with many parts fits on its pages.
+- The count-in keeps the pulse of the song, wherever you start to record.
+- A recording over the music ends when the music stops, for example when headphones are pulled out, and when the device is full. What you sang is kept.
+- Harmonise another track and go back: the first recording sounds exactly once, and work on its copy is only muted.
+- Undo takes back one change at a time, also after a slider that VoiceOver moved. It no longer brings back settings of a song that you removed.
+- Picking another song for the chords keeps the old one until the new one is read.
+- A track that cannot be read no longer takes the others with it, and a missing sound is named.
+- Choose how many bars the loop has, and remove a beat pattern that you no longer need.
+- Moved harmony notes are shown at once. The timeline keeps its zoom when the song grows, and clips follow the finger exactly.
+
 ## 0.12.0
 
 Ready to live with.

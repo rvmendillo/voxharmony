@@ -52,18 +52,24 @@ public final class StudioSound: PlayableSound, @unchecked Sendable {
     public let lead: Int
     public let start: Int
 
-    /// `from` is the place in seconds where the music starts. With `countIn`, a bar of clicks comes first.
+    /// `from` is the place in seconds where the music starts. With `countIn`, a bar of clicks comes first. They lie on the beats
+    /// of the song before that place, so that the music and its clicks go on in the same pulse.
     public init(_ mix: any PlayableSound, beats: BeatGrid?, isClicking: Bool, countIn: Bool = false, from: Double = 0) {
         self.mix = mix
         let rate = mix.sampleRate
         metronome = isClicking ? beats.map { Metronome($0, until: 600, sampleRate: rate) } : nil
         start = Int((from * rate).rounded())
         if countIn {
-            // Without a beat, four seconds are counted.
-            let bar = beats?.beatsPerBar ?? 4, k = beats.map { $0.beat(at: from) } ?? 0
-            let beat = beats.map { ($0.time(ofBeat: k + 1) - $0.time(ofBeat: k)) } ?? 1
-            self.countIn = Metronome(hits: (0..<bar).map { (Int(Double($0) * beat * rate), $0 == 0) }, sampleRate: rate)
-            lead = Int(Double(bar) * beat * rate)
+            if let beats {
+                let last = Int((beats.beat(at: from) - 1e-3).rounded(.up)) - 1, first = last - max(1, beats.beatsPerBar) + 1, begin = beats.time(ofBeat: Double(first))
+                let hits = (first...last).map { (frame: Int(((beats.time(ofBeat: Double($0)) - begin) * rate).rounded()), isBar: beats.startsBar($0)) }
+                self.countIn = Metronome(hits: hits, sampleRate: rate)
+                lead = Int(((from - begin) * rate).rounded())
+            } else {
+                // Without a beat, four seconds are counted.
+                self.countIn = Metronome(hits: (0..<4).map { (frame: Int(Double($0) * rate), isBar: $0 == 0) }, sampleRate: rate)
+                lead = Int(4 * rate)
+            }
         } else {
             self.countIn = nil
             lead = 0

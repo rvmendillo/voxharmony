@@ -24,6 +24,11 @@ public struct ScoreLayout: Equatable, Sendable {
     private static let staffGap = 10.5, margin = 1.0
     private static let sharpSteps = [38, 35, 39, 36, 33, 37, 34], flatSteps = [34, 37, 33, 36, 32, 35, 31]
 
+    /// Points for one space, so that a whole system with every part fits on a page of `height` points.
+    public static func space(for score: Score, usual: Double, height: Double) -> Double {
+        min(usual, height / (Double(max(0, score.parts.count - 1)) * staffGap + 4 + 15))
+    }
+
     /// With `height`, the score is cut into pages. Without it, everything is on one long page.
     public init(_ score: Score, width: Double, height: Double? = nil) {
         guard !score.parts.isEmpty else { return }
@@ -120,9 +125,7 @@ public struct ScoreLayout: Equatable, Sendable {
 
     private mutating func chords(_ score: Score, _ bar: Int, y: Double, _ starts: [Int], _ end: Double, _ place: (Int) -> Double) {
         let from = score.start(ofBar: bar)
-        for sign in score.chords {
-            let isEarly = bar == 0 && sign.start < from
-            guard isEarly || (sign.start >= from && sign.start < from + score.barLength) else { continue }
+        for sign in score.signs(inBar: bar) {
             let at = max(0, sign.start - from), before = starts.last { $0 <= at } ?? 0, after = starts.first { $0 > at }
             // Between two notes it stands between them.
             let a = place(before), b = after.map(place) ?? end, gap = Double((after ?? score.barLength) - before)

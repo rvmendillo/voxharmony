@@ -95,14 +95,20 @@ public struct TakeStore: Sendable {
         let document = folder(of: take).appendingPathComponent("take.json")
         try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
         if let old = try? Data(contentsOf: document) {
-            // Written by a newer build, or damaged: keep a copy, because saving would drop what this build cannot read.
+            // Written by a newer build, or damaged in any part: keep a copy, because saving would drop what this build cannot read.
             let known = try? Self.decoder.decode(Take.self, from: old)
             let copy = folder(of: take).appendingPathComponent("take-before-\(Take.currentVersion).json")
-            if known.map({ $0.version > Take.currentVersion }) ?? true, !FileManager.default.fileExists(atPath: copy.path) { try old.write(to: copy) }
+            let isRead = known.map { $0.version <= Take.currentVersion && $0.trackList.count == Self.trackCount(in: old) } ?? false
+            if !isRead, !FileManager.default.fileExists(atPath: copy.path) { try old.write(to: copy) }
         }
         var take = take
         take.version = Take.currentVersion
         try Self.encoder.encode(take).write(to: document, options: .atomic)
+    }
+
+    private static func trackCount(in document: Data) -> Int {
+        let fields = (try? JSONSerialization.jsonObject(with: document)) as? [String: Any]
+        return (fields?["tracks"] as? [Any])?.count ?? 0
     }
 
     /// What was heard in a take, unless an older build heard it.
@@ -137,16 +143,31 @@ public struct TakeStore: Sendable {
         try Self.encoder.encode(song).write(to: folder(of: take).appendingPathComponent("song.json"), options: .atomic)
     }
 
-    /// Copies a song into the folder of the take. The one before it goes, as the singer has replaced it.
-    public func addSong(_ url: URL, to take: Take) throws -> URL {
+    /// Copies a song into the folder of the take, beside the one that is in use. `useSong` puts it in its place.
+    public func stageSong(_ url: URL, for take: Take) throws -> URL {
         try FileManager.default.createDirectory(at: folder(of: take), withIntermediateDirectories: true)
-        let ending = url.pathExtension.lowercased(), new = folder(of: take).appendingPathComponent("song-new.\(ending)")
-        try? FileManager.default.removeItem(at: new)
+        dropStagedSong(of: take)
+        let new = folder(of: take).appendingPathComponent("song-new.\(url.pathExtension.lowercased())")
         try FileManager.default.copyItem(at: url, to: new)
+        return new
+    }
+
+    /// The new song replaces the one before it, together with what was read in it. Until here, the old one is whole.
+    @discardableResult
+    public func useSong(_ staged: URL, _ reading: SongReading, of take: Take) throws -> URL {
+        let words = folder(of: take).appendingPathComponent("song-new.json")
+        try Self.encoder.encode(reading).write(to: words, options: .atomic)
         try removeSong(of: take)
-        let place = folder(of: take).appendingPathComponent("song.\(ending)")
-        try FileManager.default.moveItem(at: new, to: place)
+        let place = folder(of: take).appendingPathComponent("song.\(staged.pathExtension)")
+        try FileManager.default.moveItem(at: staged, to: place)
+        try FileManager.default.moveItem(at: words, to: folder(of: take).appendingPathComponent("song.json"))
         return place
+    }
+
+    /// Removes a copy that did not become the song.
+    public func dropStagedSong(of take: Take) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder(of: take), includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.deletingPathExtension().lastPathComponent == "song-new" { try? FileManager.default.removeItem(at: file) }
     }
 
     public func removeSong(of take: Take) throws {

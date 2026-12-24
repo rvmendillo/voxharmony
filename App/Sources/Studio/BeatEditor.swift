@@ -36,6 +36,9 @@ struct BeatEditor: View {
                 Menu("Fill in") {
                     ForEach(DrumPart.ready, id: \.name) { ready in Button(ready.name) { change(true) { $0.patterns[place] = ready.pattern } } }
                     Button("Empty", role: .destructive) { change(true) { $0.patterns[place] = DrumPart.Pattern() } }
+                    if drums.patterns.count > 1 {
+                        Button("Remove pattern \(BeatEditor.letter(place))", role: .destructive) { [place] in change(true) { $0.removePattern(place) }; at = max(0, place - 1) }
+                    }
                 }
                 .frame(minHeight: 44)
             }

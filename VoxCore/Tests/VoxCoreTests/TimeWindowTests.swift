@@ -52,5 +52,8 @@ final class TimeWindowTests: XCTestCase {
         w.fit(width: 700, duration: 60); XCTAssertEqual(w.scale, scale)
         w.fit(width: 0, duration: 60); XCTAssertEqual(w.width, 700, "a view without a size yet changes nothing")
         XCTAssertEqual(TimeWindow().time(10), 0)
+        w.fit(width: 700, duration: 75); XCTAssertEqual(w.scale, scale, "a song that grows by an edit keeps the zoom")
+        var short = window(400, 2)
+        short.fit(width: 400, duration: 60); XCTAssertEqual(short.scale, TimeWindow.usualScale, "a zoom that nobody chose follows the length")
     }
 }

@@ -24,6 +24,9 @@ final class PartTests: XCTestCase {
         drums.patterns.append(DrumPart.first)
         drums.put(1, onBar: 2, of: 4); drums.put(nil, onBar: 3, of: 4)
         XCTAssertEqual((0..<5).map(drums.pattern), [0, 0, 1, nil, 0])
+        var fewer = drums; fewer.removePattern(0)
+        XCTAssertEqual(fewer.patterns, [DrumPart.first]); XCTAssertEqual((0..<4).map(fewer.pattern), [nil, nil, 0, nil])
+        fewer.removePattern(0); XCTAssertEqual(fewer.patterns.count, 1, "one always stays")
         drums.patterns[0].tap(0, 5); XCTAssertEqual(drums.patterns[0].rows[0][5], 1); drums.patterns[0].tap(0, 5); XCTAssertEqual(drums.patterns[0].rows[0][5], 0.5)
     }
 
@@ -65,7 +68,9 @@ final class PartTests: XCTestCase {
         XCTAssertEqual(after[1][2].target, 52); XCTAssertEqual(after[0], before[0])
         XCTAssertEqual(after[1].enumerated().filter { $0.element != before[1][$0.offset] }.map(\.offset), [2])
         take.styleID = "pop-solfege"; XCTAssertTrue(take.harmonyEdits("Low").isEmpty, "each style has its own")
-        take.styleID = nil; take.moveHarmony("Low", noteAt: before[1][2].start, to: nil); XCTAssertNil(take.harmonyEdits)
+        take.styleID = nil; take.leadTrack = UUID(); XCTAssertTrue(take.harmonyEdits("Low").isEmpty, "and so has each lead, because its notes are others")
+        take.leadTrack = nil; XCTAssertEqual(take.edited(before[1], voice: "Low"), after[1], "seen before it is sung")
+        take.moveHarmony("Low", noteAt: before[1][2].start, to: nil); XCTAssertNil(take.harmonyEdits)
         XCTAssertEqual(try XCTUnwrap(Arrangement(take, heard)).plan, before)
     }
 
@@ -81,6 +86,25 @@ final class PartTests: XCTestCase {
         XCTAssertEqual(back.parts.map(\.name), ["Melodie ä", "Beat"]); XCTAssertEqual(back.parts.map(\.program), [73, 0]); XCTAssertEqual(back.parts.map(\.isDrums), [false, true])
         XCTAssertEqual(back.parts[0].notes.map(\.midi), [60, 64, 64]); XCTAssertEqual(back.parts[0].notes.map(\.beat), [0, 1, 1.5]); XCTAssertEqual(back.parts[0].notes.map(\.length), [1, 0.5, 2])
         XCTAssertEqual(back.parts[0].notes[0].level, 100.0 / 127, accuracy: 0.005)
+    }
+
+    /// Most programs write files in this way: one track, several channels, no status byte where it stays the same, and a
+    /// silent note-on for the end of a note.
+    func testAMIDIFileOfAnotherProgramIsRead() throws {
+        let events: [UInt8] = [0, 0xF0, 3, 1, 2, 0xF7, 0, 0xFF, 0x58, 4, 3, 2, 24, 8, 0, 0xC0, 24, 0, 0x90, 60, 100, 96, 60, 0, 0, 64, 80, 48, 0x99, 36, 127, 48, 0x90, 64, 0, 0, 0x89, 36, 64, 0, 0xFF, 0x2F, 0]
+        let head: [UInt8] = Array("MThd".utf8) + [0, 0, 0, 6, 0, 0, 0, 1, 0, 96] + Array("MTrk".utf8) + [0, 0, 0, UInt8(events.count)]
+        let file = try MIDIFile(Data(head + events))
+        XCTAssertEqual(file.beatsPerBar, 3); XCTAssertEqual(file.parts.map(\.name), ["Guitar", "Drums"]); XCTAssertEqual(file.parts.map(\.isDrums), [false, true])
+        XCTAssertEqual(file.parts[0].notes.map(\.midi), [60, 64]); XCTAssertEqual(file.parts[0].notes.map(\.beat), [0, 1]); XCTAssertEqual(file.parts[0].notes.map(\.length), [1, 1])
+        XCTAssertEqual(file.parts[1].notes.map(\.beat), [1.5]); XCTAssertEqual(file.parts[1].notes.map(\.length), [0.5])
+    }
+
+    /// MIDI has fifteen channels for melodies. A song can have more parts.
+    func testManyPartsKeepTheirInstruments() throws {
+        let parts = (0..<20).map { MIDIFile.Part(name: "\($0)", program: $0, notes: [PartNote(beat: 0, length: 1, midi: 60)]) }, data = MIDIFile(parts: parts).data(), bytes = [UInt8](data)
+        XCTAssertEqual(try MIDIFile(data).parts.map(\.program), Array(0..<20)); XCTAssertTrue(try MIDIFile(data).parts.allSatisfy { !$0.isDrums })
+        let ports = bytes.indices.dropLast(3).filter { Array(bytes[$0..<($0 + 3)]) == [0xFF, 0x21, 1] }.map { Int(bytes[$0 + 3]) }
+        XCTAssertEqual(ports, (0..<20).map { $0 / 15 })
     }
 
     func testBrokenMIDIDoesNoHarm() {

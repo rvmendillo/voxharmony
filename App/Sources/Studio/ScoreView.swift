@@ -42,7 +42,8 @@ enum ScorePen {
 
     /// A4 pages (E08-REQ-05).
     static func pdf(_ score: Score, to url: URL) throws {
-        let paper = CGRect(x: 0, y: 0, width: 595, height: 842), edge: CGFloat = 36, space: CGFloat = 4.8
+        let paper = CGRect(x: 0, y: 0, width: 595, height: 842), edge: CGFloat = 36
+        let space = CGFloat(ScoreLayout.space(for: score, usual: 4.8, height: Double(paper.height - 2 * edge)))
         let layout = ScoreLayout(score, width: Double((paper.width - 2 * edge) / space), height: Double((paper.height - 2 * edge) / space))
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [kCGPDFContextTitle as String: score.title, kCGPDFContextCreator as String: "VoxHarmony Studio"]
@@ -68,12 +69,9 @@ struct ScoreView: View {
     private var space: CGFloat { width >= 700 ? 7 : 6 }
 
     /// The bar at the playhead.
-    private var now: Int {
-        let beat = song.beat(at: player.position) - song.beat(at: score.firstBar)
-        return Int((beat * 4 / Double(score.barLength)).rounded(.down)) + (score.firstNumber == 0 ? 1 : 0)
-    }
+    private var now: Int { score.bar(at: player.position, in: song) }
 
-    private func time(ofBar bar: Int) -> Double { max(0, song.time(ofBeat: song.beat(at: score.firstBar) + Double(score.start(ofBar: bar)) / 4)) }
+    private func time(ofBar bar: Int) -> Double { score.time(ofBar: bar, in: song) }
 
     var body: some View {
         GeometryReader { area in

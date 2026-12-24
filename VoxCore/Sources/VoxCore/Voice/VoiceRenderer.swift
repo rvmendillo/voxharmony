@@ -84,7 +84,7 @@ public enum VoiceRenderer {
     /// `parts` are the voices of the style that these notes belong to. Returns nil when it is told to stop.
     public static func stems(_ voices: [[PlannedNote]], parts: [Voice] = [], with shifter: VoiceShifter, seed: UInt64, looseness: Double, tune: TuneLine = .still, formant: Double = 1,
                              stop: StopSign? = nil) -> [[Float]]? {
-        let singing = voices.filter { !$0.isEmpty }.count - parts.filter { $0.rule == .improvised }.count
+        let singing = voices.indices.filter { !voices[$0].isEmpty && !($0 < parts.count && parts[$0].rule == .improvised) }.count
         let rest: Float = singing > 3 ? 0.24 : singing > 2 ? 0.32 : 0.45
         var out = [[Float]](repeating: [], count: voices.count)
         out.withUnsafeMutableBufferPointer { slots in

@@ -74,7 +74,8 @@ final class OverdubSession {
 
     private func tick() {
         guard phase == .countIn || phase == .recording else { return }
-        guard microphone.isRecording else { return stop() }
+        // Without the music, for example after headphones were pulled out, nobody can sing in time.
+        guard microphone.isRecording, player.isPlaying else { return stop() }
         // Measured once the music runs evenly, and again and again, because clocks of two devices can drift.
         if let now = player.clock { clock = now }
         time = place(player.position)

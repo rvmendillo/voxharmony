@@ -6,7 +6,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public enum Origin: String, Codable, Sendable { case recorded, imported }
 
     /// Raised whenever a field is added. An older build then knows that it cannot read everything, and `TakeStore` keeps a copy.
-    public static let currentVersion = 4
+    public static let currentVersion = 5
 
     public var version: Int
     public let id: UUID
@@ -72,7 +72,15 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         audioPath = try c.decode(String.self, forKey: .audioPath)
         chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
-        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); tracks = choice(.tracks); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
+        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
+        // One track that cannot be read must not take the others with it.
+        let list: [Readable<Track>]? = choice(.tracks), read = list?.compactMap(\.value) ?? []
+        tracks = read.isEmpty ? nil : read
+    }
+
+    private struct Readable<Value: Decodable>: Decodable {
+        let value: Value?
+        init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
     }
 
     public static let usualLooseness = 0.5
@@ -143,10 +151,13 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     /// The key in use: the singer's choice, or else the likeliest one.
     public func key(_ analysis: Analysis?) -> Key? { chosenKey ?? analysis?.keys.first?.key }
 
+    /// Seconds of what leads: the first recording, or an added track up to its end.
+    func leadLength(_ analysis: Analysis) -> Double { leadTrack == nil ? duration ?? analysis.duration : analysis.duration }
+
     /// The beats in use, or nil when the singing is free. Players keep the beat better than a singer, so those of a song that
     /// surely belongs to the take count more than what was heard in the singing.
     public func beats(_ analysis: Analysis?, song: SongReading? = nil) -> BeatGrid? {
-        let length = duration ?? analysis?.duration ?? 0
+        let length = analysis.map(leadLength) ?? duration ?? 0
         if let chosenBeat { return chosenBeat.grid(heard: analysis?.beats, duration: length) }
         if let song, song.place.confidence >= SongAligner.Place.sure, let beats = song.beats(nudge: chordChoice?.nudge ?? 0, duration: length) { return beats }
         guard let heard = analysis?.beats, heard.confidence >= BeatGrid.sure else { return nil }

@@ -39,8 +39,7 @@ extension Score {
                 out += "      <direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>\(Int(bpm.rounded()))</per-minute></metronome></direction-type><sound tempo=\"\(String(format: "%.2f", bpm))\"/></direction>\n"
             }
         }
-        let signs = isLead ? chords.filter { $0.start >= from && $0.start < from + barLength || bar == 0 && $0.start < from } : []
-        var waiting = signs
+        var waiting = isLead ? signs(inBar: bar) : []
         for symbol in symbols(part, bar: bar) {
             while let sign = waiting.first, sign.start < from + symbol.at + symbol.length { out += harmony(sign, offset: max(0, sign.start - from - symbol.at)); waiting.removeFirst() }
             out += "      <note>"
@@ -98,10 +97,21 @@ extension Score {
         }
         if let song {
             let shift = song.beat(at: firstBar)
+            func add(_ name: String, _ program: Int, isDrums: Bool = false, _ notes: [PartNote]) {
+                guard !notes.isEmpty else { return }
+                out.append(MIDIFile.Part(name: name, program: program, isDrums: isDrums, notes: notes.map { note in var n = note; n.beat = max(0, n.beat - shift + wait); return n }))
+            }
+            // Everything else that plays notes. Melodies of instruments are on paper already.
             for track in tracks {
-                guard let drums = track.drums else { continue }
-                let notes = (0..<song.barCount).flatMap { drums.notes(bar: $0, beatsPerBar: beatsPerBar) }.map { note in var n = note; n.beat = max(0, n.beat - shift + wait); return n }
-                out.append(MIDIFile.Part(name: track.name, program: 0, isDrums: true, notes: notes))
+                if let drums = track.drums {
+                    add(track.name, 0, isDrums: true, drums.notes(in: song))
+                } else if let part = track.part, part.isDrums {
+                    add(track.name, 0, isDrums: true, part.notes)
+                } else if let backing = track.backing, let kind = backing.kind {
+                    let notes = backing.notes(in: song)
+                    add(track.name, kind.chords, notes.chords)
+                    add(track.name + " bass", kind.bass, notes.bass)
+                }
             }
         }
         // What comes before bar one lasts exactly as long as in the song.
@@ -252,7 +262,7 @@ public enum DAWProject {
         for part in midi.parts {
             let track = next(), end = (part.notes.map { $0.beat + $0.length }.max() ?? 0).rounded(.up)
             // The notes are for another instrument. Until there is one, they must not double the stems.
-            tracks += "    <Track contentType=\"notes\" loaded=\"true\" id=\"\(track)\" name=\"\(xml(part.name)) (notes)\">\n" + channel(Strip(level: 0.7, isMuted: false)) + "    </Track>\n"
+            tracks += "    <Track contentType=\"notes\" loaded=\"true\" id=\"\(track)\" name=\"\(xml(part.name)) (notes)\">\n" + channel(Strip(level: 0.7, isMuted: true)) + "    </Track>\n"
             lanes += "      <Lanes track=\"\(track)\" id=\"\(next())\">\n        <Clips id=\"\(next())\">\n          <Clip time=\"0.0\" duration=\"\(n(max(1, end)))\" playStart=\"0.0\">\n            <Notes id=\"\(next())\">\n"
             for note in part.notes { lanes += "              <Note time=\"\(n(note.beat))\" duration=\"\(n(note.length))\" channel=\"\(part.isDrums ? 9 : 0)\" key=\"\(note.midi)\" vel=\"\(n(note.level))\" rel=\"\(n(note.level))\"/>\n" }
             lanes += "            </Notes>\n          </Clip>\n        </Clips>\n      </Lanes>\n"

@@ -28,10 +28,11 @@ public struct TimeWindow: Equatable, Sendable {
     /// Tells the window how wide the view is and how long the take.
     public mutating func fit(width: Double, duration: Double) {
         guard width > 0, duration > 0 else { return }
-        let isNew = scale == 0 || duration != self.duration
+        // A song that grows by an edit keeps the zoom that the singer chose.
+        let isUntouched = scale == 0 || scale == TimeWindow.automatic(self.width, self.duration)
         self.width = width
         self.duration = duration
-        if isNew { scale = TimeWindow.usualScale }
+        if isUntouched { scale = TimeWindow.automatic(width, duration) }
         settle()
     }
 
@@ -66,6 +67,8 @@ public struct TimeWindow: Equatable, Sendable {
     public mutating func show(_ time: Double) {
         if time < start || time > end { follow(time) }
     }
+
+    private static func automatic(_ width: Double, _ duration: Double) -> Double { min(closest, max(usualScale, width / max(1e-9, duration))) }
 
     private mutating func settle() {
         // The whole take always fits when zoomed out.

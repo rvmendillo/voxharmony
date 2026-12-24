@@ -46,14 +46,33 @@ public struct Score: Equatable, Sendable {
     }
 
     public var barLength: Int { 4 * beatsPerBar }
-    /// The number of the first bar: 0 when there is a pickup, otherwise 1.
-    public var firstNumber: Int { (parts.flatMap(\.notes).map(\.start).min() ?? 0) < 0 ? 0 : 1 }
+    /// Bars on paper before bar one: a pickup, or the intro of an instrument.
+    public var barsBefore: Int {
+        let first = parts.flatMap(\.notes).map(\.start).min() ?? 0
+        return first < 0 ? (barLength - 1 - first) / barLength : 0
+    }
+    /// The number of the first bar: 0 when there is a pickup, otherwise 1. A longer intro is counted from 1 too.
+    public var firstNumber: Int { barsBefore == 1 ? 0 : 1 }
     public var barCount: Int {
         let end = max(1, parts.flatMap(\.notes).map(\.end).max() ?? 1)
-        return (end + barLength - 1) / barLength + (firstNumber == 0 ? 1 : 0)
+        return (end + barLength - 1) / barLength + barsBefore
     }
     /// Start of a bar in sixteenths, counted from 0 for the first bar on paper.
-    public func start(ofBar bar: Int) -> Int { (bar - (firstNumber == 0 ? 1 : 0)) * barLength }
+    public func start(ofBar bar: Int) -> Int { (bar - barsBefore) * barLength }
+
+    /// The bar on paper at a time of the song, and the time at which a bar begins.
+    public func bar(at time: Double, in song: SongFrame) -> Int {
+        let beat = song.beat(at: time) - song.beat(at: firstBar)
+        return Int((beat * 4 / Double(barLength) + 1e-6).rounded(.down)) + barsBefore
+    }
+    public func time(ofBar bar: Int, in song: SongFrame) -> Double { max(0, song.time(ofBeat: song.beat(at: firstBar) + Double(start(ofBar: bar)) / 4)) }
+
+    /// The chords that are written over a bar. Of those that sound before the first bar on paper, only the last one still counts there.
+    public func signs(inBar bar: Int) -> [Sign] {
+        let from = start(ofBar: bar), inside = chords.filter { $0.start >= from && $0.start < from + barLength }
+        guard bar == 0, inside.first?.start != from, let early = chords.last(where: { $0.start < from }) else { return inside }
+        return [early] + inside
+    }
 
     /// `voices` are the harmonies with their names. `song` gives beats and chords.
     public init(title: String, lead: [SungNote], voices: [(name: String, notes: [PlannedNote])], key: Key?, song: SongFrame, hasBeat: Bool, tracks: [Track] = []) {

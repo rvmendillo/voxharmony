@@ -113,6 +113,18 @@ public struct DrumPart: Codable, Hashable, Sendable {
         bars[bar] = pattern
     }
 
+    /// Takes a pattern away. The bars that played it are silent then, and one pattern always stays.
+    public mutating func removePattern(_ pattern: Int) {
+        guard patterns.count > 1, patterns.indices.contains(pattern) else { return }
+        patterns.remove(at: pattern)
+        bars = bars.map { $0 == pattern ? nil : $0.map { $0 > pattern ? $0 - 1 : $0 } }
+    }
+
+    /// Everything that sounds in a song.
+    func notes(in song: SongFrame) -> [PartNote] {
+        (0..<song.barCount).flatMap { notes(bar: $0, beatsPerBar: song.beats.beatsPerBar) }.filter { song.time(ofBeat: $0.beat) < song.length }
+    }
+
     /// One bar as notes. A bar of three beats uses the first twelve steps.
     func notes(bar: Int, beatsPerBar: Int) -> [PartNote] {
         guard let p = pattern(ofBar: bar), patterns.indices.contains(p) else { return [] }
@@ -149,6 +161,19 @@ public struct Backing: Codable, Hashable, Sendable {
         Kind(id: "ballad", name: "Ballad", hint: "Broken chords on an electric piano", chords: 4, bass: 33),
         Kind(id: "pad", name: "Pad", hint: "Warm and still", chords: 89, bass: 38),
     ]
+
+    /// Everything that sounds in a song.
+    func notes(in song: SongFrame) -> (chords: [PartNote], bass: [PartNote]) {
+        var spans: [(start: Double, end: Double, chord: Chord)] = []
+        for span in song.chords {
+            guard let chord = span.chord, span.start < song.length else { continue }
+            // Chords begin on beats. A guess that lies beside one is moved onto it.
+            let start = max(0, song.beat(at: span.start).rounded()), end = song.beat(at: min(span.end, song.length)).rounded()
+            guard end > start else { continue }
+            if let last = spans.last, last.chord == chord, last.end == start { spans[spans.count - 1].end = end } else { spans.append((start, end, chord)) }
+        }
+        return notes(spans, beatsPerBar: song.beats.beatsPerBar)
+    }
 
     /// `spans` are the chords of the song in beats.
     func notes(_ spans: [(start: Double, end: Double, chord: Chord)], beatsPerBar: Int) -> (chords: [PartNote], bass: [PartNote]) {

@@ -134,11 +134,14 @@ public struct MIDIFile: Equatable, Sendable {
         for tempo in tempos { song.append((tick(tempo.beat), 1, meta(0x51, bytes(Int((60_000_000 / tempo.bpm).rounded()), 3)))) }
         for mark in marks { song.append((tick(mark.beat), 2, meta(0x06, Array(mark.text.utf8)))) }
         out += chunk(song)
-        var next = 0
+        // Fifteen channels are free for melodies. More parts than that go to a second port, or two would share an instrument.
+        var melodies = 0
+        let needsPorts = parts.filter { !$0.isDrums }.count > 15
         for part in parts {
-            let channel = part.isDrums ? 9 : next
-            if !part.isDrums { next = next + 1 == 9 ? 10 : (next + 1) % 16 }
+            let place = melodies % 15, channel = part.isDrums ? 9 : place < 9 ? place : place + 1, port = part.isDrums ? 0 : melodies / 15
+            if !part.isDrums { melodies += 1 }
             var events: [(tick: Int, order: Int, body: [UInt8])] = [(0, 0, meta(0x03, Array(part.name.utf8))), (0, 1, [0xC0 | UInt8(channel), UInt8(part.program)])]
+            if needsPorts { events.insert((0, 0, meta(0x21, [UInt8(port)])), at: 0) }
             for (i, note) in part.notes.enumerated() {
                 let key = UInt8(min(127, max(0, note.midi)))
                 if let word = part.words[i] { events.append((tick(note.beat), 3, meta(0x05, Array(word.utf8)))) }

@@ -47,6 +47,8 @@ final class StudioModel {
     /// The voices before these, for a singer who compares two styles. Only of short takes, because of their size.
     @ObservationIgnored private var earlier: (arrangement: Arrangement, style: Style, mixer: Mixer)?
     @ObservationIgnored private var guide: GuideSound.Song?
+    /// Counts the wishes to play the song or not, because reading it takes a while and only the last wish counts.
+    @ObservationIgnored private var songRequest = 0
     @ObservationIgnored private var audio: AudioSamples?
     @ObservationIgnored private var shifter: Task<VoiceShifter, Never>?
     /// Raised when the singer leaves the take.
@@ -68,7 +70,7 @@ final class StudioModel {
             shifter = nil
             arrangement = sounding
         }
-        if phase == .opening { await read(take, library.store) }
+        if phase == .opening || audio == nil { await read(take, library.store) }
         guard phase == .ready, let audio else { return }
         // Listening goes on when the singer leaves, and its result is kept for the next time.
         let leaving = leaving
@@ -144,12 +146,13 @@ final class StudioModel {
         leaving.raise()
         stop?.raise()
         isSinging = false
+        tracks.close()
         player.pause()
     }
 
     /// Follows what the singer changed. New voices replace the old ones as soon as they are ready; the music goes on.
     func update(_ take: Take) {
-        let nudge = self.take?.chordChoice?.nudge
+        let nudge = self.take?.chordChoice?.nudge, oldBeats = self.take.flatMap { beats($0) }
         self.take = take
         let wantedLead = take.leadTrack.flatMap { id in take.trackList.first { $0.id == id } }
         if phase == .ready, wantedLead?.id != lead?.id || wantedLead?.clips != lead?.clips { return switchLead() }
@@ -158,7 +161,7 @@ final class StudioModel {
         if sheet != chords { chords = sheet }
         // Tempo and chords can have changed, and beats and backings follow them.
         updateTracks()
-        if isSongPlaying, nudge != take.chordChoice?.nudge { play() }
+        if isSongPlaying && nudge != take.chordChoice?.nudge || isClicking && oldBeats != beats(take) { play() }
         let isFollowed = take.chordChoice?.isFollowed ?? true, style = take.style
         let wanted = Arrangement(take, analysis, chords: isFollowed ? sheet.chords(take.chordChoice) : [], beats: beats(take))
         guard wanted != arrangement || wanted == nil else {
@@ -212,9 +215,13 @@ final class StudioModel {
         take.styleID = soundingStyle.id
         take.adLibSeed = soundingStyle.voices.contains { $0.rule == .improvised } ? take.adLibSeed ?? 0 : nil
         take.beatbox = soundingStyle.voices.contains { $0.rule == .percussion } ? take.beatbox ?? "" : nil
-        // A track that was removed is silent at once.
-        let heard = tracks.order.map { id in take.trackList.first { $0.id == id } ?? Track(name: "", strip: Strip(level: 0)) }
-        return MixControls(take.strips, effects: [take.leadEffect, take.harmonyEffect], tracks: heard).looping(take.loop, sampleRate: mixer?.sampleRate ?? 44_100)
+        return MixControls(take.strips, effects: [take.leadEffect, take.harmonyEffect], tracks: soundingTracks(take)).looping(take.loop, sampleRate: mixer?.sampleRate ?? 44_100)
+    }
+
+    /// The added tracks in the order in which the player has them. One that was removed a moment ago is silent at once and keeps
+    /// its place, so that names and levels never move to a neighbour.
+    func soundingTracks(_ take: Take) -> [Track] {
+        tracks.order.map { id in take.trackList.first { $0.id == id } ?? Track(name: "Removed", strip: Strip(level: 0, isMuted: true)) }
     }
 
     private func load(_ mixer: Mixer, _ arrangement: Arrangement?, _ style: Style) {
@@ -243,10 +250,16 @@ final class StudioModel {
         let parts = soundingStyle.voices, strips = Array(take.strips.dropFirst()), store = library.store, rate = base.sampleRate
         guard take.trackList.count + parts.count <= Track.most else { library.problem = .tooManyTracks; return }
         let made = await Task.detached(priority: .userInitiated) { () -> [Track]? in
-            var out: [Track] = []
+            var out: [Track] = [], written: [URL] = []
             for (i, part) in parts.enumerated() {
                 let voice = base.voice(i)
-                guard let new = try? store.newClip(of: take), (try? WAVFile.write(AudioSamples(sampleRate: rate, channels: [voice]), to: new.url)) != nil else { return nil }
+                guard let new = try? store.newClip(of: take) else { return nil }
+                written.append(new.url)
+                guard (try? WAVFile.write(AudioSamples(sampleRate: rate, channels: [voice]), to: new.url)) != nil else {
+                    // Half a choir helps nobody and would only fill the device.
+                    written.forEach { try? FileManager.default.removeItem(at: $0) }
+                    return nil
+                }
                 out.append(Track(name: part.name, clips: [Clip(file: new.file, start: 0, length: Double(voice.count) / rate)], strip: i < strips.count ? strips[i] : part.strip, effect: take.harmonyEffect))
             }
             return out
@@ -279,9 +292,10 @@ final class StudioModel {
         song = read
         guide = nil
         // A new song starts without the nudge and the changes that belonged to the old one.
-        library.change(take.id) { take in
+        library.forgetSong(take.id, isRemoved: false)
+        library.change(take.id, isUndoable: false) { take in
             var choice = take.chordChoice ?? ChordChoice()
-            choice.source = .song; choice.nudge = 0; choice.removeEdits(in: .song)
+            choice.source = .song
             take.chordChoice = choice
         }
         update(library.takes.first { $0.id == take.id } ?? take)
@@ -293,23 +307,22 @@ final class StudioModel {
         do { try library.store.removeSong(of: take) } catch { library.problem = .notDeleted; return }
         song = nil
         guide = nil
-        library.change(take.id) { take in
-            guard var choice = take.chordChoice else { return }
-            choice.source = nil; choice.nudge = 0; choice.removeEdits(in: .song)
-            take.chordChoice = choice
-        }
+        library.forgetSong(take.id, isRemoved: true)
         update(library.takes.first { $0.id == take.id } ?? take)
     }
 
     /// Lets the song play along, or stops it.
     func playSong(_ isOn: Bool, in library: TakeLibrary) async {
+        songRequest += 1
+        let request = songRequest
         guard isOn != isSongPlaying, let take else { return }
         if isOn, guide == nil {
             guard let url = library.store.songURL(of: take) else { return }
-            guide = await Task.detached(priority: .userInitiated) {
+            let read = await Task.detached(priority: .userInitiated) {
                 (try? AudioImporter.read(url)).map { GuideSound.Song(Listener.analysisSound($0)) }
             }.value
-            guard guide != nil else { return }
+            guard request == songRequest, let read else { return }
+            guide = read
         }
         isSongPlaying = isOn
         play()

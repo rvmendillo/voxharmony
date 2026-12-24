@@ -54,6 +54,13 @@ public struct ChordChoice: Codable, Equatable, Sendable {
         edits[source.rawValue] = edits(source).covered(by: [ChordSpan(start: start, end: end, chord: chord)])
     }
 
+    /// The song was exchanged or removed. What the singer set for it means nothing for another one.
+    public mutating func forgetSong(isRemoved: Bool) {
+        nudge = 0
+        removeEdits(in: .song)
+        if isRemoved, source == .song { source = nil }
+    }
+
     /// Goes back to what the app read.
     public mutating func removeEdits(in source: ChordSource) { edits[source.rawValue] = nil }
 }
@@ -73,7 +80,7 @@ public struct ChordSheet: Equatable, Sendable {
     public init(_ take: Take, _ analysis: Analysis, song: SongReading? = nil) {
         let notes = analysis.notes, beats = take.beats(analysis, song: song)
         self.init(melody: take.key(analysis).map { MelodyChords.read(notes, key: $0, beats: beats) } ?? .none, recording: analysis.chords,
-                  song: song?.chords(nudge: take.chordChoice?.nudge ?? 0, duration: take.duration ?? analysis.duration))
+                  song: song?.chords(nudge: take.chordChoice?.nudge ?? 0, duration: take.leadLength(analysis)))
     }
 
     /// The source in use: the singer's choice where it still exists, or else the take itself when it holds chords.

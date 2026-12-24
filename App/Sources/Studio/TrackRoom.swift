@@ -11,6 +11,8 @@ final class TrackRoom {
     /// The recordings as pictures, by file.
     private(set) var outlines: [String: Waveform] = [:]
     private(set) var isWorking = false
+    /// Recordings that are missing or damaged. Their clips are silent, and the singer has to know.
+    private(set) var unreadable: Set<String> = []
 
     @ObservationIgnored private var recordings: [String: AudioSamples] = [:]
     @ObservationIgnored private var made: [UUID: (need: Need, sound: TrackSound)] = [:]
@@ -72,11 +74,21 @@ final class TrackRoom {
             // Only what the song uses stays in memory.
             let used = Set(tracks.flatMap(\.clips).map(\.file))
             recordings = recordings.filter { used.contains($0.key) }
+            unreadable = used.subtracting(result.0.keys)
             order = tracks.map(\.id)
             sounds = tracks.compactMap { result.1[$0.id]?.sound }
             isWorking = false
             done()
         }
+    }
+
+    /// The singer has left. Nothing is made any longer.
+    func close() {
+        stop?.raise()
+        stop = nil
+        wanted = [:]
+        wantedOrder = []
+        isWorking = false
     }
 
     /// Length of a recording in seconds.

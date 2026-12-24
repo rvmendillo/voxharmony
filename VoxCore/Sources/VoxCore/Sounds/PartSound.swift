@@ -5,20 +5,12 @@ public enum PartSound {
     /// Nil when the track has no parts, or when they need instruments and there are none.
     public static func make(_ track: Track, _ song: SongFrame, font: SoundFont?, sampleRate: Double, stop: StopSign? = nil) -> TrackSound? {
         if let drums = track.drums {
-            let notes = (0..<song.barCount).flatMap { drums.notes(bar: $0, beatsPerBar: song.beats.beatsPerBar) }.filter { song.time(ofBeat: $0.beat) < song.length }
+            let notes = drums.notes(in: song)
             if drums.kit == .mouth { return Beatbox.sound(of: notes, song, sampleRate: sampleRate) }
             return font.flatMap { play([(drums.kit.program, true, notes)], song, $0, sampleRate, stop) }
         }
         if let backing = track.backing, let kind = backing.kind {
-            var spans: [(start: Double, end: Double, chord: Chord)] = []
-            for span in song.chords {
-                guard let chord = span.chord, span.start < song.length else { continue }
-                // Chords begin on beats. A guess that lies beside one is moved onto it.
-                let start = max(0, song.beat(at: span.start).rounded()), end = song.beat(at: min(span.end, song.length)).rounded()
-                guard end > start else { continue }
-                if let last = spans.last, last.chord == chord, last.end == start { spans[spans.count - 1].end = end } else { spans.append((start, end, chord)) }
-            }
-            let notes = backing.notes(spans, beatsPerBar: song.beats.beatsPerBar)
+            let notes = backing.notes(in: song)
             return font.flatMap { play([(kind.chords, false, notes.chords), (kind.bass, false, notes.bass)], song, $0, sampleRate, stop) }
         }
         if let part = track.part { return font.flatMap { play([(part.program, part.isDrums, part.notes)], song, $0, sampleRate, stop) } }

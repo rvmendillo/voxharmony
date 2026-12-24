@@ -19,9 +19,13 @@ public struct HarmonyEdit: Codable, Hashable, Sendable {
 }
 
 extension Take {
-    private func editKey(_ voice: String) -> String { (styleID ?? Style.all[0].id) + "/" + voice }
+    /// Another lead has other notes, so it has changes of its own.
+    private func editKey(_ voice: String) -> String { (leadTrack.map { $0.uuidString + "/" } ?? "") + (styleID ?? Style.all[0].id) + "/" + voice }
 
     public func harmonyEdits(_ voice: String) -> [HarmonyEdit] { harmonyEdits?[editKey(voice)] ?? [] }
+
+    /// The notes of a voice with the singer's changes, before they are sung.
+    public func edited(_ line: [PlannedNote], voice: String) -> [PlannedNote] { HarmonyEdit.apply(harmonyEdits(voice), to: line) }
 
     /// Puts one note of a voice of the style in use on another pitch. Nil gives it back to the app.
     public mutating func moveHarmony(_ voice: String, noteAt start: Double, to target: Int?) {

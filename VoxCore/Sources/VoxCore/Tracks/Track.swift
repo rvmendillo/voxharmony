@@ -73,6 +73,9 @@ public struct LoopRange: Codable, Hashable, Sendable {
         let first = beat - PitchClass.wrap(beat - beats.firstBar, bar)
         self.init(start: max(0, beats.time(ofBeat: Double(first))), end: beats.time(ofBeat: Double(first + bars * bar)))
     }
+
+    /// How many bars it holds, for a singer who wants more or fewer.
+    public func barCount(_ beats: BeatGrid) -> Int { max(1, Int(((beats.beat(at: end) - beats.beat(at: start)) / Double(max(1, beats.beatsPerBar))).rounded())) }
 }
 
 /// Everything that can be done to the tracks of a song. Each edit is a function from one take to the next (AD-17).
@@ -90,9 +93,35 @@ extension Take {
     }
 
     public mutating func removeTrack(_ id: UUID) {
+        if leadTrack == id { leadWithFirst() }
         tracks?.removeAll { $0.id == id }
         if tracks?.isEmpty == true { tracks = nil }
-        if leadTrack == id { leadTrack = nil }
+    }
+
+    /// While an added track leads, the first recording stands in the song as a track of its own. Its file begins with this.
+    public static let firstCopy = "first."
+
+    private func isFirstCopy(_ track: Track) -> Bool { !track.clips.isEmpty && track.clips.allSatisfy { $0.file.hasPrefix(Take.firstCopy) } }
+
+    /// The harmonies are made from this track.
+    public mutating func lead(with id: UUID) {
+        if leadTrack == nil { for i in trackList.indices where isFirstCopy(trackList[i]) { tracks![i].strip.isMuted = false } }
+        leadTrack = id
+    }
+
+    /// The first recording leads again, so its copy must not sound a second time. A copy that the singer has worked on is only
+    /// muted, because nothing that was made by hand may get lost.
+    public mutating func leadWithFirst() {
+        leadTrack = nil
+        for i in trackList.indices.reversed() where isFirstCopy(trackList[i]) {
+            let track = trackList[i], clip = track.clips[0], isWhole = clip.start == 0 && clip.from == 0 && abs(clip.length - (duration ?? clip.length)) < 0.05
+            if track.clips.count == 1, isWhole, clip.fadeIn == Clip.shortestFade, clip.fadeOut == Clip.shortestFade, track.effect == nil {
+                tracks!.remove(at: i)
+            } else {
+                tracks![i].strip.isMuted = true
+            }
+        }
+        if tracks?.isEmpty == true { tracks = nil }
     }
 
     public mutating func edit(_ id: UUID, _ change: (inout Track) -> Void) {
@@ -123,7 +152,11 @@ extension Take {
 
     /// `recording` is the length of the whole recording in seconds.
     public mutating func trimEnd(_ id: UUID, to time: Double, recording: Double) {
-        editClip(id) { $0.length = min(recording - $0.from, max(Clip.shortest, time - $0.start)) }
+        editClip(id) { clip in
+            // A recording that is missing or not read yet says nothing about its length.
+            guard recording - clip.from >= Clip.shortest else { return }
+            clip.length = min(recording - clip.from, max(Clip.shortest, time - clip.start))
+        }
     }
 
     /// Two clips that together sound as the one before. Returns the second one.
@@ -185,6 +218,19 @@ public struct History: Sendable {
             future = []
         }
         isMoving = !isDone
+    }
+
+    /// A slider that rests has ended its change, also when nobody says that it was let go.
+    public mutating func rest() { isMoving = false }
+
+    /// Changes every state that Undo and Redo know, for something that they cannot bring back.
+    public mutating func rewrite(_ change: (inout Take) -> Void) {
+        for i in past.indices { change(&past[i]) }
+        for i in future.indices { change(&future[i]) }
+        // Two states can be the same now, and a step between them would seem to do nothing.
+        let (before, after) = (past, future)
+        past = before.indices.filter { $0 == 0 || before[$0] != before[$0 - 1] }.map { before[$0] }
+        future = after.indices.filter { $0 == 0 || after[$0] != after[$0 - 1] }.map { after[$0] }
     }
 
     /// Call after a change that turned out to change nothing.

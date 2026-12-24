@@ -89,6 +89,8 @@ struct TracksView: View {
                 Button("Record", systemImage: "mic.fill") {
                     if take.trackList.count < Track.most { record() } else { library.problem = .tooManyTracks }
                 }
+                // The music under a recording has to be the song as it is now.
+                .disabled(model.tracks.isWorking)
                 Button("Import a sound", systemImage: "square.and.arrow.down") { isChoosingFile = true }
                 Divider()
                 Button("Beat", systemImage: "square.grid.4x3.fill") { addTrack(Track(name: "Beat", strip: Strip(level: 0.9), drums: DrumPart())) }
@@ -109,6 +111,17 @@ struct TracksView: View {
             Button { change(true) { $0.loop = nextLoop } } label: { tool("Loop", "repeat", isOn: take.loop?.isOn == true) }
                 .accessibilityAddTraits(take.loop?.isOn == true ? .isSelected : [])
                 .accessibilityIdentifier("loop")
+            if let loop = take.loop, loop.isOn, let beats {
+                let count = loop.barCount(beats)
+                Menu {
+                    ForEach([1, 2, 4, 8, 16], id: \.self) { bars in
+                        Button(bars == 1 ? "1 bar" : "\(bars) bars") { change(true) { $0.loop = LoopRange(bars: bars, at: loop.start, beats: beats) } }
+                    }
+                } label: { tool(count == 1 ? "1 bar" : "\(count) bars", "arrow.left.and.right", isOn: false) }
+                    .accessibilityLabel("Length of the loop")
+                    .accessibilityValue(count == 1 ? "1 bar" : "\(count) bars")
+                    .accessibilityIdentifier("loop-length")
+            }
             Button { isSnapping.toggle() } label: { tool("Snap", "square.grid.3x1.below.line.grid.1x2", isOn: isSnapping && beats != nil) }
                 .disabled(beats == nil)
                 .accessibilityAddTraits(isSnapping ? .isSelected : [])
@@ -174,7 +187,9 @@ struct TracksView: View {
     private var nextLoop: LoopRange? {
         if take.loop?.isOn == true { return nil }
         if let beats { return LoopRange(bars: 4, at: player.position, beats: beats) }
-        return LoopRange(start: player.position, end: player.position + 8)
+        // Not behind the end, where there would be nothing to hear.
+        let start = min(player.position, max(0, model.songLength - 8))
+        return LoopRange(start: start, end: start + 8)
     }
 
     // MARK: Timeline
@@ -308,6 +323,9 @@ struct TracksView: View {
 
     private func trackControl(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: 12) {
+            if track.clips.contains(where: { model.tracks.unreadable.contains($0.file) }) {
+                Notice(symbol: "waveform.slash", text: "A sound on this track is missing or damaged, so it is silent.")
+            }
             VoiceStrip(name: track.name, symbol: "waveform", color: Theme.voice(1), usual: .lead, strip: track.strip) { isDone, edit in
                 change(isDone) { $0.edit(track.id) { edit(&$0.strip) } }
             }
@@ -415,7 +433,9 @@ struct HarmonyRoll: View {
         if voices.isEmpty {
             ContentUnavailableView("No harmony voices", systemImage: "pianokeys", description: Text("Choose a style first."))
         } else {
-            let one = voices[min(at, voices.count - 1)], line = model.voices.indices.contains(one.index) ? model.voices[one.index] : []
+            let one = voices[min(at, voices.count - 1)], sung = model.voices.indices.contains(one.index) ? model.voices[one.index] : []
+            // A moved note is seen at once, before it is sung.
+            let line = take.edited(sung, voice: one.voice.name)
             VStack(spacing: 0) {
                 Picker("Voice", selection: $at) { ForEach(voices.indices, id: \.self) { Text(voices[$0].voice.name).tag($0) } }
                     .pickerStyle(.segmented)
@@ -524,7 +544,8 @@ struct ClipView: View {
     }
 
     private func drag(_ part: Part) -> some Gesture {
-        DragGesture(minimumDistance: 4)
+        // The clip moves with the finger, so the way of the finger is measured on the screen and not on the clip.
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .updating($moved) { drag, moved, _ in moved = (part, drag.translation.width / max(1, window.scale)) }
             .onEnded { drag in
                 let by = drag.translation.width / max(1, window.scale)

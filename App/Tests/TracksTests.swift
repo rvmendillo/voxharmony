@@ -98,6 +98,53 @@ final class TracksTests: XCTestCase {
         XCTAssertEqual(try current(id).trackList.count, 3)
     }
 
+    /// While a removed track is still in the sound, names and levels stay with their own tracks.
+    func testNamesStayWithTheirSoundsWhenATrackGoes() async throws {
+        let (model, id) = try await open()
+        for name in ["One", "Two"] { await library.addTrack(from: try file("\(name).wav", tone(2)), to: id, at: 0) }
+        model.update(try current(id))
+        try await wait("two tracks") { model.mixer?.trackCount == 2 }
+        library.change(id) { $0.removeTrack($0.trackList[0].id) }
+        model.update(try current(id))
+        XCTAssertTrue(model.tracks.isWorking)
+        XCTAssertEqual(model.soundingTracks(try current(id)).map(\.name), ["Removed", "Two"])
+        XCTAssertFalse(model.controls.isTrackAudible(0)); XCTAssertTrue(model.controls.isTrackAudible(1))
+        try await wait("one track") { !model.tracks.isWorking && model.mixer?.trackCount == 1 }
+        XCTAssertEqual(model.soundingTracks(try current(id)).map(\.name), ["Two"])
+        // A recording that is gone is named, not hidden.
+        let clip = try current(id).trackList[0].clips[0]
+        XCTAssertTrue(model.tracks.unreadable.isEmpty)
+        try FileManager.default.removeItem(at: try library.store.clipURL(clip.file, of: try current(id)))
+        let again = StudioModel()
+        await again.open(try current(id), in: library)
+        try await wait("the missing file") { again.tracks.unreadable == [clip.file] }
+    }
+
+    /// The singer was told that everything made from a take goes with it.
+    func testATakeThatIsDeletedDuringAnImportStaysAway() async throws {
+        let (model, id) = try await open(), take = try current(id), sound = try file("Long.wav", tone(20))
+        model.close()
+        let work = Task { await library.addTrack(from: sound, to: id, at: 0) }
+        for _ in 0..<1_000 where !library.isImporting { await Task.yield() }
+        library.delete(take)
+        await work.value
+        XCTAssertTrue(library.takes.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: library.store.folder(of: take).path))
+    }
+
+    /// Headphones that are pulled out stop the music. What was sung so far is kept, and the singer does not go on alone.
+    func testARecordingEndsWithTheMusic() async throws {
+        let (model, id) = try await open()
+        let sound = StudioSound(try XCTUnwrap(model.mixer).copy(), beats: BeatGrid(beatsPerMinute: 240, beatsPerBar: 4, downbeat: 0, duration: 10), isClicking: false, countIn: true)
+        let player = TakePlayer(isWithRecording: true)
+        let session = OverdubSession(try current(id), store: library.store, sound: sound, controls: model.controls, microphone: DemoMicrophone(), player: player, correction: 0)
+        await session.begin()
+        try await wait("the recording") { session.phase == .recording && session.time > 1 }
+        player.pause()
+        try await wait("the end") { session.phase == .finished }
+        XCTAssertGreaterThan(try XCTUnwrap(session.clip).length, 0.5)
+    }
+
     /// E09-REQ-13 to 15.
     func testARecordingOverTheMusicFindsItsPlace() async throws {
         let (model, id) = try await open()

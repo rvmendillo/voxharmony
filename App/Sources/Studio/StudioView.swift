@@ -63,7 +63,7 @@ struct StudioView: View {
             Button("Redo", systemImage: "arrow.uturn.forward") { library.redo(take.id) }.disabled(!library.canRedo(take.id)).accessibilityIdentifier("redo")
             Menu {
                 Button("Export", systemImage: "square.and.arrow.up") { sheet = .export }
-                    .disabled(model.phase != .ready || model.analysis == nil || model.isSinging)
+                    .disabled(model.phase != .ready || model.analysis == nil || model.isSinging || model.tracks.isWorking)
                 if let url = try? library.store.audioURL(of: take) {
                     ShareLink(item: url) { Label("Share original", systemImage: "waveform") }
                 }
@@ -231,11 +231,11 @@ struct StudioView: View {
         case .export:
             if let mixer = model.mixer {
                 ExportSheet(title: model.soundingStyle.voices.isEmpty ? take.name : "\(take.name) (\(model.soundingStyle.name))",
-                            names: ["You"] + model.soundingStyle.voices.map(\.name), tracks: model.tracks.order.compactMap { id in take.trackList.first { $0.id == id }?.name },
+                            names: ["You"] + model.soundingStyle.voices.map(\.name), tracks: model.soundingTracks(take).map(\.name),
                             notes: model.score(take).map { score in
                                 var voices = take
                                 voices.styleID = model.soundingStyle.id
-                                return Exporter.Notes(score: score, song: model.frame(take), tracks: model.tracks.order.compactMap { id in take.trackList.first { $0.id == id } }, strips: voices.strips)
+                                return Exporter.Notes(score: score, song: model.frame(take), tracks: model.soundingTracks(take), strips: voices.strips)
                             }, mixer: mixer, controls: model.controls)
             }
         case .tempo:

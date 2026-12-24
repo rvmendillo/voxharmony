@@ -92,7 +92,7 @@ Tap **Tracks** at the top to see the whole song.
 
 - **Add** records another part, imports a sound, or keeps the harmonies of now as tracks. Recording starts at the playhead after one bar of clicks. Use headphones.
 - Tap a clip to choose it. Then drag it to move it, or drag its edges to trim it. The buttons below do the same, and also split, copy and fade it.
-- **Snap** moves clips to the nearest beat. **Loop** repeats four bars around the playhead. **Click** is a metronome that never gets into an export.
+- **Snap** moves clips to the nearest beat. **Loop** repeats four bars around the playhead, and the button beside it makes that one to sixteen bars. **Click** is a metronome that never gets into an export.
 - Tap the name of a track for its level, place and effect. **Harmonise this** makes the harmonies from that track. Your first take stays in the song.
 - **Undo** and **Redo** work for everything you change in a take.
 - When your parts always come too late or too early, correct that at the end of the tempo sheet.
@@ -101,7 +101,7 @@ Tap **Tracks** at the top to see the whole song.
 
 In **Tracks**, tap **Add**.
 
-- **Beat** opens a step sequencer. Tap a cell once for a hit and twice for a soft one. Make up to four patterns, A to D, and tap the bars below to say where each plays. **Mouth** sounds like a beatboxer, **Studio** and **Electric** like drums.
+- **Beat** opens a step sequencer. Tap a cell once for a hit and twice for a soft one. Make up to four patterns, A to D, and tap the bars below to say where each plays. **Fill in** has ready patterns, and removes one that you no longer need. **Mouth** sounds like a beatboxer, **Studio** and **Electric** like drums.
 - **Instrument** adds a piano, a bass, a choir and more. Open its **Piano roll**, tap an empty place to add a note, drag a chosen note to move it, or use the buttons.
 - **Backing from the chords** plays the chords of the song. Change a chord, and the backing follows.
 - **Import MIDI** makes a track of each part in the file.

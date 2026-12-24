@@ -90,7 +90,7 @@ final class SongMicrophone: Microphone {
         private let lock = NSLock()
         private var file: AVAudioFile?
         private let block: AVAudioPCMBuffer
-        private var frames = 0, peak: Float = 0, first: Double?
+        private var frames = 0, peak: Float = 0, first: Double?, hasFailed = false
 
         init(_ url: URL, _ format: AVAudioFormat) throws {
             guard let mono = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1),
@@ -107,17 +107,17 @@ final class SongMicrophone: Microphone {
             let count = min(Int(sound.frameLength), Int(block.frameCapacity))
             lock.lock()
             defer { lock.unlock() }
-            guard let file, count > 0 else { return }
+            guard let file, count > 0, !hasFailed else { return }
             if first == nil { first = time.isHostTimeValid ? AVAudioTime.seconds(forHostTime: time.hostTime) : nil }
             y.update(from: x, count: count)
             block.frameLength = AVAudioFrameCount(count)
             peak = (0..<count).reduce(Float(0)) { max($0, abs(x[$1])) }
-            frames += count
-            try? file.write(from: block)
+            // A full disk ends the recording. What is written already stays.
+            do { try file.write(from: block); frames += count } catch { hasFailed = true }
         }
 
         func close() { lock.lock(); file = nil; lock.unlock() }
-        var state: (frames: Int, peak: Float, first: Double?) { lock.lock(); defer { lock.unlock() }; return (frames, peak, first) }
+        var state: (frames: Int, peak: Float, first: Double?, hasFailed: Bool) { lock.lock(); defer { lock.unlock() }; return (frames, peak, first, hasFailed) }
     }
 
     func askForAccess() async -> Bool { await AVAudioApplication.requestRecordPermission() }
@@ -144,7 +144,7 @@ final class SongMicrophone: Microphone {
         sink?.close()
     }
 
-    var isRecording: Bool { engine.isRunning }
+    var isRecording: Bool { engine.isRunning && sink?.state.hasFailed != true }
     var time: Double { Double(sink?.state.frames ?? 0) / max(1, engine.inputNode.outputFormat(forBus: 0).sampleRate) }
     var level: Float { sink?.state.peak ?? 0 }
     var startedAt: Double? { sink?.state.first }

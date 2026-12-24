@@ -18,9 +18,9 @@ enum AudioImporter {
         }
     }
 
-    /// Copies the sound of a song to a take, in place of the song before it.
+    /// Copies the sound of a song to a take. The song before it stays until the new one has been read.
     static func importSong(_ url: URL, to take: Take, in store: TakeStore, longest: Double = TakeLibrary.longestTake) async throws -> URL {
-        try await withSound(of: url, longest: longest) { sound, _ in try store.addSong(sound, to: take) }
+        try await withSound(of: url, longest: longest) { sound, _ in try store.stageSong(sound, for: take) }
     }
 
     /// Copies a sound for an added track.

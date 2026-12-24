@@ -99,9 +99,14 @@ final class ChordsTests: XCTestCase {
         let again = StudioModel()
         await again.open(kept, in: library)
         XCTAssertEqual(again.song, song)
+        library.change(take.id) { $0.chordChoice?.nudge = 0.3 }
+        library.change(take.id) { $0.name = "Other" }
         await again.removeSong(in: library)
         XCTAssertNil(again.song); XCTAssertNil(library.store.songURL(of: take))
         XCTAssertNil(library.takes.first?.chordChoice?.source)
+        // The file is gone, so Undo brings back the name and nothing of the song.
+        library.undo(take.id)
+        XCTAssertEqual(library.takes.first?.name, take.name); XCTAssertNil(library.takes.first?.chordChoice?.source); XCTAssertEqual(library.takes.first?.chordChoice?.nudge, 0)
         try await waitForVoices(again)
     }
 

@@ -41,6 +41,13 @@ This is the most important part. Use headphones.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
 
+## After the review (0.12.1)
+
+- [ ] On the iPhone, open three takes one after the other. Each opens at once.
+- [ ] Put the playhead between two beats and record a part. Do the four clicks and the music feel like one pulse?
+- [ ] Pull out the headphones while you record. The recording stops, and what you sang is there.
+- [ ] Import a MIDI file with drums and export MIDI. The drums are in it.
+
 ## Score and exchange (0.11.0 and later)
 
 - [ ] Read your own song from the score. Which bar would you write in another way?

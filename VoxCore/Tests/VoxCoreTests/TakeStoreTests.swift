@@ -139,6 +139,27 @@ final class TakeStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.save(take)) { XCTAssertEqual($0 as? TakeStore.Failure, .missingRecording) }
     }
 
+    /// One track that cannot be read is left out. The others stay, and a copy of the document keeps everything.
+    func testAnUnreadableTrackLeavesTheOthers() throws {
+        let store = try TakeStore(root: root)
+        var (take, audio) = try store.prepare(name: "x", origin: .recorded, fileExtension: "wav")
+        try Data([1]).write(to: audio)
+        take.addTrack(Track(name: "One", clips: [Clip(file: "a.wav", start: 0, length: 1)])); take.addTrack(Track(name: "Two"))
+        try store.save(take)
+        let document = store.folder(of: take).appendingPathComponent("take.json"), copy = store.folder(of: take).appendingPathComponent("take-before-\(Take.currentVersion).json")
+        try store.save(take); XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path), "nothing was lost")
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: document)) as? [String: Any]), tracks = try XCTUnwrap(fields["tracks"] as? [[String: Any]])
+        tracks[1]["clips"] = "?"
+        fields["tracks"] = tracks
+        let strange = try JSONSerialization.data(withJSONObject: fields)
+        try strange.write(to: document)
+        let opened = try XCTUnwrap(store.load().first)
+        XCTAssertEqual(opened.trackList.map(\.name), ["One"])
+        try store.save(opened)
+        XCTAssertEqual(try Data(contentsOf: copy), strange)
+        for name in ["", ".", "..", "../audio.wav", "a/b.wav"] { XCTAssertThrowsError(try store.clipURL(name, of: take), name) }
+    }
+
     /// The song for the chords lives and goes with its take.
     func testASongStaysWithItsTake() throws {
         let store = try TakeStore(root: root), (take, audio) = try store.prepare(name: "x", origin: .recorded, fileExtension: "wav")
@@ -147,10 +168,9 @@ final class TakeStoreTests: XCTestCase {
         let file = root.appendingPathComponent("Our Song.M4A")
         try Data([2, 3]).write(to: file)
         XCTAssertNil(store.songURL(of: take)); XCTAssertNil(store.song(of: take))
-        let copy = try store.addSong(file, to: take)
-        XCTAssertEqual(copy.lastPathComponent, "song.m4a"); XCTAssertEqual(store.songURL(of: take)?.lastPathComponent, "song.m4a")
         var reading = SongReading(name: "Our Song", chords: [ChordSpan(start: 0, end: 2, chord: Chord(5), confidence: 0.5)], beats: nil, place: .init(offset: 1.5, confidence: 0.9))
-        try store.save(reading, of: take)
+        let copy = try store.useSong(try store.stageSong(file, for: take), reading, of: take)
+        XCTAssertEqual(copy.lastPathComponent, "song.m4a"); XCTAssertEqual(store.songURL(of: take)?.lastPathComponent, "song.m4a")
         XCTAssertEqual(store.song(of: take), reading)
         XCTAssertEqual(store.load().map(\.id), [take.id], "the song is not taken for a recording")
         reading.version = 0
@@ -158,9 +178,13 @@ final class TakeStoreTests: XCTestCase {
         XCTAssertNil(store.song(of: take), "read by an older build")
         let other = root.appendingPathComponent("other.wav")
         try Data([4]).write(to: other)
-        _ = try store.addSong(other, to: take)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.folder(of: take).path).filter { $0.hasPrefix("song") }, ["song.wav"])
-        XCTAssertThrowsError(try store.addSong(root.appendingPathComponent("gone.mp3"), to: take))
+        func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: store.folder(of: take).path).filter { $0.hasPrefix("song") }.sorted() }
+        _ = try store.stageSong(other, for: take)
+        XCTAssertEqual(store.songURL(of: take)?.lastPathComponent, "song.m4a", "until the new one is read, the old one counts")
+        store.dropStagedSong(of: take); XCTAssertEqual(try files(), ["song.json", "song.m4a"])
+        try store.useSong(try store.stageSong(other, for: take), reading, of: take)
+        XCTAssertEqual(try files(), ["song.json", "song.wav"])
+        XCTAssertThrowsError(try store.stageSong(root.appendingPathComponent("gone.mp3"), for: take))
         XCTAssertEqual(store.songURL(of: take)?.lastPathComponent, "song.wav", "a failed copy leaves the old song")
         try store.removeSong(of: take); try store.removeSong(of: take)
         XCTAssertNil(store.songURL(of: take)); XCTAssertTrue(FileManager.default.fileExists(atPath: audio.path))

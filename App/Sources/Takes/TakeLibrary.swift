@@ -86,14 +86,20 @@ final class TakeLibrary {
 
     /// Call only after the singer has confirmed.
     func delete(_ take: Take) {
+        let waiting = unsaved.removeValue(forKey: take.id)
+        waiting?.cancel()
         do {
-            unsaved.removeValue(forKey: take.id)?.cancel()
             // Exports can hold this take, and the singer was told that everything made from it goes.
             Exporter.removeAll()
             try store.delete(take)
             takes.removeAll { $0.id == take.id }
+            histories[take.id] = nil
             if selection == take.id { selection = nil }
-        } catch { problem = .notDeleted }
+        } catch {
+            // The take stays, and so does its last change.
+            if waiting != nil { save(take.id) }
+            problem = .notDeleted
+        }
     }
 
     /// Changes a take and saves it at once. There is no Save button. While a finger moves a slider, `isDone` is false:
@@ -113,8 +119,15 @@ final class TakeLibrary {
         if isDone { return save(id) }
         unsaved[id] = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { self?.unsaved[id] = nil; self?.save(id) }
+            if !Task.isCancelled { self?.settle(id) }
         }
+    }
+
+    /// A slider has rested for a second. The next change is one of its own for Undo.
+    private func settle(_ id: Take.ID) {
+        unsaved[id] = nil
+        histories[id]?.rest()
+        save(id)
     }
 
     func canUndo(_ id: Take.ID) -> Bool { histories[id]?.past.isEmpty == false }
@@ -125,11 +138,28 @@ final class TakeLibrary {
     func redo(_ id: Take.ID) { step(id) { $0.redo($1) } }
 
     private func step(_ id: Take.ID, _ go: (inout History, Take) -> Take?) {
-        guard let i = takes.firstIndex(where: { $0.id == id }), var history = histories[id], let other = go(&history, takes[i]) else { return }
+        guard let i = takes.firstIndex(where: { $0.id == id }), var history = histories[id], var other = go(&history, takes[i]) else { return }
         histories[id] = history
+        // Measured by the app and not chosen, so it never goes back.
+        other.duration = other.duration ?? takes[i].duration
         takes[i] = other
         unsaved.removeValue(forKey: id)?.cancel()
         save(id)
+    }
+
+    /// The song for the chords is a file, which Undo cannot bring back. So what belongs to it changes now and in every state
+    /// that Undo and Redo know.
+    func forgetSong(_ id: Take.ID, isRemoved: Bool) {
+        let forget: (inout Take) -> Void = { $0.chordChoice?.forgetSong(isRemoved: isRemoved) }
+        histories[id]?.rewrite(forget)
+        change(id, isUndoable: false, forget)
+    }
+
+    /// False when the take was deleted while something was copied into it. Then the copy goes too, as the singer was told.
+    private func isStillThere(_ take: Take) -> Bool {
+        if takes.contains(where: { $0.id == take.id }) { return true }
+        try? store.delete(take)
+        return false
     }
 
     // MARK: Added tracks
@@ -144,13 +174,17 @@ final class TakeLibrary {
             let store = store
             let clip = try await Task.detached(priority: .userInitiated) { try await AudioImporter.importClip(url, to: take, in: store, at: start) }.value
             let name = url.deletingPathExtension().lastPathComponent
-            change(id) { $0.addTrack(Track(name: name.isEmpty ? "Sound" : name, clips: [clip])) }
+            guard isStillThere(take) else { return }
+            var isAdded = false
+            change(id) { isAdded = $0.addTrack(Track(name: name.isEmpty ? "Sound" : name, clips: [clip])) }
+            // Another import may have taken the last place.
+            if !isAdded { problem = .tooManyTracks }
         } catch AudioImporter.Failure.tooLong {
             problem = .songTooLong
         } catch AudioImporter.Failure.noSound {
             problem = .noSound
         } catch {
-            problem = .notCopied
+            if isStillThere(take) { problem = .notCopied }
         }
     }
 
@@ -173,15 +207,11 @@ final class TakeLibrary {
     func lead(with track: UUID?, of id: Take.ID) {
         guard let take = takes.first(where: { $0.id == id }) else { return }
         guard let track else {
-            change(id) { take in
-                take.leadTrack = nil
-                take.tracks?.removeAll { $0.clips.count == 1 && $0.clips[0].file.hasPrefix("first.") }
-                if take.trackList.isEmpty { take.tracks = nil }
-            }
+            change(id) { $0.leadWithFirst() }
             return
         }
         do {
-            let source = try store.audioURL(of: take), file = "first." + source.pathExtension.lowercased(), copy = try store.clipURL(file, of: take)
+            let source = try store.audioURL(of: take), file = Take.firstCopy + source.pathExtension.lowercased(), copy = try store.clipURL(file, of: take)
             let isThere = take.trackList.contains { $0.clips.contains { $0.file == file } }
             guard isThere || take.trackList.count < Track.most else { problem = .tooManyTracks; return }
             if !FileManager.default.fileExists(atPath: copy.path) {
@@ -191,7 +221,7 @@ final class TakeLibrary {
             guard let length = take.duration ?? AudioImporter.duration(of: copy) else { return }
             change(id) { take in
                 if !isThere { take.addTrack(Track(name: "First take", clips: [Clip(file: file, start: 0, length: length)], strip: take.leadStrip ?? .lead)) }
-                take.leadTrack = track
+                take.lead(with: track)
             }
         } catch { problem = .notCopied }
     }
@@ -244,18 +274,24 @@ final class TakeLibrary {
     func addSong(_ url: URL, to take: Take, audio: AudioSamples, notes: [SungNote]) async -> SongReading? {
         let store = store, name = url.deletingPathExtension().lastPathComponent
         do {
-            return try await Task.detached(priority: .userInitiated) {
+            let read = try await Task.detached(priority: .userInitiated) { () async throws -> SongReading in
                 let file = try await AudioImporter.importSong(url, to: take, in: store)
-                let read = Listening.read(try AudioImporter.read(file), name: name, for: audio, notes: notes)
-                try store.save(read, of: take)
-                return read
+                do {
+                    let read = Listening.read(try AudioImporter.read(file), name: name, for: audio, notes: notes)
+                    try store.useSong(file, read, of: take)
+                    return read
+                } catch {
+                    store.dropStagedSong(of: take)
+                    throw error
+                }
             }.value
+            return isStillThere(take) ? read : nil
         } catch AudioImporter.Failure.tooLong {
             problem = .songTooLong
         } catch AudioImporter.Failure.noSound {
             problem = .noSound
         } catch {
-            problem = .notCopied
+            if isStillThere(take) { problem = .notCopied }
         }
         return nil
     }
