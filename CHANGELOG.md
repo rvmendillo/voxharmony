@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.10.0
+
+Beats and instruments.
+
+- Beat: a step sequencer with ten sounds, four patterns, swing, and a plan of which pattern plays in which bar. The Mouth kit is made for a cappella, Studio and Electric are drums.
+- Instruments: fourteen of them, from piano to choir, with a piano roll to write in.
+- Backing: a choir, a doo-wop group, a piano, a ballad or a pad plays the chords of your song and follows every change.
+- Harmony notes: open Notes and put any note of a harmony voice on another pitch. It is sung again in your voice.
+- Import MIDI files. Every part gets a track of its own.
+- Beats, instruments and backings keep their place when you change the tempo.
+- The app is about 25 MB larger, because it brings real instrument sounds.
+
 ## 0.9.0
 
 Build a whole song.

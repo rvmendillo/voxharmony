@@ -12,7 +12,7 @@ public struct TrackSound: Sendable {
 
     public var end: Int { first + left.count }
 
-    /// `x` starts at frame `first` of the song.
+    /// `left` starts at frame `first` of the song.
     public init(first: Int, left: [Float], right: [Float]? = nil) {
         let top = max(1e-6, left.reduce(Float(0)) { max($0, abs($1)) }, (right ?? []).reduce(Float(0)) { max($0, abs($1)) }), up = 32_767 / top
         self.first = first

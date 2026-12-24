@@ -34,7 +34,8 @@ public struct Arrangement: Equatable, Sendable {
         // Whoever asks for a beatbox in free singing gets the best guess.
         let pulse = grid ?? analysis.beats
         beatbox = take.beatbox.flatMap { id in pulse.flatMap { Beatbox(id: id, beats: $0) } }
-        plan = HarmonyPlanner.plan(notes, style: take.style, key: key, chords: chords, beat: 60 / (grid?.beatsPerMinute ?? 110), seed: take.adLibSeed ?? 0)
+        let planned = HarmonyPlanner.plan(notes, style: take.style, key: key, chords: chords, beat: 60 / (grid?.beatsPerMinute ?? 110), seed: take.adLibSeed ?? 0)
+        plan = zip(planned, parts).map { line, part in HarmonyEdit.apply(take.harmonyEdits(part.name), to: line) }
         guard changesLead || !plan.isEmpty else { return nil }
     }
 

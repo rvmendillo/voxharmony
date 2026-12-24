@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 AUDIO_ENDINGS = {".3gp", ".aac", ".ac3", ".aif", ".aiff", ".alac", ".amr", ".ape", ".au", ".caf", ".dts", ".flac", ".m4a", ".m4b", ".m4v", ".mid",
-                 ".mka", ".mkv", ".mov", ".mp2", ".mp3", ".mp4", ".oga", ".ogg", ".opus", ".ra", ".snd", ".tta", ".wav", ".weba", ".webm", ".wma", ".wv"}
+                 ".mka", ".mkv", ".mov", ".mp2", ".mp3", ".mp4", ".oga", ".ogg", ".opus", ".ra", ".sf2", ".sf3", ".snd", ".tta", ".wav", ".weba", ".webm", ".wma", ".wv"}
 # First bytes of MP3 (with and without tags), raw AAC, FLAC, Ogg, CAF, AIFF, AMR, Matroska and WebM, Windows Media, Sun audio, WavPack, Monkey's Audio.
 AUDIO_STARTS = (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2", b"\xff\xf1", b"\xff\xf9", b"fLaC", b"OggS", b"caff", b"FORM", b"#!AMR",
                 b"\x1a\x45\xdf\xa3", b"\x30\x26\xb2\x75", b".snd", b"wvpk", b"MAC ")

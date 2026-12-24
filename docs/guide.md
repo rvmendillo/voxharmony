@@ -97,6 +97,17 @@ Tap **Tracks** at the top to see the whole song.
 - **Undo** and **Redo** work for everything you change in a take.
 - When your parts always come too late or too early, correct that at the end of the tempo sheet.
 
+### Beats and instruments
+
+In **Tracks**, tap **Add**.
+
+- **Beat** opens a step sequencer. Tap a cell once for a hit and twice for a soft one. Make up to four patterns, A to D, and tap the bars below to say where each plays. **Mouth** sounds like a beatboxer, **Studio** and **Electric** like drums.
+- **Instrument** adds a piano, a bass, a choir and more. Open its **Piano roll**, tap an empty place to add a note, drag a chosen note to move it, or use the buttons.
+- **Backing from the chords** plays the chords of the song. Change a chord, and the backing follows.
+- **Import MIDI** makes a track of each part in the file.
+
+**Notes**, beside Key and Tempo, shows the harmony voices in the same kind of piano roll. Move a note up or down, and your voice sings it there. **As planned** gives it back to the app.
+
 ### Export
 
 Open the share menu and choose **Export**:

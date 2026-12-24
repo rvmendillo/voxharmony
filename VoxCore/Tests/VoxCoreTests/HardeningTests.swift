@@ -243,9 +243,9 @@ final class HardeningTests: XCTestCase {
         var take = Take(name: "a", createdAt: Date(timeIntervalSince1970: 0), origin: .recorded, duration: 3, audioPath: "a.wav")
         take.chosenKey = Key(tonic: 0, mode: .major); take.chosenBeat = BeatChoice(beatsPerMinute: 90); take.styleID = "x"
         take.leadStrip = .lead; take.voiceStrips = ["x": [.lead]]; take.looseness = 1; take.seed = 4; take.tune = .pop; take.ownTune = .hard
-        take.leadEffect = EffectChoice(id: "robot"); take.harmonyEffect = EffectChoice(id: "dream"); take.chordChoice = ChordChoice(); take.adLibSeed = 4; take.beatbox = "easy-pop"; take.tracks = [Track(name: "x", clips: [Clip(file: "a", start: 1, length: 2)])]; take.leadTrack = take.id; take.loop = LoopRange(start: 0, end: 1)
+        take.leadEffect = EffectChoice(id: "robot"); take.harmonyEffect = EffectChoice(id: "dream"); take.chordChoice = ChordChoice(); take.adLibSeed = 4; take.beatbox = "easy-pop"; take.tracks = [Track(name: "x", clips: [Clip(file: "a", start: 1, length: 2)])]; take.leadTrack = take.id; take.loop = LoopRange(start: 0, end: 1); take.moveHarmony("Low", noteAt: 1, to: 50)
         let data = try TakeStore.encoder.encode(take), fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let known: [Int: Set<String>] = [4: ["tracks", "leadTrack", "loop", "adLibSeed", "beatbox", "version", "id", "name", "createdAt", "origin", "duration", "audioPath", "chosenKey", "chosenBeat", "chordChoice", "styleID", "leadStrip",
+        let known: [Int: Set<String>] = [4: ["harmonyEdits", "tracks", "leadTrack", "loop", "adLibSeed", "beatbox", "version", "id", "name", "createdAt", "origin", "duration", "audioPath", "chosenKey", "chosenBeat", "chordChoice", "styleID", "leadStrip",
                                              "voiceStrips", "looseness", "seed", "tune", "ownTune", "leadEffect", "harmonyEffect"]]
         XCTAssertEqual(Set(fields.keys), known[Take.currentVersion])
         XCTAssertEqual(try TakeStore.decoder.decode(Take.self, from: data), take)

@@ -124,7 +124,12 @@ final class StudioModel {
 
     private func updateTracks() {
         guard let take, let library, let audio, base != nil else { return }
-        tracks.update(take.trackList.filter { $0.id != take.leadTrack }, of: take, in: library.store, sampleRate: audio.sampleRate) { [weak self] in self?.join() }
+        tracks.update(take.trackList.filter { $0.id != take.leadTrack }, of: take, in: library.store, song: frame(take), sampleRate: audio.sampleRate) { [weak self] in self?.join() }
+    }
+
+    /// Beats, chords and length of the song, for everything that the app plays itself.
+    func frame(_ take: Take) -> SongFrame {
+        SongFrame(beats: beats(take) ?? analysis?.beats, chords: chords.chords(take.chordChoice), length: take.songLength(waveform.duration))
     }
 
     /// The singer leaves. Nothing that nobody will hear is made any longer.
@@ -141,10 +146,11 @@ final class StudioModel {
         self.take = take
         let wantedLead = take.leadTrack.flatMap { id in take.trackList.first { $0.id == id } }
         if phase == .ready, wantedLead?.id != lead?.id || wantedLead?.clips != lead?.clips { return switchLead() }
-        updateTracks()
-        guard let audio, let analysis, let plain, !leaving.isUp else { player.set(controls); return }
+        guard let audio, let analysis, let plain, !leaving.isUp else { updateTracks(); player.set(controls); return }
         let sheet = ChordSheet(take, analysis, song: song)
         if sheet != chords { chords = sheet }
+        // Tempo and chords can have changed, and beats and backings follow them.
+        updateTracks()
         if isSongPlaying, nudge != take.chordChoice?.nudge { play() }
         let isFollowed = take.chordChoice?.isFollowed ?? true, style = take.style
         let wanted = Arrangement(take, analysis, chords: isFollowed ? sheet.chords(take.chordChoice) : [], beats: beats(take))
@@ -222,7 +228,7 @@ final class StudioModel {
     }
 
     /// Seconds of the whole song, for the timeline.
-    var songLength: Double { max(1, take?.songLength(waveform.duration) ?? waveform.duration) }
+    var songLength: Double { max(1, take?.songLength(waveform.duration) ?? 0, mixer.map { Double($0.frameCount) / $0.sampleRate } ?? 0, waveform.duration) }
 
     /// Writes the voices that sound now as tracks of their own. Another track can lead then, and these stay (E09).
     func keepVoices(in library: TakeLibrary) async {

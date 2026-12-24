@@ -14,6 +14,7 @@ struct Problem: Equatable {
     static let notSaved = Problem(title: "Not saved", message: "The change could not be saved. Check the space on this device.")
     static let notDeleted = Problem(title: "Not deleted", message: "The take could not be deleted. Try again.")
     static let notExported = Problem(title: "Not exported", message: "The file could not be written. Try again.")
+    static let noMIDI = Problem(title: "Nothing imported", message: "That file has no notes VoxHarmony can read.")
     static let tooManyTracks = Problem(title: "Nothing added", message: "A song can have up to \(Track.most) added tracks. Remove one first.")
     static let noSpace = Problem(title: "Not exported", message: "Not enough space on this device.")
     static let interrupted = Problem(title: "Recording kept", message: "Recording stopped by a call or another app. The take so far is in your list.")
@@ -151,6 +152,21 @@ final class TakeLibrary {
         } catch {
             problem = .notCopied
         }
+    }
+
+    /// Adds an instrument track for each part of a MIDI file (E10-REQ-11).
+    func addMIDI(from url: URL, to id: Take.ID) {
+        guard let take = takes.first(where: { $0.id == id }) else { return }
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), let file = try? MIDIFile(data), !file.parts.isEmpty else { problem = .noMIDI; return }
+        let room = Track.most - take.trackList.count
+        change(id) { take in
+            for part in file.parts.prefix(max(0, room)) {
+                take.addTrack(Track(name: part.name, strip: Strip(level: 0.7), part: InstrumentPart(program: part.program, isDrums: part.isDrums, notes: part.notes)))
+            }
+        }
+        if file.parts.count > room { problem = .tooManyTracks }
     }
 
     /// Makes the harmonies from an added track. The first recording becomes a track, so that nothing is lost from the song.

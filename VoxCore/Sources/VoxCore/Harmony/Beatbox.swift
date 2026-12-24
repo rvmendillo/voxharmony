@@ -50,7 +50,7 @@ public struct Beatbox: Equatable, Sendable {
 
     /// Every hit between the start and the end of a take, in seconds.
     func times(until end: Double) -> [(sound: Sound, time: Double, level: Double)] {
-        let bar = max(1, beats.beatsPerBar), first = Int((Double(-beats.firstBar) + beats.beat(at: 0)) / Double(bar)) - 1
+        let bar = max(1, beats.beatsPerBar), before = beats.beat(at: 0) - Double(beats.firstBar), first = Int(before / Double(bar)) - 1
         let last = Int(beats.beat(at: end)) / bar + 1, one = hits(inBarsOf: bar)
         guard first <= last else { return [] }
         var out: [(sound: Sound, time: Double, level: Double)] = []
@@ -78,7 +78,7 @@ public struct Beatbox: Equatable, Sendable {
     }
 
     /// One sound of the mouth, with a peak of 1: a soft "b", a "pf", a "ts" and a snap of the fingers.
-    private static func make(_ sound: Sound, _ rate: Double, _ random: inout SeededRandom) -> [Float] {
+    static func make(_ sound: Sound, _ rate: Double, _ random: inout SeededRandom) -> [Float] {
         let length = [0.22, 0.16, 0.06, 0.07][sound.rawValue], count = Int(length * rate), change = random.double(0.95...1.05)
         var out = [Float](repeating: 0, count: count), turn = 0.0
         var low = Biquad.lowPass([700, 6_500, 13_000, 4_200][sound.rawValue] * change, rate), high = Biquad.highPass([40, 900, 6_000, 1_300][sound.rawValue] * change, rate)

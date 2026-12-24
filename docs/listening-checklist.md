@@ -41,6 +41,13 @@ This is the most important part. Use headphones.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
 
+## Beats and instruments (0.10.0 and later)
+
+- [ ] Add a beat with the Mouth kit under Full Acapella. Would you take it for a person?
+- [ ] Try all five backings on one song. Which is too loud or too busy?
+- [ ] Move a harmony note in Notes. Does it still sound like you?
+- [ ] Write four bars of bass in the piano roll. What was hard to do with a finger?
+
 ## Tracks (0.9.0 and later)
 
 - [ ] Clap over the metronome with wired and with wireless headphones. Do the claps lie on the clicks?

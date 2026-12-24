@@ -12,4 +12,5 @@ if [ ! -x "$folder/xcodegen/bin/xcodegen" ]; then
   echo "$sha256  $folder/xcodegen.zip" | shasum -a 256 -c -
   unzip -qo "$folder/xcodegen.zip" -d "$folder"
 fi
+scripts/fetch_sounds.sh
 "$folder/xcodegen/bin/xcodegen" generate

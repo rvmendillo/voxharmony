@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import VoxCore
 
 /// The whole song: the lead, its harmonies and every added track against time. Everything that a finger can drag also has a
@@ -15,6 +16,8 @@ struct TracksView: View {
     @State private var trackID: UUID?
     @AppStorage("snap") private var isSnapping = true
     @State private var isChoosingFile = false
+    @State private var isChoosingMIDI = false
+    @State private var roll: Track?
     @State private var isFollowing = true
     @State private var naming: Track?
     @State private var newName = ""
@@ -38,7 +41,10 @@ struct TracksView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let clip { ClipControl(clip: clip, window: window, player: player, snap: snap, recording: model.tracks.length(of: clip.file), select: { clipID = $0 }, change: change) }
-                    if let track { trackControl(track) }
+                    if let track {
+                        if track.isPlayed { partControl(track) }
+                        trackControl(track)
+                    }
                     if take.trackList.isEmpty {
                         Text("Sing a second part over your music, or add a sound from a file. Every part gets a track of its own.")
                             .font(.callout).foregroundStyle(Theme.secondary)
@@ -46,6 +52,15 @@ struct TracksView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+        // Two importers on one view would hide each other.
+        .background {
+            Color.clear.fileImporter(isPresented: $isChoosingMIDI, allowedContentTypes: [.midi]) { result in
+                if case .success(let url) = result { library.addMIDI(from: url, to: take.id) }
+            }
+        }
+        .sheet(item: $roll) { opened in
+            if let now = take.trackList.first(where: { $0.id == opened.id }) { InstrumentRoll(track: now, take: take, model: model) }
         }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.audio, .movie]) { result in
             if case .success(let url) = result { Task { await library.addTrack(from: url, to: take.id, at: player.position) } }
@@ -75,6 +90,18 @@ struct TracksView: View {
                     if take.trackList.count < Track.most { record() } else { library.problem = .tooManyTracks }
                 }
                 Button("Import a sound", systemImage: "square.and.arrow.down") { isChoosingFile = true }
+                Divider()
+                Button("Beat", systemImage: "square.grid.4x3.fill") { addTrack(Track(name: "Beat", strip: Strip(level: 0.9), drums: DrumPart())) }
+                Menu("Instrument", systemImage: "pianokeys") {
+                    ForEach(InstrumentPart.usual, id: \.program) { one in
+                        Button(one.name) { addTrack(Track(name: one.name, strip: Strip(level: 0.7), part: InstrumentPart(program: one.program))) }
+                    }
+                }
+                Menu("Backing from the chords", systemImage: "guitars") {
+                    ForEach(Backing.all) { kind in Button(kind.name) { addTrack(Track(name: kind.name, strip: Strip(level: 0.6), backing: Backing(id: kind.id))) } }
+                }
+                Button("Import MIDI", systemImage: "music.note.list") { isChoosingMIDI = true }
+                Divider()
                 Button("Keep harmonies as tracks", systemImage: "square.on.square") { Task { await model.keepVoices(in: library) } }
                     .disabled(model.isSinging || model.soundingStyle.voices.isEmpty)
             } label: { tool("Add", library.isImporting ? "hourglass" : "plus", isOn: false) }
@@ -92,6 +119,46 @@ struct TracksView: View {
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func addTrack(_ track: Track) {
+        guard take.trackList.count < Track.most else { library.problem = .tooManyTracks; return }
+        change(true) { $0.addTrack(track) }
+        (clipID, trackID) = (nil, track.id)
+        player.play()
+    }
+
+    /// The editor for what the app plays on this track.
+    @ViewBuilder
+    private func partControl(_ track: Track) -> some View {
+        if let drums = track.drums {
+            BeatEditor(drums: drums, song: model.frame(take), player: player) { isDone, edit in
+                change(isDone) { $0.edit(track.id) { track in if var drums = track.drums { edit(&drums); track.drums = drums } } }
+            }
+        } else if let part = track.part {
+            VStack(alignment: .leading, spacing: 8) {
+                if !part.isDrums {
+                    Picker("Instrument", selection: Binding { part.program } set: { new in change(true) { $0.edit(track.id) { $0.part?.program = new } } }) {
+                        ForEach(InstrumentPart.usual, id: \.program) { Text($0.name).tag($0.program) }
+                        if !InstrumentPart.usual.contains(where: { $0.program == part.program }) { Text(InstrumentPart.name(part.program)).tag(part.program) }
+                    }
+                    .pickerStyle(.menu)
+                }
+                Button { roll = track } label: { Label("Piano roll", systemImage: "pianokeys") }.buttonStyle(SecondButtonStyle()).accessibilityIdentifier("open-roll")
+            }
+        } else if let backing = track.backing {
+            VStack(alignment: .leading, spacing: 8) {
+                if model.chords.chords(take.chordChoice).isEmpty { Notice(symbol: "pianokeys", text: "This song has no chords yet, so the backing is silent.") }
+                LazyVGrid(columns: ChoiceCard.columns, spacing: 12) {
+                    ForEach(Backing.all) { kind in
+                        ChoiceCard(symbol: "guitars", name: kind.name, hint: kind.hint, isSelected: kind.id == backing.id, isBusy: model.tracks.isWorking) {
+                            change(true) { $0.edit(track.id) { $0.backing = Backing(id: kind.id); $0.name = kind.name } }
+                            player.play()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func tool(_ name: String, _ symbol: String, isOn: Bool) -> some View {
@@ -142,8 +209,9 @@ struct TracksView: View {
                     }
                     ForEach(Array(others.enumerated()), id: \.element.id) { i, track in
                         let color = Theme.voice(i + 1)
-                        row(track.name, track.strip.isMuted ? "speaker.slash.fill" : "waveform", color, isSelected: track.id == trackID,
+                        row(track.name, track.strip.isMuted ? "speaker.slash.fill" : track.drums != nil ? "square.grid.4x3.fill" : track.part != nil ? "pianokeys" : track.backing != nil ? "guitars" : "waveform", color, isSelected: track.id == trackID,
                             select: { trackID = trackID == track.id ? nil : track.id }) {
+                            if track.isPlayed { PartLane(track: track, song: model.frame(take), window: window, color: color) }
                             ForEach(track.clips) { clip in
                                 ClipView(clip: clip, window: window, outline: model.tracks.outlines[clip.file], recording: model.tracks.length(of: clip.file), color: color,
                                          isSelected: clip.id == clipID, snap: snap, select: { clipID = clipID == clip.id ? nil : clip.id; trackID = track.id }, change: change)
@@ -261,9 +329,9 @@ struct TracksView: View {
                 .accessibilityValue(Wording.share(effect.amount))
             }
             FlowLayout(spacing: 8) {
-                Button { library.lead(with: track.id, of: take.id) } label: { tool("Harmonise this", "person.wave.2", isOn: false) }
+                if !track.isPlayed { Button { library.lead(with: track.id, of: take.id) } label: { tool("Harmonise this", "person.wave.2", isOn: false) }
                     .accessibilityHint("The harmonies are made from this track.")
-                    .accessibilityIdentifier("harmonise")
+                    .accessibilityIdentifier("harmonise") }
                 Button { newName = track.name; naming = track } label: { tool("Rename", "pencil", isOn: false) }
                 Button { change(true) { $0.removeTrack(track.id) }; trackID = nil; clipID = nil } label: { tool("Remove", "trash", isOn: false) }
                     .accessibilityIdentifier("remove-track")
@@ -272,6 +340,93 @@ struct TracksView: View {
                 }
             }
             .buttonStyle(.plain)
+        }
+    }
+}
+
+/// The notes of a part as thin lines, or the bars of a beat.
+struct PartLane: View {
+    let track: Track
+    let song: SongFrame
+    let window: TimeWindow
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            if let part = track.part {
+                let low = part.notes.map(\.midi).min() ?? 60, high = max(low + 12, part.notes.map(\.midi).max() ?? 72)
+                for note in part.notes {
+                    let from = window.x(song.time(ofBeat: note.beat)), to = window.x(song.time(ofBeat: note.beat + note.length))
+                    guard to > 0, from < size.width else { continue }
+                    let y = 4 + (size.height - 12) * Double(high - note.midi) / Double(high - low)
+                    context.fill(Path(roundedRect: CGRect(x: from, y: y, width: max(2, to - from - 1), height: 4), cornerRadius: 2), with: .color(color))
+                }
+                return
+            }
+            let bar = max(1, song.beats.beatsPerBar)
+            for k in 0..<song.barCount {
+                let from = window.x(song.time(ofBeat: Double(k * bar))), to = min(window.x(song.length), window.x(song.time(ofBeat: Double((k + 1) * bar))))
+                guard to > 0, from < size.width, track.backing != nil || track.drums?.pattern(ofBar: k) != nil else { continue }
+                context.fill(Path(roundedRect: CGRect(x: from + 1, y: 6, width: max(2, to - from - 2), height: size.height - 12), cornerRadius: 6), with: .color(color.opacity(0.35)))
+                if let p = track.drums?.pattern(ofBar: k), to - from > 16 { context.draw(Text(["A", "B", "C", "D"][p % 4]).font(.caption2.weight(.semibold)).foregroundStyle(Theme.ink), at: CGPoint(x: from + 10, y: size.height / 2)) }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The piano roll of an instrument track.
+struct InstrumentRoll: View {
+    let track: Track
+    let take: Take
+    let model: StudioModel
+    @Environment(TakeLibrary.self) private var library
+
+    var body: some View {
+        let song = model.frame(take), part = track.part ?? InstrumentPart(program: 0)
+        PianoRoll(title: track.name, notes: part.notes.map { RollNote(id: $0.id.uuidString, start: song.time(ofBeat: $0.beat), end: song.time(ofBeat: $0.beat + $0.length), midi: $0.midi) },
+                  shadow: model.analysis?.notes ?? [], key: take.key(model.analysis), song: song, player: model.player, canChangeTime: true,
+                  add: { midi, time in edit { $0.add(midi, at: song.beat(at: time)) } },
+                  move: { note, midi, start, end in
+                      let from = song.beat(at: start), to = song.beat(at: end)
+                      edit { part in if let id = UUID(uuidString: note.id) { part.edit(id) { $0.midi = midi; $0.beat = from; $0.length = to - from } } }
+                  },
+                  remove: { note in edit { part in if let id = UUID(uuidString: note.id) { part.remove(id) } } })
+    }
+
+    private func edit(_ change: (inout InstrumentPart) -> Void) {
+        library.change(take.id) { $0.edit(track.id) { track in if var part = track.part { change(&part); track.part = part } } }
+    }
+}
+
+/// The piano roll of a harmony voice. Its times are those of the singer, so only the pitch can change (E10-REQ-10).
+struct HarmonyRoll: View {
+    let take: Take
+    let model: StudioModel
+    @Environment(TakeLibrary.self) private var library
+    @State private var at = 0
+
+    private var voices: [(index: Int, voice: Voice)] {
+        take.style.voices.enumerated().filter { ![.improvised, .percussion].contains($0.element.rule) }.map { ($0.offset, $0.element) }
+    }
+
+    var body: some View {
+        if voices.isEmpty {
+            ContentUnavailableView("No harmony voices", systemImage: "pianokeys", description: Text("Choose a style first."))
+        } else {
+            let one = voices[min(at, voices.count - 1)], line = model.voices.indices.contains(one.index) ? model.voices[one.index] : []
+            VStack(spacing: 0) {
+                Picker("Voice", selection: $at) { ForEach(voices.indices, id: \.self) { Text(voices[$0].voice.name).tag($0) } }
+                    .pickerStyle(.segmented)
+                    .padding([.horizontal, .top], 16)
+                PianoRoll(title: one.voice.name, notes: line.map { RollNote(id: "\($0.start)", start: $0.start, end: $0.end, midi: $0.target) }, shadow: model.analysis?.notes ?? [],
+                          key: take.key(model.analysis), song: model.frame(take), player: model.player, canChangeTime: false,
+                          move: { note, midi, _, _ in library.change(take.id) { $0.moveHarmony(one.voice.name, noteAt: note.start, to: midi) } },
+                          reset: { note in library.change(take.id) { $0.moveHarmony(one.voice.name, noteAt: note.start, to: nil) } })
+                    .id(one.index)
+            }
+            .background(Theme.surface)
         }
     }
 }

@@ -13,23 +13,53 @@ final class TrackRoom {
     private(set) var isWorking = false
 
     @ObservationIgnored private var recordings: [String: AudioSamples] = [:]
-    @ObservationIgnored private var made: [UUID: (clips: [Clip], sound: TrackSound)] = [:]
-    @ObservationIgnored private var wanted: [Track] = []
+    @ObservationIgnored private var made: [UUID: (need: Need, sound: TrackSound)] = [:]
+    @ObservationIgnored private var wanted: [UUID: Need] = [:]
+    @ObservationIgnored private var wantedOrder: [UUID] = []
+    @ObservationIgnored private var stop: StopSign?
+
+    /// What the sound of a track is made from. Level, place and effect are the work of the mixer.
+    private struct Need: Equatable, Sendable {
+        var clips: [Clip], part: InstrumentPart?, drums: DrumPart?, backing: Backing?
+        /// Only what the app plays itself follows tempo and chords, and only a backing needs the chords.
+        var song: SongFrame?
+        init(_ track: Track, _ frame: SongFrame) {
+            clips = track.clips; part = track.part; drums = track.drums; backing = track.backing
+            guard track.isPlayed else { return }
+            var frame = frame
+            if backing == nil { frame.chords = [] }
+            if part != nil { frame.length = 0 }
+            song = frame
+        }
+    }
 
     /// Calls `done` when other sounds are ready.
-    func update(_ tracks: [Track], of take: Take, in store: TakeStore, sampleRate: Double, done: @escaping @MainActor () -> Void) {
-        let isSame = tracks.map(\.id) == wanted.map(\.id) && tracks.map(\.clips) == wanted.map(\.clips)
-        wanted = tracks
-        guard !isSame else { return }
+    func update(_ tracks: [Track], of take: Take, in store: TakeStore, song: SongFrame, sampleRate: Double, done: @escaping @MainActor () -> Void) {
+        let needs = Dictionary(uniqueKeysWithValues: tracks.map { ($0.id, Need($0, song)) }), ids = tracks.map(\.id)
+        guard needs != wanted || ids != wantedOrder else { return }
+        wanted = needs
+        wantedOrder = ids
         isWorking = true
-        let known = recordings, old = made
+        self.stop?.raise()
+        let stop = StopSign(), known = recordings, old = made
+        self.stop = stop
         Task {
-            let result = await Task.detached(priority: .userInitiated) { () -> ([String: AudioSamples], [UUID: (clips: [Clip], sound: TrackSound)], [String: Waveform]) in
-                let changed = tracks.filter { old[$0.id]?.clips != $0.clips }
+            let result = await Task.detached(priority: .userInitiated) { () -> ([String: AudioSamples], [UUID: (need: Need, sound: TrackSound)], [String: Waveform]) in
+                let changed = tracks.filter { old[$0.id]?.need != needs[$0.id] }
                 let sounds = TrackRoom.recordings(of: changed, take, store, sampleRate: sampleRate, known: known)
-                var new: [UUID: (clips: [Clip], sound: TrackSound)] = [:]
+                var new: [UUID: (need: Need, sound: TrackSound)] = [:]
                 for track in tracks {
-                    new[track.id] = old[track.id].flatMap { $0.clips == track.clips ? $0 : nil } ?? (track.clips, TrackSound.make(track, recordings: sounds, sampleRate: sampleRate))
+                    let need = needs[track.id]!
+                    if let same = old[track.id], same.need == need { new[track.id] = same; continue }
+                    let sound: TrackSound
+                    if track.isPlayed {
+                        // The mouth needs no sound bank, so that a beat for a cappella starts at once.
+                        let font = track.drums?.kit == .mouth ? nil : SoundBank.font
+                        sound = PartSound.make(track, song, font: font, sampleRate: sampleRate, stop: stop) ?? TrackSound(first: 0, left: [])
+                    } else {
+                        sound = TrackSound.make(track, recordings: sounds, sampleRate: sampleRate)
+                    }
+                    new[track.id] = (need, sound)
                 }
                 let fresh = sounds.filter { known[$0.key] == nil }.mapValues { Waveform($0.voice(), sampleRate: $0.sampleRate) }
                 return (sounds, new, fresh)
@@ -37,7 +67,7 @@ final class TrackRoom {
             recordings.merge(result.0) { _, new in new }
             outlines.merge(result.2) { _, new in new }
             // The singer went on editing meanwhile. The next result is on its way.
-            guard wanted.map(\.id) == tracks.map(\.id), wanted.map(\.clips) == tracks.map(\.clips) else { return }
+            guard self.stop === stop, !stop.isUp else { return }
             made = result.1
             // Only what the song uses stays in memory.
             let used = Set(tracks.flatMap(\.clips).map(\.file))

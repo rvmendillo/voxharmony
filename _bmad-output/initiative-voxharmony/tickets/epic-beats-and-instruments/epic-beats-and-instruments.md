@@ -35,8 +35,8 @@ A singer turns a melody into a song with a beat, a bass and chords, without any 
 
 - **E10-REQ-01 — Step sequencer:** The drum track shall hold patterns of sixteen steps for at least eight drum sounds.
 - **E10-REQ-02 — Patterns:** The singer shall place up to four different patterns on the bars of a song.
-- **E10-REQ-03 — Swing:** The Swing control shall delay every second step by up to a third of a beat.
-- **E10-REQ-04 — Own sounds:** The app shall make every drum and instrument sound itself, without recorded samples.
+- **E10-REQ-03 — Swing:** The Swing control shall delay every second step by up to a third of a step.
+- **E10-REQ-04 — Free sounds:** The app shall play instruments from sounds whose licence allows it, and the build shall fetch them, so that none is in the repository.
 - **E10-REQ-05 — Piano roll:** WHEN the singer adds, moves, stretches or removes a note in the piano roll, the app shall play the changed notes.
 - **E10-REQ-06 — Instruments:** The app shall offer at least five instruments, among them keys, bass and a pad.
 - **E10-REQ-07 — Backing from chords:** WHEN the singer picks a backing, the app shall play the chord lane with a bass and a chord instrument.

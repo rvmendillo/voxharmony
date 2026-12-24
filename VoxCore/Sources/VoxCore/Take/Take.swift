@@ -35,6 +35,8 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     /// The added track that the harmonies are made from. Nil for the first recording.
     public var leadTrack: UUID?
     public var loop: LoopRange?
+    /// Harmony notes that the singer moved, for every style and voice.
+    public var harmonyEdits: [String: [HarmonyEdit]]?
     /// 0 for voices like a machine, 1 for a relaxed choir.
     public var looseness: Double?
     /// Where the small differences between voices come from (AD-8). Nil until the singer asks for others.
@@ -70,7 +72,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         audioPath = try c.decode(String.self, forKey: .audioPath)
         chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
-        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); tracks = choice(.tracks); leadTrack = choice(.leadTrack); loop = choice(.loop); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
+        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); tracks = choice(.tracks); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
     }
 
     public static let usualLooseness = 0.5

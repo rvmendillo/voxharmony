@@ -14,8 +14,9 @@ PARTS = {
     "PrivacyInfo.xcprivacy": "the privacy manifest",
     "THIRD_PARTY_NOTICES.md": "the third-party licences",
     "NMPModel.mlmodelc": "the compiled Basic Pitch model",
+    "GeneralUser-GS.sf2": "the sounds of the instruments",
 }
-LARGEST = 15_000_000
+LARGEST = 45_000_000
 AUDIO = (".m4a", ".mp3", ".mp4", ".mov", ".wav", ".caf", ".aac", ".aiff", ".flac")
 
 

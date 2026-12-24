@@ -4,7 +4,7 @@ import VoxCore
 /// One take, open for listening and arranging.
 struct StudioView: View {
     private enum Sheet: Hashable, Identifiable {
-        case key, tempo, chords, effects, export, record
+        case key, tempo, chords, effects, export, record, notes
         /// One chord, at the moment that was tapped.
         case chord(Double)
         var id: Self { self }
@@ -172,6 +172,9 @@ struct StudioView: View {
                 Chip(label: "Chords", symbol: "pianokeys", title: "Chords", detail: Wording.name(model.chords.source(take.chordChoice))) { sheet = .chords }
                     .accessibilityIdentifier("chords")
             }
+            if !model.voices.isEmpty {
+                Chip(label: "Harmony notes", symbol: "pianokeys", title: "Notes") { sheet = .notes }.accessibilityIdentifier("harmony-notes")
+            }
             Chip(label: "Effects", symbol: "wand.and.rays", title: "Effects", detail: Wording.effects(take)) { sheet = .effects }
                 .accessibilityIdentifier("effects")
         }
@@ -198,6 +201,8 @@ struct StudioView: View {
             EffectsSheet(take: take, key: key, hasMelody: model.analysis?.hasMelody == true, isSinging: model.isSinging, player: model.player) { isDone, edit in
                 library.change(take.id, isDone: isDone, edit)
             }
+        case .notes:
+            HarmonyRoll(take: take, model: model)
         case .record:
             if let mixer = model.mixer {
                 OverdubView(session: OverdubSession(take, store: library.store, sound: StudioSound(mixer.copy(), beats: beats, isClicking: model.isClicking, countIn: true, from: model.player.position),

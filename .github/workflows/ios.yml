@@ -25,7 +25,8 @@ jobs:
         with:
           enable-cache: false
       - run: swift --version
-      - run: scripts/check.sh
+      - run: scripts/fetch_sounds.sh
+      - run: SOUND_BANK="$PWD/App/Sounds/GeneralUser-GS.sf2" scripts/check.sh
 
   # Intel runners: arm64 ones (macos-26) were short of capacity in December 2026. The first run here waited six minutes unstarted.
   ipa:

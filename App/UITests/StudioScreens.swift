@@ -164,6 +164,45 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(app.otherElements["notes"].firstMatch.waitForExistence(timeout: 10))
     }
 
+    /// E10: a beat, an instrument with its piano roll, and a harmony note on another pitch.
+    func testBeatsAndInstruments() {
+        let app = open("-demo")
+        openDemo(app)
+        XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
+        let notes = app.buttons["harmony-notes"].firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 60))
+        notes.tap()
+        let next = app.buttons["roll-Next"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        next.tap()
+        let roll = app.otherElements["piano-roll"].firstMatch, before = value(roll)
+        app.buttons["roll-Up"].firstMatch.tap()
+        let moved = expectation(for: NSPredicate { _, _ in MainActor.assumeIsolated { self.value(roll) != before } }, evaluatedWith: roll)
+        wait(for: [moved], timeout: 30)
+        picture("harmony-notes")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Tracks"].firstMatch.tap()
+        let add = app.buttons["add-track"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        app.buttons["Beat"].firstMatch.tap()
+        let step = app.buttons["step-0-3"].firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 20))
+        XCTAssertEqual(value(step), "Off")
+        step.tap()
+        XCTAssertEqual(value(step), "On")
+        picture("beat")
+        add.tap()
+        app.buttons["Instrument"].firstMatch.tap()
+        app.buttons["Piano"].firstMatch.tap()
+        reach(app, app.buttons["open-roll"].firstMatch).tap()
+        let place = app.buttons["roll-Add at playhead"].firstMatch
+        XCTAssertTrue(place.waitForExistence(timeout: 10))
+        place.tap()
+        XCTAssertEqual(value(app.otherElements["piano-roll"].firstMatch), "1 notes")
+        picture("piano-roll")
+    }
+
     /// Tune and effects are chosen by ear: a tap turns them on and starts the music.
     func testEffects() {
         let app = open("-demo")

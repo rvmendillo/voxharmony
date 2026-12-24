@@ -41,11 +41,19 @@ public struct Track: Codable, Hashable, Identifiable, Sendable {
     public var clips: [Clip]
     public var strip: Strip
     public var effect: EffectChoice?
+    /// What the app plays itself on this track: notes for an instrument, drum patterns, or an accompaniment.
+    public var part: InstrumentPart?
+    public var drums: DrumPart?
+    public var backing: Backing?
+
+    public var isPlayed: Bool { part != nil || drums != nil || backing != nil }
 
     /// As many as a phone holds together with the harmonies.
     public static let most = 12
 
-    public init(id: UUID = UUID(), name: String, clips: [Clip] = [], strip: Strip = .lead, effect: EffectChoice? = nil) {
+    public init(id: UUID = UUID(), name: String, clips: [Clip] = [], strip: Strip = .lead, effect: EffectChoice? = nil,
+                part: InstrumentPart? = nil, drums: DrumPart? = nil, backing: Backing? = nil) {
+        self.part = part; self.drums = drums; self.backing = backing
         self.id = id; self.name = name; self.clips = clips; self.strip = strip; self.effect = effect
     }
 
