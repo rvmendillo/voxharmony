@@ -113,7 +113,7 @@ final class TakeScreens: ScreenTestCase {
     /// E06-REQ-02 and 04: the main actions stay in reach with the largest text and in landscape.
     func testLargestTextAndLandscape() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchArguments = ["-hard-takes", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 30))
         picture("takes-largest-text")
@@ -135,5 +135,12 @@ final class TakeScreens: ScreenTestCase {
         let notes = app.otherElements["notes"].firstMatch, key = app.buttons["key"].firstMatch
         XCTAssertLessThanOrEqual(notes.frame.maxX, key.frame.minX + 1, "the notes stand beside the controls")
         picture("studio-landscape")
+        // The oldest take stands at the end of the list, below the screen of a phone held sideways.
+        let last = app.staticTexts["Earlier recording"].firstMatch
+        if !last.exists || !last.isHittable { app.navigationBars.buttons.firstMatch.tap() }
+        XCTAssertTrue(app.staticTexts["Only noise"].firstMatch.waitForExistence(timeout: 40))
+        picture("takes-landscape")
+        openDemo(app, "Earlier recording")
+        XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 60))
     }
 }

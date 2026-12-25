@@ -27,8 +27,8 @@ final class KaraokeScreens: ScreenTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["pitch-lane"].firstMatch.waitForExistence(timeout: 40))
         sleep(7)
         picture("karaoke-stage")
-        // On a slow machine the song can have ended by itself.
-        if stop.exists, stop.isHittable { stop.tap() }
+        // The simulator of an iPad hardly answers while it draws the stage. There the song ends by itself, as it also must.
+        if UIDevice.current.userInterfaceIdiom == .phone { stop.tap() } else { sleep(25) }
         let studio = app.buttons["open-in-studio"].firstMatch
         XCTAssertTrue(studio.waitForExistence(timeout: 60))
         picture("karaoke-result")
@@ -59,6 +59,8 @@ final class KaraokeScreens: ScreenTestCase {
         XCTAssertTrue(make.waitForExistence(timeout: 40))
         picture("video-sheet")
         reach(app, make).tap()
+        // Making a video takes the whole simulator, so it is left alone for a while.
+        sleep(UIDevice.current.userInterfaceIdiom == .phone ? 10 : 90)
         XCTAssertTrue(app.buttons["share-video"].waitForExistence(timeout: 300))
         // The player needs a moment for its first picture.
         sleep(4)

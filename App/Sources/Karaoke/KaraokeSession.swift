@@ -12,6 +12,8 @@ final class KaraokeSession {
     private(set) var phase = Phase.starting
     /// Place in the song that the singer hears, in seconds. Negative while the song waits.
     private(set) var time = -KaraokeSession.wait
+    /// The line that is sung now. It changes far less often than the time, and so do the words on the screen.
+    private(set) var line: Int?
     private(set) var levels: [Float] = []
     private(set) var heard: [HeardPitch] = []
     private(set) var points: Int?
@@ -31,7 +33,7 @@ final class KaraokeSession {
     private let player: TakePlayer
     private let monitor: VoiceMonitor
     private let correction: Double
-    private let guide: PitchGuide?
+    let guide: PitchGuide?
     private var take: Take?
     private var filming: Filming?
     private var clock: (time: Double, position: Double)?
@@ -99,6 +101,8 @@ final class KaraokeSession {
             try? store.note(footage, of: take)
         }
         time = sound.songTime(player.heardPosition)
+        let now = song.lyrics?.index(at: time)
+        if now != line { line = now }
         levels.append(microphone.level)
         if levels.count > 240 { levels.removeFirst(levels.count - 240) }
         guard let guide else { return }

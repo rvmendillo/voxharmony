@@ -5,6 +5,8 @@
 - A video no longer begins with a dark picture.
 - A new best in karaoke is called one.
 - Karaoke and Video stand under each other when the letters are large.
+- With the phone held sideways, your takes are visible at once.
+- The karaoke stage draws only what changes, which saves battery.
 
 ## 0.14.0
 

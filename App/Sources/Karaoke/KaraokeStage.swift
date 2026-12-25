@@ -41,23 +41,18 @@ struct KaraokeStage: View {
 
     private var singing: some View {
         VStack(spacing: 12) {
-            HStack {
-                Text(session.time < 0 ? "Get ready" : Format.clock(session.time)).monospacedDigit().accessibilityIdentifier("karaoke-time")
-                Spacer()
-                if let points = session.points { Text("\(points) points").monospacedDigit().accessibilityIdentifier("points") }
-            }
-            .font(.headline)
-            .foregroundStyle(Theme.ink)
-            if let guide = session.song.guideInUse { PitchLane(guide: guide, heard: session.heard, time: session.time).frame(minHeight: 90, maxHeight: 200) }
+            // Each part looks at the session itself, so that only what has changed is drawn again.
+            StageClock(session: session)
+            if let guide = session.guide { StageLane(session: session, guide: guide).frame(minHeight: 90, maxHeight: 200) }
             if let camera = session.camera {
                 CameraPreview(camera: camera)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                     .accessibilityLabel("Camera picture")
             }
-            if let words = session.song.lyrics, !words.isEmpty { WordsView(words: words, time: session.time).frame(maxHeight: session.camera == nil ? .infinity : 170) } else { Spacer() }
+            if let words = session.song.lyrics, !words.isEmpty { WordsView(words: words, now: session.line).frame(maxHeight: session.camera == nil ? .infinity : 170) } else { Spacer() }
             if !session.hasHeadphones { Notice(symbol: "headphones", text: "Use headphones. Without them the music gets into your recording.") }
             if session.isFilmStopped { Notice(symbol: "video.slash", text: "The camera has stopped. Your voice is still being recorded.") }
-            LevelHistory(levels: session.levels).frame(height: 36).accessibilityHidden(true)
+            StageLevels(session: session).frame(height: 36).accessibilityHidden(true)
             Button { session.stop() } label: { Label("Stop", systemImage: "stop.fill") }
                 .buttonStyle(MainButtonStyle(fill: Theme.stopButton))
                 .disabled(session.phase != .singing)
@@ -100,13 +95,36 @@ struct KaraokeStage: View {
     }
 }
 
+private struct StageClock: View {
+    let session: KaraokeSession
+    var body: some View {
+        HStack {
+            Text(session.time < 0 ? "Get ready" : Format.clock(session.time)).monospacedDigit().accessibilityIdentifier("karaoke-time")
+            Spacer()
+            if let points = session.points { Text("\(points) points").monospacedDigit().accessibilityIdentifier("points") }
+        }
+        .font(.headline)
+        .foregroundStyle(Theme.ink)
+    }
+}
+
+private struct StageLane: View {
+    let session: KaraokeSession
+    let guide: PitchGuide
+    var body: some View { PitchLane(guide: guide, heard: session.heard, time: session.time) }
+}
+
+private struct StageLevels: View {
+    let session: KaraokeSession
+    var body: some View { LevelHistory(levels: session.levels) }
+}
+
 /// The lines of the song. The one that is sung stands out by size and weight, not only by its colour.
 struct WordsView: View {
     let words: Lyrics
-    let time: Double
+    let now: Int?
 
     var body: some View {
-        let now = words.index(at: time)
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 14) {

@@ -7,6 +7,9 @@ struct TakesView: View {
     @Environment(TakeLibrary.self) private var library
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var textSize
+    /// Compact on a phone that is held sideways. There the takes would begin below the screen.
+    @Environment(\.verticalSizeClass) private var height
+    private var isLow: Bool { height == .compact }
     @State private var isRecording = false
     @State private var isRefused = false
     @State private var microphone = AppMicrophone.make()
@@ -25,7 +28,7 @@ struct TakesView: View {
         List(selection: $library.selection) {
             Section {
                 VStack(spacing: 16) {
-                    BrandHeader()
+                    if !isLow { BrandHeader() }
                     actions
                 }
                 .listRowInsets(EdgeInsets())
@@ -95,7 +98,8 @@ struct TakesView: View {
     }
 
     private var actions: some View {
-        VStack(spacing: 12) {
+        let row = isLow && !textSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 12))
+        return row {
             Button {
                 Task { if await microphone.askForAccess() { isRecording = true } else { isRefused = true } }
             } label: { Label("Record", systemImage: "mic.fill") }
@@ -113,6 +117,9 @@ struct TakesView: View {
                     .accessibilityIdentifier("record-video")
             }
             .buttonStyle(SecondButtonStyle())
+            // One word each, which must not be broken in the narrow column of an iPad.
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             Button { isChoosingFile = true } label: {
                 if library.isImporting {
                     HStack { ProgressView(); Text("Importing") }
