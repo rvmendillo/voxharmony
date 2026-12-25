@@ -85,9 +85,8 @@ struct LyricsEditor: View {
                 .accessibilityIdentifier("tap-line")
             HStack(spacing: 12) {
                 Button("One line back") {
-                    words.untap()
-                    let before = words.lines.last { $0.start != nil }?.start ?? 0
-                    player.seek(to: max(0, before - 1))
+                    let before = words.untap()
+                    player.seek(to: max(0, (before ?? 0) - 2))
                 }
                 .buttonStyle(SecondButtonStyle())
                 Button("Start again") { words.clearTimes(); player.seek(to: 0) }.buttonStyle(SecondButtonStyle())

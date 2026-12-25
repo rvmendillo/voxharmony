@@ -17,7 +17,7 @@ Your takes are listed with the newest first. Swipe a take to the left to rename 
 - **Sing** plays the song after three seconds and records you. Use headphones, or the music gets into your recording.
 - **Film yourself** adds the camera.
 - **Turn the singer down** removes what stands in the middle of a stereo song, which is usually the voice. On some songs this works well. On others a trace of the voice stays, or other sounds go with it.
-- **Your voice in the headphones** plays you back to yourself, plain or with a room, a hall or an echo. It needs headphones with a wire, because others are too late. The recording itself stays dry, and the take starts with the same effect, which you can change.
+- **Your voice in the headphones** plays you back to yourself, plain or with a room, a hall or an echo. It needs headphones with a wire, because others are too late. Leave it off when a speaker is plugged in, or it will howl. The recording itself stays dry, and the take starts with the same effect, which you can change.
 - **Lyrics**: paste them, or import an .lrc or text file. For lines that light up, tap **Set the times**, play the song, and tap the button at the start of each line.
 - **Pitch guide and points**: add the melody from a MIDI file, or from one of your own takes. If it does not start with the song, use **First note at…** or the stepper. You get points for the notes you hit. An octave higher or lower counts as right.
 

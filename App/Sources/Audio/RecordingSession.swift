@@ -27,6 +27,9 @@ final class RecordingSession {
     private let microphone: any Microphone
     private let camera: (any Camera)?
     private var filming: Filming?
+    /// The camera has stopped while the singer goes on.
+    private(set) var isFilmStopped = false
+    private var isFilmNoted = false
     private let longest: Double
     private var take: Take?
     private var ticker: Task<Void, Never>?
@@ -44,7 +47,7 @@ final class RecordingSession {
 
     func start(now: Date = Date()) async {
         guard phase == .starting, take == nil else { return }
-        guard await microphone.askForAccess() else { phase = .refused; return }
+        guard await microphone.askForAccess() else { phase = .refused; camera?.close(); return }
         do {
             NotificationCenter.default.post(name: .voxWillRecord, object: nil)
             let name = "Recording " + now.formatted(.dateTime.day().month(.abbreviated).hour().minute())
@@ -62,6 +65,7 @@ final class RecordingSession {
                 }
             }
         } catch {
+            microphone.stop()
             endFilm()
             discardEmptyTake()
             phase = .failed
@@ -73,8 +77,13 @@ final class RecordingSession {
     private func tick() {
         guard phase == .recording else { return }
         // An error or the system can stop the recorder on its own. Then its clock no longer counts.
-        guard microphone.isRecording else { finish(because: .interrupted); return }
+        guard microphone.isRecording else { finish(because: microphone.isOutOfSpace ? .deviceFull : .interrupted); return }
         time = microphone.time
+        if camera != nil { isFilmStopped = filming?.hasStopped ?? true }
+        if !isFilmNoted, let take, let footage = filming?.footage(recordedFrom: microphone.startedAt, inputDelay: AVAudioSession.sharedInstance().inputLatency) {
+            isFilmNoted = true
+            try? store.note(footage, of: take)
+        }
         levels.append(microphone.level)
         if levels.count > 240 { levels.removeFirst(levels.count - 240) }
         if time >= longest { finish(because: .fullLength) }
@@ -111,13 +120,14 @@ final class RecordingSession {
         take.duration = AudioImporter.duration(of: audio)
         // Without a document the recording is still found by the library, so a failed save loses nothing.
         try? store.save(take)
-        guard let filming else { camera?.close(); phase = .finished(take, reason); return }
+        let isFilmCut = camera != nil && (filming?.hasStopped ?? true)
+        guard let filming else { camera?.close(); phase = .finished(take, reason ?? (isFilmCut ? .filmStopped : nil)); return }
         phase = .saving
         Task {
             take.footage = await filming.finish(recordedFrom: began, inputDelay: delay)
             if take.footage != nil { try? store.save(take) }
             camera?.close()
-            phase = .finished(take, reason)
+            phase = .finished(take, reason ?? (isFilmCut || take.footage == nil ? .filmStopped : nil))
         }
     }
 

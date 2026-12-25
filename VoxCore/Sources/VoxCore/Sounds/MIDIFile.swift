@@ -50,7 +50,7 @@ public struct MIDIFile: Equatable, Sendable {
             p = p + 8 + length
             guard isTrack else { continue }
             var tick = 0, status: UInt8 = 0, name = "", programs = [Int](repeating: 0, count: 16), open: [Int: [(tick: Int, velocity: Int)]] = [:]
-            var notes: [Int: [PartNote]] = [:], first: [Int: Int] = [:]
+            var words: [(tick: Int, text: String)] = [], notes: [Int: [PartNote]] = [:], first: [Int: Int] = [:]
             func length7() -> Int? {
                 var v = 0
                 for _ in 0..<4 { guard q < end else { return nil }; let c = b[q]; q += 1; v = v << 7 | Int(c & 0x7F); if c < 0x80 { return v } }
@@ -72,6 +72,8 @@ public struct MIDIFile: Equatable, Sendable {
                     let body = Array(b[q..<(q + n)]); q += n
                     switch kind {
                     case 0x03: if name.isEmpty { name = String(decoding: body, as: UTF8.self) }
+                    // Karaoke files write their words as lyrics, or as text beside the notes.
+                    case 0x05, 0x01: if n > 0, body[0] != 0x40 { words.append((tick, String(decoding: body, as: UTF8.self))) }
                     case 0x51 where n == 3:
                         let micros = body.reduce(0) { $0 << 8 | Int($1) }
                         if micros > 0 { tempos.append((Double(tick) / quarter, 60_000_000 / Double(micros))) }
@@ -101,7 +103,13 @@ public struct MIDIFile: Equatable, Sendable {
             for channel in notes.keys.sorted() {
                 let isDrums = channel == 9, program = first[channel] ?? 0
                 let own = notes.count > 1 || name.isEmpty ? (isDrums ? "Drums" : InstrumentPart.name(program)) : name
-                parts.append(Part(name: own, program: program, isDrums: isDrums, notes: notes[channel]!.sorted { ($0.beat, $0.midi) < ($1.beat, $1.midi) }))
+                let sorted = notes[channel]!.sorted { ($0.beat, $0.midi) < ($1.beat, $1.midi) }
+                var under: [Int: String] = [:]
+                if !words.isEmpty, !isDrums {
+                    let places = Dictionary(sorted.indices.map { (Int((sorted[$0].beat * quarter).rounded()), $0) }, uniquingKeysWith: { a, _ in a })
+                    for word in words { if let i = places[word.tick] { under[i] = word.text } }
+                }
+                parts.append(Part(name: own, program: program, isDrums: isDrums, notes: sorted, words: under))
             }
         }
         if tempos.isEmpty { tempos = [(0, 120)] }

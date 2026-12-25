@@ -20,6 +20,11 @@ struct Problem: Equatable {
     static let noWords = Problem(title: "No lyrics", message: "That file has no words VoxHarmony can read.")
     static let noSpace = Problem(title: "Not exported", message: "Not enough space on this device.")
     static let interrupted = Problem(title: "Recording kept", message: "Recording stopped by a call or another app. The take so far is in your list.")
+    static let deviceFull = Problem(title: "Recording kept", message: "The device is full, so recording stopped. What you sang until then is kept.")
+    static let partKept = Problem(title: "Recording kept", message: "The music or the microphone was interrupted. What you sang until then is kept.")
+    static let filmStopped = Problem(title: "The film is not complete", message: "The camera stopped before you did. Your whole recording is kept, with the part of the film that there is.")
+    static let songMissing = Problem(title: "The song is not in the take", message: "Your voice is kept, but the song could not be copied. Check the space on this device.")
+    static let filmInterrupted = Problem(title: "The video was interrupted", message: "Keep VoxHarmony open until the video is ready.")
     static let fullLength = Problem(title: "Recording kept", message: "A take can be up to 10 minutes long, so recording stopped there.")
 }
 

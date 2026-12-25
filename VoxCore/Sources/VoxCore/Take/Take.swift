@@ -77,6 +77,8 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
         tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect); footage = choice(.footage); lyrics = choice(.lyrics)
+        // Before version 5, moved harmony notes did not say which lead they belong to: the one of that time.
+        if version < 5, let leadTrack, let old = harmonyEdits { harmonyEdits = Dictionary(uniqueKeysWithValues: old.map { ($0.key.hasPrefix(leadTrack.uuidString) ? $0.key : leadTrack.uuidString + "/" + $0.key, $0.value) }) }
         // One track that cannot be read must not take the others with it.
         let list: [Readable<Track>]? = choice(.tracks), read = list?.compactMap(\.value) ?? []
         tracks = read.isEmpty ? nil : read

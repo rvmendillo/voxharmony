@@ -52,10 +52,7 @@ final class SongLibrary {
 
     /// Reads the words from a text file or an LRC file.
     func readWords(_ url: URL, for id: KaraokeSong.ID) {
-        guard let data = data(url) else { problem = .noWords; return }
-        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) ?? String(data: data, encoding: .isoLatin1) ?? ""
-        let words = Lyrics(text)
-        guard !words.isEmpty else { problem = .noWords; return }
+        guard let data = data(url), let words = Lyrics(file: data) else { problem = .noWords; return }
         change(id) { $0.lyrics = words }
     }
 

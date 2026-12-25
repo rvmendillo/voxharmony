@@ -65,7 +65,8 @@ final class KaraokeVideoTests: XCTestCase {
         XCTAssertLessThan(session.time, 0, "there is time to get ready")
         // Nobody stops it: the song ends by itself.
         try await wait("the end of the song") { if case .finished = session.phase { true } else { false } }
-        guard case .finished(let take, let score) = session.phase else { return XCTFail("\(session.phase)") }
+        guard case .finished(let take, let score, let problems) = session.phase else { return XCTFail("\(session.phase)") }
+        XCTAssertEqual(problems, [], "nothing is missing"); XCTAssertEqual(score?.isWhole, true)
         XCTAssertNotNil(score); XCTAssertGreaterThan(session.heard.compactMap(\.midi).count, 20)
         let track = try XCTUnwrap(take.trackList.first), clip = try XCTUnwrap(track.clips.first)
         XCTAssertEqual(track.name, "Song"); XCTAssertEqual(take.name, "Song"); XCTAssertEqual(take.leadEffect?.id, "great-hall")
@@ -102,6 +103,38 @@ final class KaraokeVideoTests: XCTestCase {
         // The film goes with the take.
         try library.store.delete(take)
         XCTAssertFalse(FileManager.default.fileExists(atPath: film.path))
+    }
+
+    /// E11-REQ-14: another app takes the camera away. The singer is told, and both the voice and the film so far are kept.
+    func testACameraThatStopsIsToldAndLosesNothing() async throws {
+        let camera = DemoCamera()
+        camera.stopsAfter = 1
+        let session = RecordingSession(store: library.store, microphone: DemoMicrophone(), camera: camera)
+        await session.start()
+        XCTAssertFalse(session.isFilmStopped)
+        try await wait("the news about the camera") { session.isFilmStopped }
+        // As after a crash right now: the film is known already.
+        XCTAssertNotNil(library.store.load().first?.footage)
+        session.stop()
+        try await wait("the take") { if case .finished = session.phase { true } else { false } }
+        guard case .finished(let take, let problem) = session.phase else { return XCTFail("\(session.phase)") }
+        XCTAssertEqual(problem, .filmStopped); XCTAssertGreaterThan(try XCTUnwrap(take.duration), 2)
+        let film = try library.store.clipURL(try XCTUnwrap(take.footage).file, of: take), length = try await AVURLAsset(url: film).load(.duration).seconds
+        XCTAssertEqual(length, 1, accuracy: 0.4)
+    }
+
+    /// Who stops in the middle keeps the take, and hears why nothing more came when the music was cut off.
+    func testAKaraokeTakeThatEndsEarlyIsExplained() async throws {
+        let songs = SongLibrary(root: library.store.root)
+        let added = await songs.add(try songFile()), song = try XCTUnwrap(added), heard = await songs.sound(of: song), sound = try XCTUnwrap(heard)
+        let player = TakePlayer(isWithRecording: true)
+        let session = KaraokeSession(song, audio: sound, original: try songs.book.url(of: song), store: library.store, microphone: DemoMicrophone(), player: player, correction: 0)
+        await session.begin()
+        try await wait("the song") { session.time > 1 }
+        player.pause()
+        try await wait("the take") { if case .finished = session.phase { true } else { false } }
+        guard case .finished(let take, _, let problems) = session.phase else { return XCTFail("\(session.phase)") }
+        XCTAssertEqual(problems, [.partKept]); XCTAssertEqual(take.trackList.count, 1); XCTAssertNil(take.leadEffect)
     }
 
     /// A film of one colour, two seconds long.

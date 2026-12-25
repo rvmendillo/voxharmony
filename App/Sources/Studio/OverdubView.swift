@@ -7,6 +7,7 @@ struct OverdubView: View {
     let finish: (Clip) -> Void
     let camera: (any Camera)?
     @State private var isReady: Bool
+    @State private var news: Problem?
     @Environment(\.dismiss) private var dismiss
 
     init(session: OverdubSession, camera: (any Camera)? = nil, finish: @escaping (Clip) -> Void) {
@@ -27,16 +28,24 @@ struct OverdubView: View {
             case .refused: message("VoxHarmony cannot use the microphone.", "Allow it in Settings to record.")
             case .failed: message("Recording did not start.", "Another app may be using the microphone. Close it and try again.")
             case .empty: message("Nothing was recorded.", "Sing after the count-in, then tap Stop.")
+            case .saving: ProgressView("Keeping your part")
             default: recording
             }
         }
         .task { await session.begin() }
         .onChange(of: session.phase) { _, phase in
-            guard phase == .finished, let clip = session.clip else { return }
-            finish(clip)
-            dismiss()
+            guard phase == .finished else { return }
+            if let problem = session.problem { news = problem } else { close() }
         }
+        .alert(news?.title ?? "", isPresented: Binding { news != nil } set: { if !$0 { news = nil } }, presenting: news) { _ in
+            Button("OK", role: .cancel) { close() }
+        } message: { Text($0.message) }
         .interactiveDismissDisabled()
+    }
+
+    private func close() {
+        if let clip = session.clip { finish(clip) }
+        dismiss()
     }
 
     private var recording: some View {
@@ -48,6 +57,7 @@ struct OverdubView: View {
                 .accessibilityIdentifier("overdub-time")
             if let camera { CameraPreview(camera: camera).clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)).accessibilityLabel("Camera picture") }
             LevelHistory(levels: session.levels).frame(height: camera == nil ? 120 : 48).accessibilityHidden(true)
+            if session.isFilmStopped { Notice(symbol: "video.slash", text: "The camera has stopped. Your voice is still being recorded.") }
             if !session.hasHeadphones {
                 Notice(symbol: "headphones", text: "Use headphones. Without them the music gets into your recording.")
             }

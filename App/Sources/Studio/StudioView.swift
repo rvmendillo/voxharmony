@@ -125,7 +125,7 @@ struct StudioView: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if (take.duration ?? 0) > TakeLibrary.longestTake + 1 {
+            if (take.duration ?? 0) > TakeLibrary.longestTake + 5 {
                 Notice(symbol: "scissors", text: "This take is longer than 10 minutes. The first 10 minutes are used.")
             }
             if let analysis = model.analysis {

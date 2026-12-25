@@ -42,15 +42,16 @@ struct VideoSheet: View {
                     }
                     .pickerStyle(.segmented)
                     Sketch(shape: shape, names: plan.tiles.map(\.name))
+                    if !plan.leftOut.isEmpty { Notice(symbol: "rectangle.grid.3x2", text: "A video has room for \(FilmPlan.most) parts. Not in it: \(plan.leftOut.joined(separator: ", ")). Mute another part to make room.") }
                     if canShowWords { Toggle("Show the lyrics", isOn: $hasWords).accessibilityIdentifier("video-words") }
                 } footer: {
-                    Text("Every part that you filmed is in the picture, and the sound is your whole mix. A muted part is not seen. The video stays on this device until you share it.")
+                    Text("Every part that you filmed is in the picture, up to \(FilmPlan.most), and the sound is your whole mix. A muted part is not seen. The video stays on this device until you share it.")
                 }
                 .disabled(progress != nil)
                 .listRowBackground(Theme.raised)
                 Section {
                     if let progress {
-                        ProgressView(value: progress) { Text("Making the video") }.accessibilityIdentifier("video-progress")
+                        ProgressView(value: progress) { Text("Making the video. Keep VoxHarmony open.") }.accessibilityIdentifier("video-progress")
                     } else {
                         Button { make() } label: { Label(film == nil ? "Make the video" : "Make it again", systemImage: "film") }
                             .buttonStyle(MainButtonStyle())
@@ -84,7 +85,10 @@ struct VideoSheet: View {
         let files = plan.tiles.flatMap(\.pieces).map(\.file), pairs = Set(files).compactMap { file in (try? store.clipURL(file, of: take)).map { (file, $0) } }
         self.stop = stop
         progress = 0
+        // A locked screen would stop the work.
+        UIApplication.shared.isIdleTimerDisabled = true
         Task {
+            defer { UIApplication.shared.isIdleTimerDisabled = false }
             do {
                 let made = try await Task.detached(priority: .userInitiated) { () async throws -> URL in
                     let folder = try Exporter.freshFolder()
@@ -102,7 +106,9 @@ struct VideoSheet: View {
             } catch is Exporter.Cancelled {
             } catch FilmMaker.Failure.noPicture {
                 problem = .noPicture
-            } catch { problem = Exporter.isFull(error) ? .noSpace : .notExported }
+            } catch let error as AVError where error.code == .operationInterrupted {
+                problem = .filmInterrupted
+            } catch { problem = UIApplication.shared.applicationState != .active ? .filmInterrupted : Exporter.isFull(error) ? .noSpace : .notExported }
             progress = nil
             self.stop = nil
         }

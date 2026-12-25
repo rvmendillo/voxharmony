@@ -41,6 +41,7 @@ enum Exporter {
             if now.domain == NSCocoaErrorDomain && now.code == NSFileWriteOutOfSpaceError || now.domain == NSPOSIXErrorDomain && now.code == Int(ENOSPC) { return true }
             // AVAudioFile passes the number of the file system on as it is, or as "dsk full".
             if now.domain == NSOSStatusErrorDomain && (now.code == -34 || now.code == Int(ENOSPC)) { return true }
+            if now.domain == "AVFoundationErrorDomain" && now.code == -11_807 { return true }
             next = now.userInfo[NSUnderlyingErrorKey] as? NSError
         }
         return false

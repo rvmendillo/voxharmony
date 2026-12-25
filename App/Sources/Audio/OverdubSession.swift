@@ -27,6 +27,11 @@ final class OverdubSession {
     private let player: TakePlayer
     private let camera: (any Camera)?
     private var filming: Filming?
+    private(set) var isFilmStopped = false
+    /// Why it ended, when the singer did not end it, or what is missing.
+    private(set) var problem: Problem?
+    /// How late sound left and came in while the music ran. When headphones are pulled out, the device answers for the next ones.
+    private var delays = (output: 0.0, input: 0.0)
     private let correction: Double
     private var file: (file: String, url: URL)?
     private var clock: (time: Double, position: Double)?
@@ -47,7 +52,7 @@ final class OverdubSession {
 
     func begin() async {
         guard phase == .starting, file == nil else { return }
-        guard await microphone.askForAccess() else { phase = .refused; return }
+        guard await microphone.askForAccess() else { phase = .refused; camera?.close(); return }
         do {
             NotificationCenter.default.post(name: .voxWillRecord, object: nil)
             let new = try store.newClip(of: take)
@@ -80,7 +85,12 @@ final class OverdubSession {
     private func tick() {
         guard phase == .countIn || phase == .recording else { return }
         // Without the music, for example after headphones were pulled out, nobody can sing in time.
-        guard microphone.isRecording, player.isPlaying else { return stop() }
+        guard microphone.isRecording, player.isPlaying else {
+            problem = microphone.isOutOfSpace ? .deviceFull : .partKept
+            return stop()
+        }
+        measure()
+        if camera != nil { isFilmStopped = filming?.hasStopped ?? true }
         // Measured once the music runs evenly, and again and again, because clocks of two devices can drift.
         if let now = player.clock { clock = now }
         time = place(player.position)
@@ -90,11 +100,13 @@ final class OverdubSession {
         if time >= TakeLibrary.longestTake { stop() }
     }
 
+    private func measure() { let session = AVAudioSession.sharedInstance(); delays = (session.outputLatency, session.inputLatency) }
+
     /// Ends the recording and finds its place.
     func stop() {
         guard phase == .countIn || phase == .recording, let file else { return }
-        if let now = player.clock { clock = now }
-        let session = AVAudioSession.sharedInstance(), delays = (session.outputLatency, session.inputLatency), started = microphone.startedAt
+        if let now = player.clock { clock = now; measure() }
+        let started = microphone.startedAt, delays = delays
         microphone.stop()
         player.pause()
         ticker?.cancel()
@@ -108,13 +120,15 @@ final class OverdubSession {
             phase = .empty
             return
         }
-        let timing = OverdubTiming(playedAt: clock.time, position: place(clock.position), recordedAt: started, outputDelay: delays.0, inputDelay: delays.1, correction: correction)
+        let timing = OverdubTiming(playedAt: clock.time, position: place(clock.position), recordedAt: started, outputDelay: delays.output, inputDelay: delays.input, correction: correction)
         clip = timing.clip(file: file.file, length: length, start: start)
         guard clip != nil else { endFilm(); phase = .empty; return }
+        if camera != nil, filming?.hasStopped ?? true { problem = problem ?? .filmStopped }
         guard let filming else { camera?.close(); phase = .finished; return }
         phase = .saving
         Task {
-            clip?.footage = await filming.finish(recordedFrom: started, inputDelay: delays.1)
+            clip?.footage = await filming.finish(recordedFrom: started, inputDelay: delays.input)
+            if clip?.footage == nil { problem = problem ?? .filmStopped }
             camera?.close()
             phase = .finished
         }
@@ -135,7 +149,7 @@ final class OverdubSession {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let began = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue
-            if began { MainActor.assumeIsolated { self?.stop() } }
+            if began { MainActor.assumeIsolated { self?.problem = .partKept; self?.stop() } }
         })
     }
 }

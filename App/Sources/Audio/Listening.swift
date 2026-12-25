@@ -26,6 +26,13 @@ enum Listening {
         return SongReading(name: name, song: x, strengths: try? NoteModel().strengths(in: x), take: Listener.analysisSound(take), notes: notes)
     }
 
+    /// What a song needs so that its chords can be read again on another tempo.
+    static func evidence(in url: URL) -> ChordEvidence? {
+        guard let song = try? AudioImporter.read(url) else { return nil }
+        let x = Listener.analysisSound(song)
+        return ChordEvidence(x, notes: try? NoteModel().strengths(in: x))
+    }
+
     /// Without the model the melody is still found; only the warning about several voices is lost. For that, twenty seconds
     /// from all over the take are enough, so a long take costs no more than a short one.
     private static func modelNotes(_ x: [Float], _ model: @Sendable () throws -> NoteModel) async -> [BasicPitch.NoteEvent]? {

@@ -36,6 +36,22 @@ public struct TakeStore: Sendable {
         return root.appendingPathComponent(take.audioPath)
     }
 
+    // MARK: The film of a recording that is being made
+
+    private func filmNote(_ folder: URL) -> URL { folder.appendingPathComponent("film.json") }
+
+    /// Writes down which film belongs to the first recording while both are still running. When the app is closed by force, the
+    /// film is found again with it.
+    public func note(_ footage: Footage, of take: Take) throws { try Self.encoder.encode(footage).write(to: filmNote(folder(of: take)), options: .atomic) }
+
+    private func withFilm(_ take: Take, in folder: URL) -> Take {
+        guard take.footage == nil, let data = try? Data(contentsOf: filmNote(folder)), let footage = try? Self.decoder.decode(Footage.self, from: data),
+              let film = try? clipURL(footage.file, of: take), size(of: film) > 0 else { return take }
+        var take = take
+        take.footage = footage
+        return take
+    }
+
     // MARK: Reading
 
     /// Every take, newest first. Finds recordings without a document too, so nothing sung is ever hidden.
@@ -43,7 +59,7 @@ public struct TakeStore: Sendable {
         let files = FileManager.default
         var takes: [Take] = []
         for folder in (try? files.contentsOfDirectory(at: takesFolder, includingPropertiesForKeys: nil)) ?? [] {
-            if let take = readDocument(in: folder) ?? recover(from: folder) { takes.append(take) }
+            if let take = readDocument(in: folder) ?? recover(from: folder) { takes.append(withFilm(take, in: folder)) }
         }
         let known = Set(takes.map(\.audioPath))
         for name in ((try? files.contentsOfDirectory(atPath: root.path)) ?? []).sorted() where !known.contains(name) {

@@ -15,6 +15,15 @@ final class KaraokeTests: XCTestCase {
         XCTAssertEqual(Lyrics("[Chorus]\nHey").lines.map(\.text), ["[Chorus]", "Hey"], "a word in brackets is no tag")
     }
 
+    func testLettersOfOldFilesAreRead() throws {
+        for text in ["[00:01.00]Déjà vu, señor Müller", "Où est la fête", "Plain"] {
+            for encoding in [String.Encoding.utf8, .isoLatin1, .utf16, .utf16LittleEndian, .utf16BigEndian] {
+                XCTAssertEqual(try XCTUnwrap(Lyrics(file: try XCTUnwrap(text.data(using: encoding)))), Lyrics(text), "\(text) \(encoding)")
+            }
+        }
+        XCTAssertNil(Lyrics(file: Data())); XCTAssertNil(Lyrics(file: Data([10, 10])))
+    }
+
     func testTimesAreTapped() {
         var words = Lyrics("One\n\n Two \nThree")
         XCTAssertEqual(words.lines.map(\.text), ["One", "Two", "Three"])
@@ -27,8 +36,17 @@ final class KaraokeTests: XCTestCase {
         XCTAssertEqual(words.nextWithoutTime, 2)
         words.tap(at: 10)
         XCTAssertEqual(words.rewritten(as: "One!\nTwo\nThree").lines.map(\.start), [3, 3, 10], "a new spelling keeps the times")
-        XCTAssertEqual(words.rewritten(as: "One\nOne and a half\nTwo\nThree").lines.map(\.start), [3, nil, nil, nil])
+        XCTAssertEqual(words.rewritten(as: "One\nOne and a half\nTwo\nThree").lines.map(\.start), [3, nil, 3, 10], "only the new line has no time")
         XCTAssertEqual(words.moved(by: -5).lines.map(\.start), [0, 0, 5])
+        // Rests are part of the words. Looking at them and saving changes nothing.
+        let rests = Lyrics("[00:01]Hey\n[00:05]\n[00:08]You")
+        XCTAssertEqual(rests.rewritten(as: rests.plainText), rests)
+        XCTAssertEqual(rests.rewritten(as: "Hey!\n\nYou").lines, [.init(start: 1, text: "Hey!"), .init(start: 5, text: ""), .init(start: 8, text: "You")])
+        XCTAssertEqual(rests.rewritten(as: "Hey\n\nYou\n\nMe").lines.map(\.start), [1, 5, 8, nil])
+        XCTAssertEqual(rests.rewritten(as: "").lines, [])
+        var again = words.rewritten(as: "One\nOne and a half\nTwo\nThree")
+        again.tap(at: 4)
+        XCTAssertEqual(again.lines.map(\.start), [3, 4, 3, 10]); XCTAssertEqual(again.untap(), 10)
         words.clearTimes()
         XCTAssertEqual(words.nextWithoutTime, 0)
     }
@@ -89,6 +107,10 @@ final class KaraokeTests: XCTestCase {
         let read = try XCTUnwrap(PitchGuide(try MIDIFile(file.data())))
         XCTAssertEqual(read.notes.map(\.midi), Array(60...67))
         for (note, start) in zip(read.notes, [0, 0.5, 1, 1.5, 2, 3, 4, 5]) { XCTAssertEqual(note.start, start, accuracy: 0.002) }
+        // Without a name that tells, the part with words is the tune.
+        let worded = MIDIFile(parts: [.init(name: "A", program: 0, notes: tune.map { PartNote(beat: $0.beat, length: 1, midi: $0.midi + 12) }), .init(name: "B", program: 0, notes: tune, words: [0: "la", 3: "lu"])])
+        let back = try MIDIFile(worded.data())
+        XCTAssertEqual(back.parts[1].words, [0: "la", 3: "lu"]); XCTAssertEqual(PitchGuide(back)?.notes.first?.midi, 60)
         XCTAssertNil(PitchGuide(MIDIFile(parts: [.init(name: "Drums", program: 0, isDrums: true, notes: tune)])))
         let both = PitchGuide([.init(start: 0, end: 1, midi: 60), .init(start: 0, end: 1, midi: 72), .init(start: 0.5, end: 1.5, midi: 74)])
         XCTAssertEqual(both.notes.map(\.midi), [72, 74]); XCTAssertEqual(both.notes[0].end, 0.5)
@@ -107,6 +129,8 @@ final class KaraokeTests: XCTestCase {
         XCTAssertEqual(points { _, _ in nil }, 0, "silent")
         XCTAssertEqual(try XCTUnwrap(points { t, midi in t < 4 ? Double(midi) : nil }), 62, accuracy: 3)
         XCTAssertEqual(points(until: 4) { _, midi in Double(midi) }, 100, "who stops early is judged by what was sung")
+        XCTAssertEqual(KaraokeScore(guide, heard: [HeardPitch(time: 0.4, midi: 60)], until: 1)?.isWhole, false, "one good note is no best")
+        XCTAssertEqual(KaraokeScore(guide, heard: [HeardPitch(time: 0.4, midi: 60)], until: 8)?.isWhole, true)
         XCTAssertNil(points(until: 0.5) { _, midi in Double(midi) })
         XCTAssertEqual(KaraokeScore.distance(71.8, 60), -0.2, accuracy: 1e-9); XCTAssertEqual(KaraokeScore.distance(59, 72), -1, accuracy: 1e-9)
     }

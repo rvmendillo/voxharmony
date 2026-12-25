@@ -29,6 +29,8 @@ public struct FilmPlan: Hashable, Sendable {
         public var pieces: [Piece]
     }
     public var tiles: [Tile]
+    /// Parts that were filmed and are heard, but find no room.
+    public var leftOut: [String]
 
     /// As many as can be told apart on a phone. It is also what the video decoder of a phone manages.
     public static let most = 9
@@ -47,7 +49,8 @@ public struct FilmPlan: Hashable, Sendable {
             guard isHeard(track.id == take.leadTrack ? take.strips[0] : track.strip) else { continue }
             tiles.append(Tile(name: track.name, pieces: FilmPlan.pieces(track.clips)))
         }
-        self.tiles = Array(tiles.filter { !$0.pieces.isEmpty }.prefix(FilmPlan.most))
+        let seen = tiles.filter { !$0.pieces.isEmpty }
+        self.tiles = Array(seen.prefix(FilmPlan.most)); leftOut = seen.dropFirst(FilmPlan.most).map(\.name)
     }
 
     /// One after the other. Where two clips cross over, the second one is seen from the end of the first.

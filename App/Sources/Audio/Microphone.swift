@@ -18,8 +18,13 @@ protocol Microphone: AnyObject {
     var level: Float { get }
     /// When the first sample came in, in seconds of the device's clock. Nil when nobody measured it.
     var startedAt: Double? { get }
-    /// The last moments of sound, for a pitch that is shown while the singer sings.
-    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double)?
+    /// True when it stopped because nothing more could be written.
+    var isOutOfSpace: Bool { get }
+    /// The last moments of sound, for a pitch that is shown while the singer sings. `end` is when its last sample came in, on
+    /// the clock of the device. Sound comes in blocks, so that can be a tenth of a second ago.
+    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double, end: Double)?
+    /// True while the singer hears the own voice.
+    var isPlayingBack: Bool { get }
     /// How the singer hears the own voice in wired headphones. Counts from the next start.
     func play(back monitor: VoiceMonitor)
 }
@@ -43,13 +48,15 @@ enum VoiceMonitor: String, CaseIterable, Identifiable, Sendable {
     /// Only with a wire. Without one the voice comes back too late, and a speaker would howl.
     static var isPossible: Bool {
         let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
-        return !outputs.isEmpty && outputs.allSatisfy { [.headphones, .usbAudio, .lineOut].contains($0.portType) }
+        return !outputs.isEmpty && outputs.allSatisfy { [.headphones, .usbAudio].contains($0.portType) }
     }
 }
 
 extension Microphone {
     var startedAt: Double? { nil }
-    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double)? { nil }
+    var isOutOfSpace: Bool { false }
+    var isPlayingBack: Bool { false }
+    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double, end: Double)? { nil }
     func play(back monitor: VoiceMonitor) {}
 }
 
@@ -63,6 +70,8 @@ enum AudioSession {
     static func listen() throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .default)
+        // Hearing the own voice needs short blocks. A song with many tracks needs time.
+        try? session.setPreferredIOBufferDuration(0.023)
         try session.setActive(true)
     }
 
@@ -111,7 +120,8 @@ final class DeviceMicrophone: Microphone {
 /// Records while music plays, and knows exactly when it began (E09-REQ-14).
 @MainActor
 final class SongMicrophone: Microphone {
-    private let engine = AVAudioEngine()
+    /// A new one for each recording. One that failed, or that lost the audio service of the system, must not spoil the next.
+    private var engine = AVAudioEngine()
     private var sink: Sink?
     private var monitor = VoiceMonitor.off
     /// The way back into the headphones: its volume, an echo and a room.
@@ -125,8 +135,8 @@ final class SongMicrophone: Microphone {
         private let block: AVAudioPCMBuffer
         private var frames = 0, peak: Float = 0, first: Double?, hasFailed = false
         /// The last tenth of a second, and a little more.
-        private var recent: [Float] = []
-        private let rate: Double
+        private var recent: [Float] = [], end = 0.0
+        let rate: Double
 
         init(_ url: URL, _ format: AVAudioFormat) throws {
             guard let mono = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 1),
@@ -150,16 +160,17 @@ final class SongMicrophone: Microphone {
             block.frameLength = AVAudioFrameCount(count)
             peak = (0..<count).reduce(Float(0)) { max($0, abs(x[$1])) }
             recent.append(contentsOf: UnsafeBufferPointer(start: x, count: count))
-            if recent.count > 16_384 { recent.removeFirst(recent.count - 8_192) }
+            if recent.count > 65_536 { recent.removeFirst(recent.count - 32_768) }
+            if time.isHostTimeValid { end = AVAudioTime.seconds(forHostTime: time.hostTime) + Double(count) / rate }
             // A full disk ends the recording. What is written already stays.
             do { try file.write(from: block); frames += count } catch { hasFailed = true }
         }
 
-        func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double)? {
+        func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double, end: Double)? {
             lock.lock()
             defer { lock.unlock() }
             let count = Int(seconds * rate)
-            return recent.count >= count ? (Array(recent.suffix(count)), rate) : nil
+            return recent.count >= count ? (Array(recent.suffix(count)), rate, end) : nil
         }
 
         func close() { lock.lock(); file = nil; lock.unlock() }
@@ -169,6 +180,12 @@ final class SongMicrophone: Microphone {
     func askForAccess() async -> Bool { await AVAudioApplication.requestRecordPermission() }
 
     func start(writingTo url: URL) throws {
+        stop()
+        engine = AVAudioEngine()
+        do { try open(url) } catch { stop(); throw error }
+    }
+
+    private func open(_ url: URL) throws {
         try AudioSession.record()
         let input = engine.inputNode, format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw RecordingSession.Failure.couldNotStart }
@@ -182,7 +199,9 @@ final class SongMicrophone: Microphone {
 
     func play(back monitor: VoiceMonitor) { self.monitor = monitor }
 
-    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double)? { sink?.latest(seconds) }
+    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double, end: Double)? { sink?.latest(seconds) }
+    var isPlayingBack: Bool { returnPath != nil }
+    var isOutOfSpace: Bool { sink?.state.hasFailed == true }
 
     /// Sends the voice on into the headphones, with as little delay as the device allows.
     private func playBack(_ input: AVAudioInputNode, _ format: AVAudioFormat) {
@@ -211,7 +230,8 @@ final class SongMicrophone: Microphone {
     }
 
     func stop() {
-        engine.inputNode.removeTap(onBus: 0)
+        // An engine that was never opened has not asked for the microphone, and must not do so now.
+        if sink != nil { engine.inputNode.removeTap(onBus: 0) }
         engine.stop()
         sink?.close()
         if let observer { NotificationCenter.default.removeObserver(observer) }
@@ -221,7 +241,7 @@ final class SongMicrophone: Microphone {
     }
 
     var isRecording: Bool { engine.isRunning && sink?.state.hasFailed != true }
-    var time: Double { Double(sink?.state.frames ?? 0) / max(1, engine.inputNode.outputFormat(forBus: 0).sampleRate) }
+    var time: Double { sink.map { Double($0.state.frames) / max(1, $0.rate) } ?? 0 }
     var level: Float { sink?.state.peak ?? 0 }
     var startedAt: Double? { sink?.state.first }
 }
@@ -257,10 +277,13 @@ final class DemoMicrophone: Microphone {
         url = nil
     }
 
-    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double)? {
+    func latest(_ seconds: Double) -> (sound: [Float], sampleRate: Double, end: Double)? {
         let count = Int(seconds * voice.sampleRate), end = Int(time * voice.sampleRate)
-        return end >= count ? (voice.slice(from: end - count, count: count).channels[0], voice.sampleRate) : nil
+        return end >= count ? (voice.slice(from: end - count, count: count).channels[0], voice.sampleRate, AVAudioTime.seconds(forHostTime: mach_absolute_time())) : nil
     }
+
+    private(set) var isPlayingBack = false
+    func play(back monitor: VoiceMonitor) { isPlayingBack = monitor != .off }
 
     var startedAt: Double?
     var isRecording: Bool { started != nil && time < breaksAfter ?? .infinity }

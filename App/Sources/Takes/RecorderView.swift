@@ -62,6 +62,7 @@ struct RecorderView: View {
                 .accessibilityLabel("Recorded")
                 .accessibilityValue(Format.spoken(session.time))
             if let camera { CameraPreview(camera: camera).clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)).accessibilityLabel("Camera picture") }
+            if session.isFilmStopped { Notice(symbol: "video.slash", text: "The camera has stopped. Your voice is still being recorded.") }
             LevelHistory(levels: session.levels)
                 .frame(height: camera == nil ? 120 : 48)
                 .accessibilityHidden(true)

@@ -36,6 +36,22 @@ final class FilmTests: XCTestCase {
         XCTAssertEqual(piece.start, 0.4, accuracy: 1e-9); XCTAssertEqual(piece.from, 0, accuracy: 1e-9); XCTAssertEqual(piece.length, 9.6, accuracy: 1e-9)
     }
 
+    /// The app was closed by force while it filmed. Voice and film are found again, together.
+    func testAFilmIsFoundAgain() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try TakeStore(root: root), new = try store.prepare(name: "a", origin: .recorded, fileExtension: "wav"), film = try store.newClip(of: new.take, fileExtension: "mov")
+        try WAVFile.write(AudioSamples(sampleRate: 44_100, channels: [[Float](repeating: 0.1, count: 9_000)]), to: new.audio)
+        try store.note(Footage(file: film.file, offset: 0.3), of: new.take)
+        XCTAssertNil(store.load().first?.footage, "there is no film yet")
+        try Data([1, 2, 3]).write(to: film.url)
+        XCTAssertEqual(store.load().first?.footage, Footage(file: film.file, offset: 0.3))
+        try store.save(new.take)
+        XCTAssertEqual(store.load().first?.footage?.file, film.file, "also when the take was saved before the film was closed")
+        try store.delete(new.take)
+        XCTAssertTrue(store.load().isEmpty)
+    }
+
     func testOnlyWhatIsHeardIsSeen() {
         let film = Footage(file: "f", offset: 0)
         func track(_ name: String, _ strip: Strip = Strip(level: 0.8), _ footage: Footage? = Footage(file: "g", offset: 0)) -> Track { Track(name: name, clips: [Clip(file: "a", start: 0, length: 3, footage: footage)], strip: strip) }
@@ -48,7 +64,7 @@ final class FilmTests: XCTestCase {
         song = take([track("First take"), track("A")]); song.footage = film; song.leadTrack = song.tracks![1].id
         XCTAssertEqual(FilmPlan(song).tiles.map(\.name), ["First take", "A"])
         song = take((0..<12).map { track("\($0)") })
-        XCTAssertEqual(FilmPlan(song).tiles.count, FilmPlan.most)
+        XCTAssertEqual(FilmPlan(song).tiles.count, FilmPlan.most); XCTAssertEqual(FilmPlan(song).leftOut, ["9", "10", "11"])
         XCTAssertTrue(FilmPlan(take()).tiles.isEmpty)
     }
 

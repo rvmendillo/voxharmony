@@ -107,8 +107,10 @@ enum AudioImporter {
     ///
     /// Reads in blocks, so the sound is in memory only once, and stops after `longest` seconds. Version 0.3.0 set no limit.
     ///
+    /// A song of ten minutes that was sung to began a few seconds after the recording, hence the five seconds more.
+    ///
     /// The app works at 44.1 or 48 kHz. Everything else becomes 48 kHz here, which keeps long takes with high rates in memory.
-    static func read(_ url: URL, longest: Double = TakeLibrary.longestTake) throws -> AudioSamples {
+    static func read(_ url: URL, longest: Double = TakeLibrary.longestTake + 5) throws -> AudioSamples {
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
         guard let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 65_536) else { throw Failure.noSound }

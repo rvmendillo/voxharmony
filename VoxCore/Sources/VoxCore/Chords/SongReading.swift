@@ -25,6 +25,12 @@ public struct SongReading: Codable, Equatable, Sendable {
         self.init(name: name, chords: SoundChords.read(evidence, beats: beats?.ifSure), evidence: evidence, beats: beats, place: SongAligner.place(of: take, in: song, notes: notes))
     }
 
+    /// Takes what an older build had not kept, and reads the chords in the way of today. The place in the song stays.
+    public mutating func add(_ evidence: ChordEvidence) {
+        self.evidence = evidence
+        chords = SoundChords.read(evidence, beats: beats?.ifSure)
+    }
+
     /// The same song read on the beats that the singer set for the take. Nil when an older build read it.
     func chords(on beats: BeatGrid, nudge: Double) -> [ChordSpan]? {
         guard let evidence else { return nil }

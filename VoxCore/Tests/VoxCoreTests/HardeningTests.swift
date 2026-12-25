@@ -238,6 +238,19 @@ final class HardeningTests: XCTestCase {
         XCTAssertEqual(EffectChoice(id: "deep-voice", amount: 0.51).formant, EffectChoice(id: "deep-voice", amount: 0.49).formant, "steps of 5 %")
     }
 
+    /// E10-REQ-10 across builds: 0.12.0 wrote moved notes without the lead that they belong to.
+    func testMovedNotesOfAnOlderBuildStayWithTheirLead() throws {
+        var take = Take(name: "a", createdAt: Date(timeIntervalSince1970: 0), origin: .recorded, audioPath: "a.wav")
+        take.moveHarmony("Low", noteAt: 1, to: 50)
+        take.tracks = [Track(name: "x")]; take.leadTrack = take.tracks![0].id
+        var fields = try XCTUnwrap(JSONSerialization.jsonObject(with: TakeStore.encoder.encode(take)) as? [String: Any])
+        fields["version"] = 4
+        var read = try TakeStore.decoder.decode(Take.self, from: JSONSerialization.data(withJSONObject: fields))
+        XCTAssertEqual(read.harmonyEdits("Low").map(\.target), [50])
+        read.leadTrack = nil
+        XCTAssertTrue(read.harmonyEdits("Low").isEmpty)
+    }
+
     /// A new field needs a new version, or an older build drops it without keeping a copy.
     func testEveryFieldOfATakeBelongsToAVersion() throws {
         var take = Take(name: "a", createdAt: Date(timeIntervalSince1970: 0), origin: .recorded, duration: 3, audioPath: "a.wav")

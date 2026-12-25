@@ -54,6 +54,8 @@ This is the most important part. Use headphones.
 - [ ] Tap the times of a song. The lines light up when you start to sing them.
 - [ ] Does the dot in the pitch guide follow your voice, and do the points feel fair?
 - [ ] Film two parts, hold the phone upright, then once on its side. Both stand upright in the video, and your lips fit the sound.
+- [ ] Turn the rotation lock on, hold the phone on its side and film. The picture is upright in the video.
+- [ ] Film, and leave the app for another one with a camera in the middle. You are told, and the film so far is there.
 - [ ] Save the video to Photos and send it once with another app.
 
 ## After the review (0.12.1)

@@ -27,12 +27,12 @@ struct KaraokeStage: View {
                 case .failed: message("mic.slash", "The song did not start.", "Another app may be using the sound. Close it and try again.")
                 case .empty: message("mic.slash", "Nothing was recorded.", "The microphone gave no sound. Try again.")
                 case .saving: ProgressView("Keeping your take")
-                case .finished(let take, let score): result(take, score)
+                case .finished(let take, let score, let problems): result(take, score, problems)
                 default: singing
                 }
             }
             .task { await session.begin() }
-            .onChange(of: session.phase) { _, phase in if case .finished(let take, let score) = phase { keep(take, score?.points) } }
+            .onChange(of: session.phase) { _, phase in if case .finished(let take, let score, _) = phase { keep(take, score?.isWhole == true ? score?.points : nil) } }
             .interactiveDismissDisabled()
         }
     }
@@ -54,6 +54,7 @@ struct KaraokeStage: View {
             }
             if let words = session.song.lyrics, !words.isEmpty { WordsView(words: words, time: session.time).frame(maxHeight: session.camera == nil ? .infinity : 170) } else { Spacer() }
             if !session.hasHeadphones { Notice(symbol: "headphones", text: "Use headphones. Without them the music gets into your recording.") }
+            if session.isFilmStopped { Notice(symbol: "video.slash", text: "The camera has stopped. Your voice is still being recorded.") }
             LevelHistory(levels: session.levels).frame(height: 36).accessibilityHidden(true)
             Button { session.stop() } label: { Label("Stop", systemImage: "stop.fill") }
                 .buttonStyle(MainButtonStyle(fill: Theme.stopButton))
@@ -64,16 +65,17 @@ struct KaraokeStage: View {
         .frame(maxWidth: 900)
     }
 
-    private func result(_ take: Take, _ score: KaraokeScore?) -> some View {
+    private func result(_ take: Take, _ score: KaraokeScore?, _ problems: [Problem]) -> some View {
         VStack(spacing: 16) {
             Image(systemName: "music.mic").font(.largeTitle).foregroundStyle(Theme.indigo).accessibilityHidden(true)
             if let score {
                 Text("\(score.points) points").font(.system(.largeTitle, design: .rounded).bold()).foregroundStyle(Theme.ink).accessibilityIdentifier("result-points")
-                Text(score.points > best ?? -1 ? "Your best so far." : "Your best is \(best ?? 0).").foregroundStyle(Theme.secondary)
+                Text(!score.isWhole ? "For the part that you sang. A best counts for the whole song." : score.points > best ?? -1 ? "Your best so far." : "Your best is \(best ?? 0).").foregroundStyle(Theme.secondary)
             } else {
                 Text("That was “\(take.name)”.").font(.title2.bold()).foregroundStyle(Theme.ink)
             }
-            Text("Your take is kept. In the Studio you can tune it, add harmonies, mix it with the song\(take.footage == nil ? "" : " and make the video").")
+            ForEach(problems, id: \.message) { Notice(symbol: "exclamationmark.triangle", text: $0.message) }
+            Text("Your take is kept. In the Studio you can tune it, add harmonies\(take.trackList.isEmpty ? "" : ", mix it with the song")\(take.footage == nil ? "" : " and make the video").")
                 .foregroundStyle(Theme.secondary)
             Button { open(take) } label: { Label("Open in the Studio", systemImage: "slider.horizontal.3") }.buttonStyle(MainButtonStyle()).accessibilityIdentifier("open-in-studio")
             Button("Back to the song") { dismiss() }.buttonStyle(SecondButtonStyle())

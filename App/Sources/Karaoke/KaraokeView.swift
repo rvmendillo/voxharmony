@@ -93,11 +93,18 @@ struct SongPage: View {
     @State private var isRefused = false
     @State private var microphone = AppMicrophone.make(forSongs: true)
     @State private var camera = AppCamera.make()
+    /// Takes with a melody, for the guide. Reading them takes a moment, so it happens once and beside the screen.
+    @State private var melodies: [Take] = []
 
     private struct Stage: Identifiable { let id = UUID(); let session: KaraokeSession }
 
     var body: some View {
-        if let song = songs.song(id) { page(song) }
+        if let song = songs.song(id) {
+            page(song).task {
+                let takes = Array(library.takes.prefix(40)), store = library.store
+                melodies = await Task.detached(priority: .utility) { takes.filter { store.analysis(of: $0)?.hasMelody == true } }.value
+            }
+        }
     }
 
     private func page(_ song: KaraokeSong) -> some View {
@@ -122,7 +129,7 @@ struct SongPage: View {
             } footer: {
                 Text((song.canLowerVoice ? "Turning the singer down works on songs that have the singer in the middle. It can leave a trace, and take other sounds with it."
                       : "This song is the same on both sides, so its singer cannot be turned down.")
-                     + " You hear your own voice only with wired headphones. The effect stays with the take and can be changed there.")
+                     + " You hear your own voice only with wired headphones. Leave it off when a speaker is plugged in, because it would howl. The effect stays with the take and can be changed there.")
             }
             .listRowBackground(Theme.raised)
             words(song)
@@ -165,7 +172,7 @@ struct SongPage: View {
             Menu {
                 Button("From a MIDI file", systemImage: "music.note.list") { isReadingGuide = true }
                 Menu("From one of your takes", systemImage: "waveform") {
-                    ForEach(library.takes.filter { library.store.analysis(of: $0)?.hasMelody == true }.prefix(20)) { take in
+                    ForEach(melodies) { take in
                         Button(take.name) { useTake(take) }
                     }
                 }

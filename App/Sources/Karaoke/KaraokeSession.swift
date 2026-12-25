@@ -7,7 +7,7 @@ import VoxCore
 /// take like any other, with the song as a track under it (E11-REQ-07).
 @MainActor @Observable
 final class KaraokeSession {
-    enum Phase: Equatable { case starting, singing, saving, refused, failed, empty, finished(Take, KaraokeScore?) }
+    enum Phase: Equatable { case starting, singing, saving, refused, failed, empty, finished(Take, KaraokeScore?, [Problem]) }
 
     private(set) var phase = Phase.starting
     /// Place in the song that the singer hears, in seconds. Negative while the song waits.
@@ -16,6 +16,7 @@ final class KaraokeSession {
     private(set) var heard: [HeardPitch] = []
     private(set) var points: Int?
     private(set) var hasHeadphones = true
+    private(set) var isFilmStopped = false
 
     /// Silence before the song, to get ready.
     static let wait = 3.0
@@ -37,6 +38,11 @@ final class KaraokeSession {
     private var ticker: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
     private var ticks = 0
+    private var isFilmNoted = false
+    private var problems: [Problem] = []
+    private var heardUntil = 0.0
+    /// How late sound left and came in while the song ran. When headphones are pulled out, the device answers for the next ones.
+    private var delays = (output: 0.0, input: 0.0)
 
     /// `audio` is the song as it should be heard, and `original` its file.
     init(_ song: KaraokeSong, audio: AudioSamples, original: URL, store: TakeStore, microphone: any Microphone, camera: (any Camera)? = nil, monitor: VoiceMonitor = .off,
@@ -82,26 +88,51 @@ final class KaraokeSession {
     private func tick() {
         guard phase == .singing else { return }
         // The song is over, or something took the sound away.
-        guard microphone.isRecording, player.isPlaying else { return stop() }
-        if let now = player.clock { clock = now }
+        guard microphone.isRecording, player.isPlaying else {
+            if microphone.isOutOfSpace { problems.append(.deviceFull) } else if player.position < player.duration - 0.1 { problems.append(.partKept) }
+            return stop()
+        }
+        if let now = player.clock { clock = now; measure() }
+        if camera != nil { isFilmStopped = filming?.hasStopped ?? true }
+        if !isFilmNoted, let take, let footage = filming?.footage(recordedFrom: microphone.startedAt, inputDelay: delays.input) {
+            isFilmNoted = true
+            try? store.note(footage, of: take)
+        }
         time = sound.songTime(player.heardPosition)
         levels.append(microphone.level)
         if levels.count > 240 { levels.removeFirst(levels.count - 240) }
         guard let guide else { return }
-        if let latest = microphone.latest(LivePitch.window) {
-            // What the microphone gives now was sung a moment ago.
-            let sungAt = time - AVAudioSession.sharedInstance().inputLatency - LivePitch.window / 2
-            heard.append(HeardPitch(time: sungAt, midi: LivePitch.read(latest.sound, sampleRate: latest.sampleRate)))
-        }
+        listen()
         ticks += 1
         if ticks % 25 == 0 { points = KaraokeScore(guide, heard: heard, until: time)?.points }
+    }
+
+    private func measure() { let session = AVAudioSession.sharedInstance(); delays = (session.outputLatency, session.inputLatency) }
+
+    /// Reads the pitch of everything that came in since the last time, at the place of the song where it was sung.
+    private func listen() {
+        guard let clock, let newest = microphone.latest(LivePitch.window), newest.end > heardUntil else { return }
+        let step = 0.03, fresh = heardUntil == 0 ? step : min(0.4, newest.end - heardUntil)
+        guard let all = microphone.latest(LivePitch.window + fresh) else { return }
+        let width = Int(LivePitch.window * all.sampleRate)
+        var back = Double(Int(fresh / step)) * step
+        while back >= 0 {
+            let to = all.sound.count - Int(back * all.sampleRate)
+            if to >= width {
+                let sungAt = all.end - back - LivePitch.window / 2 - delays.input, place = clock.position + sungAt - clock.time - delays.output
+                heard.append(HeardPitch(time: sound.songTime(place), midi: LivePitch.read(Array(all.sound[to - width..<to]), sampleRate: all.sampleRate)))
+            }
+            back -= step
+        }
+        heardUntil = all.end
     }
 
     /// Ends the song. What was sung becomes a take.
     func stop() {
         guard phase == .singing, var take else { return }
-        if let now = player.clock { clock = now }
-        let session = AVAudioSession.sharedInstance(), delays = (session.outputLatency, session.inputLatency), began = microphone.startedAt, end = time
+        if let now = player.clock { clock = now; measure() }
+        let delays = delays, began = microphone.startedAt, end = time, wasPlayedBack = microphone.isPlayingBack
+        if camera != nil, filming?.hasStopped ?? true { problems.append(.filmStopped) }
         microphone.stop()
         player.pause()
         ticker?.cancel()
@@ -116,26 +147,30 @@ final class KaraokeSession {
         }
         _ = try? WAVFile.repair(url: url)
         take.duration = AudioImporter.duration(of: url)
-        take.leadEffect = monitor.effect
+        // As the singer heard it. Who heard nothing did not choose it.
+        if wasPlayedBack { take.leadEffect = monitor.effect }
         // The voice is safe from here on, whatever happens to the song and the film.
         try? store.save(take)
         phase = .saving
         let clip = clock.flatMap { clock in
             began.flatMap { began in
-                OverdubTiming(playedAt: clock.time, position: sound.songTime(clock.position), recordedAt: began, outputDelay: delays.0, inputDelay: delays.1, correction: correction)
+                OverdubTiming(playedAt: clock.time, position: sound.songTime(clock.position), recordedAt: began, outputDelay: delays.output, inputDelay: delays.input, correction: correction)
                     .songClip(file: "", length: audio.duration)
             }
         }
         let score = guide.flatMap { KaraokeScore($0, heard: heard, until: end) }
         Task {
-            if let filming { take.footage = await filming.finish(recordedFrom: began, inputDelay: delays.1) }
+            if let filming {
+                take.footage = await filming.finish(recordedFrom: began, inputDelay: delays.input)
+                if take.footage == nil, !problems.contains(.filmStopped) { problems.append(.filmStopped) }
+            }
             camera?.close()
             if let clip, let track = await copySong(clip, to: take) {
                 take.addTrack(track)
                 take.lyrics = song.lyrics?.isTimed == true ? song.lyrics?.moved(by: clip.start - clip.from) : nil
-            }
-            try? store.save(take)
-            phase = .finished(take, score)
+            } else { problems.append(.songMissing) }
+            do { try store.save(take) } catch { problems.append(.notSaved) }
+            phase = .finished(take, score, problems)
         }
     }
 
@@ -168,11 +203,17 @@ final class KaraokeSession {
         take = nil
     }
 
+    private func interrupt() {
+        guard phase == .singing else { return }
+        problems.append(.partKept)
+        stop()
+    }
+
     private func watchForInterruptions() {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let began = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue
-            if began { MainActor.assumeIsolated { self?.stop() } }
+            if began { MainActor.assumeIsolated { self?.interrupt() } }
         })
     }
 }

@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import SwiftUI
 import VoxCore
 
@@ -10,6 +11,8 @@ protocol Camera: AnyObject {
     /// Shows the picture, so that the singer can stand in the right place. Nothing is kept yet.
     func open() async -> Bool
     func start(writingTo url: URL) throws
+    /// When the first and the newest picture of the film were taken, in seconds of the clock of the device.
+    var filmed: (first: Double, last: Double)? { get }
     /// Ends the film. Returns when its first picture was taken, in seconds of the clock of the device, or nil without a picture.
     func stop() async -> Double?
     func close()
@@ -24,7 +27,9 @@ final class FilmWriter: @unchecked Sendable {
     private var input: AVAssetWriterInput?
     private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
     private var last = CMTime.negativeInfinity
-    private(set) var startedAt: Double?
+    private let times = OSAllocatedUnfairLock<(first: Double, last: Double)?>(initialState: nil)
+    /// Read by the screen while the camera writes.
+    var filmed: (first: Double, last: Double)? { times.withLock { $0 } }
 
     init(_ url: URL) throws {
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -47,17 +52,20 @@ final class FilmWriter: @unchecked Sendable {
             guard writer.startWriting() else { return }
             writer.startSession(atSourceTime: time)
             self.input = input
-            startedAt = time.seconds
         }
         guard writer.status == .writing, let input, input.isReadyForMoreMediaData, time > last else { return }
-        if adaptor?.append(picture, withPresentationTime: time) == true { last = time }
+        if adaptor?.append(picture, withPresentationTime: time) == true {
+            last = time
+            times.withLock { $0 = ($0?.first ?? time.seconds, time.seconds) }
+        }
     }
 
     func finish() async -> Double? {
-        guard writer.status == .writing, let input else { writer.cancelWriting(); return nil }
+        // When writing has failed, for example on a full device, everything up to the last seconds is still in the file.
+        guard writer.status == .writing, let input else { return filmed?.first }
         input.markAsFinished()
         await writer.finishWriting()
-        return writer.status == .completed ? startedAt : nil
+        return filmed?.first
     }
 }
 
@@ -99,7 +107,13 @@ final class DeviceCamera: Camera {
             connection.videoRotationAngle = angle
         }
 
-        func write(to url: URL) throws { let new = try FilmWriter(url); queue.sync { writer = new } }
+        /// The camera can have been turned since it was opened, so the angle is set once more right before the first picture.
+        func write(to url: URL, angle: CGFloat?) throws {
+            let new = try FilmWriter(url)
+            queue.sync { if let angle { turn(angle) }; writer = new }
+        }
+
+        var filmed: (first: Double, last: Double)? { queue.sync { writer }?.filmed }
 
         func finish() async -> Double? {
             let done = queue.sync { () -> FilmWriter? in defer { writer = nil }; return writer }
@@ -121,16 +135,20 @@ final class DeviceCamera: Camera {
         override func layoutSubviews() { super.layoutSubviews(); hasTurned?() }
     }
 
-    private let rig = Rig()
-    private let view = Preview()
+    /// Made when they are needed: SwiftUI makes many views, and with them cameras, that it throws away at once.
+    private lazy var rig = Rig()
+    private lazy var view = makeView()
     private var position = AVCaptureDevice.Position.front
     private var coordinator: AVCaptureDevice.RotationCoordinator?
+    private var angles: [NSKeyValueObservation] = []
     private var isFilming = false
 
-    init() {
+    private func makeView() -> Preview {
+        let view = Preview()
         view.layer1?.session = rig.session
         view.layer1?.videoGravity = .resizeAspectFill
         view.hasTurned = { [weak self] in self?.follow() }
+        return view
     }
 
     func askForAccess() async -> Bool { await AVCaptureDevice.requestAccess(for: .video) }
@@ -145,7 +163,11 @@ final class DeviceCamera: Camera {
                 done.resume(returning: isSet && rig.session.isRunning)
             }
         }
-        coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: view.layer1)
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: view.layer1)
+        self.coordinator = coordinator
+        // A device whose screen does not turn can still be held on its side.
+        let turned: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.follow() } }
+        angles = [coordinator.observe(\.videoRotationAngleForHorizonLevelCapture) { _, _ in turned() }, coordinator.observe(\.videoRotationAngleForHorizonLevelPreview) { _, _ in turned() }]
         follow()
         return isReady
     }
@@ -165,9 +187,19 @@ final class DeviceCamera: Camera {
         if await !open() { position = before; _ = await open() }
     }
 
-    func start(writingTo url: URL) throws { try rig.write(to: url); isFilming = true }
+    func start(writingTo url: URL) throws {
+        try rig.write(to: url, angle: coordinator?.videoRotationAngleForHorizonLevelCapture)
+        isFilming = true
+    }
+
+    var filmed: (first: Double, last: Double)? { rig.filmed }
     func stop() async -> Double? { isFilming = false; return await rig.finish() }
-    func close() { let rig = rig; rig.queue.async { if rig.session.isRunning { rig.session.stopRunning() } } }
+    func close() {
+        guard coordinator != nil else { return }
+        angles = []; coordinator = nil
+        let rig = rig
+        rig.queue.async { if rig.session.isRunning { rig.session.stopRunning() } }
+    }
     func makePreview() -> UIView { view }
 }
 
@@ -177,6 +209,8 @@ final class DeviceCamera: Camera {
 final class DemoCamera: Camera {
     var allowsAccess = true
     var color = UIColor(rgb: 0x3B7DD8)
+    /// Behaves like a camera that another app takes away after so many seconds.
+    var stopsAfter: Double?
     private var writer: FilmWriter?
     private var ticker: Task<Void, Never>?
 
@@ -189,7 +223,8 @@ final class DemoCamera: Camera {
         let writer = try FilmWriter(url), picture = try Self.card(color)
         self.writer = writer
         ticker = Task {
-            while !Task.isCancelled {
+            let began = Date()
+            while !Task.isCancelled, Date().timeIntervalSince(began) < stopsAfter ?? .infinity {
                 writer.add(picture, at: CMClockGetTime(CMClockGetHostTimeClock()))
                 try? await Task.sleep(for: .milliseconds(50))
             }
@@ -201,6 +236,8 @@ final class DemoCamera: Camera {
         defer { writer = nil }
         return await writer?.finish()
     }
+
+    var filmed: (first: Double, last: Double)? { writer?.filmed }
 
     func makePreview() -> UIView { let view = UIView(); view.backgroundColor = color; return view }
 
@@ -233,6 +270,18 @@ enum AppCamera {
 struct Filming {
     let camera: any Camera
     let file: (file: String, url: URL)
+    private let began = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+
+    private init(camera: any Camera, file: (file: String, url: URL)) { self.camera = camera; self.file = file }
+
+    /// True when no new picture has come for a while: another app took the camera, it became too hot, or the device is full.
+    var hasStopped: Bool { CMClockGetTime(CMClockGetHostTimeClock()).seconds - (camera.filmed?.last ?? began + 1.5) > 1.5 }
+
+    /// What can be written down while both are running.
+    func footage(recordedFrom sound: Double?, inputDelay: Double) -> Footage? {
+        guard let sound, let film = camera.filmed?.first else { return nil }
+        return Footage(file: file.file, filmedFrom: film, recordedFrom: sound, inputDelay: inputDelay)
+    }
 
     /// Nil when the camera does not work. The recording goes on without it.
     static func start(_ camera: (any Camera)?, for take: Take, in store: TakeStore) -> Filming? {
@@ -242,8 +291,16 @@ struct Filming {
 
     /// `sound` is when the first sample came in. Without that nobody knows how picture and sound belong together.
     func finish(recordedFrom sound: Double?, inputDelay: Double) async -> Footage? {
-        guard let film = await camera.stop(), let sound else { try? FileManager.default.removeItem(at: file.url); return nil }
-        return Footage(file: file.file, filmedFrom: film, recordedFrom: sound, inputDelay: inputDelay)
+        // The system lets the app finish the file when the singer leaves right now.
+        let work = UIApplication.shared.beginBackgroundTask()
+        defer { UIApplication.shared.endBackgroundTask(work) }
+        let film = await camera.stop()
+        // A film with a picture in it is never thrown away, also when writing it ended early.
+        guard let film, let pictures = try? await AVURLAsset(url: file.url).loadTracks(withMediaType: .video), !pictures.isEmpty else {
+            try? FileManager.default.removeItem(at: file.url)
+            return nil
+        }
+        return Footage(file: file.file, filmedFrom: film, recordedFrom: sound ?? film, inputDelay: sound == nil ? 0 : inputDelay)
     }
 }
 
@@ -260,6 +317,7 @@ struct FramingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var state = State1.opening
+    @State private var isFlipping = false
     private enum State1 { case opening, ready, refused, broken }
 
     var body: some View {
@@ -287,13 +345,14 @@ struct FramingView: View {
                 HStack {
                     round("Cancel", "xmark") { camera.close(); dismiss() }
                     Spacer()
-                    round("Other camera", "arrow.triangle.2.circlepath.camera") { Task { await camera.flip() } }
+                    round("Other camera", "arrow.triangle.2.circlepath.camera") { Task { isFlipping = true; await camera.flip(); isFlipping = false } }.disabled(isFlipping)
                 }
                 .padding(16)
             }
             .overlay(alignment: .bottom) {
                 Button(action: start) { Label("Start", systemImage: "record.circle") }
                     .buttonStyle(MainButtonStyle(fill: Theme.stopButton))
+                    .disabled(isFlipping)
                     .accessibilityIdentifier("start-filming")
                     .frame(maxWidth: 560)
                     .padding(16)

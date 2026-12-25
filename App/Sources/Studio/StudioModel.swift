@@ -85,6 +85,19 @@ final class StudioModel {
             song = library.store.song(of: take)
         }
         update(self.take ?? take)
+        await renewSong(take, library.store)
+    }
+
+    /// An older build read the song, and kept nothing with which its chords could follow the tempo. It is heard once more.
+    private func renewSong(_ take: Take, _ store: TakeStore) async {
+        guard let old = song, old.evidence == nil, let url = store.songURL(of: take) else { return }
+        let leaving = leaving
+        guard let evidence = await Task.detached(priority: .utility, operation: { Listening.evidence(in: url) }).value,
+              !leaving.isUp, song == old, var new = song else { return }
+        new.add(evidence)
+        song = new
+        try? store.save(new, of: take)
+        if let now = self.take { update(now) }
     }
 
     private func read(_ take: Take, _ store: TakeStore) async {

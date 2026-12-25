@@ -1,5 +1,10 @@
 # Deferred work
 
+## Deferred from: review of E11 and the chords on the beat (2026-12-25)
+
+- Overdub: a film or a part whose recording the app could not finish, because it was closed by force, stays in the folder without a track.
+- USB sound: iOS does not tell headphones from a speaker, so the app only warns.
+
 ## Deferred from: review of E04, E05, E09, E10, E08 and E06 (2026-12-24)
 
 - E09-REQ-06: a split inside a long fade changes that fade. A clip needs to know which part of a fade it holds.

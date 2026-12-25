@@ -68,6 +68,8 @@ public struct KaraokeScore: Hashable, Sendable {
     public let notes: [Double]
     /// 0 to 100.
     public let points: Int
+    /// True when the singer sang to the end of the guide. Only then the points can be a best.
+    public let isWhole: Bool
 
     /// Semitones from a sung pitch to the nearest octave of a note, −6 to 6.
     public static func distance(_ sung: Double, _ midi: Int) -> Double {
@@ -98,6 +100,7 @@ public struct KaraokeScore: Hashable, Sendable {
         }
         guard weight > 0 else { return nil }
         notes = hits
+        isWhole = until >= (guide.notes.last?.end ?? 0) - 0.5
         // Four fifths of a note in tune is as good as a singer gets.
         points = Int((100 * min(1, sum / weight / 0.8)).rounded())
     }
