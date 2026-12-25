@@ -17,6 +17,9 @@ final class TakePlayer {
     @ObservationIgnored private let deck = Deck()
     @ObservationIgnored private var node: AVAudioSourceNode?
     @ObservationIgnored private var sampleRate = 0.0
+    /// False until the engine has been set up for this sample rate. That asks the audio service of the system, which can take long
+    /// or fail, so it waits until something is played: to open a take needs no sound.
+    @ObservationIgnored private var isConnected = false
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     /// Keeps replaced sounds until the audio thread has let go of them, so it never frees memory.
@@ -38,7 +41,11 @@ final class TakePlayer {
 
     /// Changes what is heard. The place and playing go on.
     func load(_ sound: any PlayableSound, _ controls: MixControls) {
-        if sound.sampleRate != sampleRate { connect(at: sound.sampleRate) }
+        if sound.sampleRate != sampleRate {
+            sampleRate = sound.sampleRate
+            isConnected = false
+            if engine.isRunning { connect() }
+        }
         if recent.last !== sound { recent.append(sound) }
         duration = Double(sound.frameCount) / sound.sampleRate
         deck.wish { $0.sound = sound; $0.controls = controls }
@@ -74,6 +81,8 @@ final class TakePlayer {
         if position >= duration - 0.02 { seek(to: 0) }
         do {
             if !engine.isInManualRenderingMode, !isWithRecording { try AudioSession.listen() }
+            if !isConnected { connect() }
+            guard isConnected else { hasFailed = true; return }
             try engine.start()
         } catch {
             hasFailed = true
@@ -125,20 +134,20 @@ final class TakePlayer {
         pause()
         engine = AVAudioEngine()
         node = nil
-        if sampleRate > 0 { connect(at: sampleRate) }
+        isConnected = false
         seek(to: position)
     }
 
-    private func connect(at rate: Double) {
+    private func connect() {
         let wasRunning = engine.isRunning
         engine.stop()
         if let node { engine.detach(node) }
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { return }
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else { return }
         let node = Self.makeNode(deck, format)
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         self.node = node
-        sampleRate = rate
+        isConnected = true
         if wasRunning { try? engine.start() }
     }
 

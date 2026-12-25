@@ -10,6 +10,7 @@ What the review of the last versions found.
 - The count-in keeps the pulse of the song, wherever you start to record.
 - A recording over the music ends when the music stops, for example when headphones are pulled out, and when the device is full. What you sang is kept.
 - Harmonise another track and go back: the first recording sounds exactly once, and work on its copy is only muted.
+- Opening a take no longer waits for the sound of the phone, which made the app close when the phone was very busy.
 - When a call ends a recording, the app always says so. The notice could get lost while the take opened.
 - Undo takes back one change at a time, also after a slider that VoiceOver moved. It no longer brings back settings of a song that you removed.
 - Picking another song for the chords keeps the old one until the new one is read.
