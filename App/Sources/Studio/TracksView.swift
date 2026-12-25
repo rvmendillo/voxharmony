@@ -10,6 +10,7 @@ struct TracksView: View {
     let beats: BeatGrid?
     @Binding var window: TimeWindow
     let record: () -> Void
+    let film: () -> Void
     @Environment(TakeLibrary.self) private var library
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clipID: UUID?
@@ -90,6 +91,10 @@ struct TracksView: View {
                     if take.trackList.count < Track.most { record() } else { library.problem = .tooManyTracks }
                 }
                 // The music under a recording has to be the song as it is now.
+                .disabled(model.tracks.isWorking)
+                Button("Film a part", systemImage: "video.fill") {
+                    if take.trackList.count < Track.most { film() } else { library.problem = .tooManyTracks }
+                }
                 .disabled(model.tracks.isWorking)
                 Button("Import a sound", systemImage: "square.and.arrow.down") { isChoosingFile = true }
                 Divider()

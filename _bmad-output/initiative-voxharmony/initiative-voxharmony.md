@@ -50,6 +50,8 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 | CAP-10 | Score and exchange: read the arrangement as a score and take it to other programs | epic-score-and-exchange | – |
 | CAP-11 | Multitrack: build a song from several tracks and record over it | epic-multitrack | – |
 | CAP-12 | Beats and instruments: add drums, instruments and a backing from the chords | epic-beats-and-instruments | – |
+| CAP-13 | Karaoke: sing to any song with lyrics, a pitch guide and points | epic-karaoke-and-video | – |
+| CAP-14 | Video: film every part and make one video of them | epic-karaoke-and-video | – |
 
 ## Invariants
 
@@ -73,7 +75,7 @@ A singer turns one recording into a harmony stack that still sounds like them, w
 
 ## Boundaries
 
-- Non-goal: cloud processing, accounts, analytics, synthetic singers, effects on a live microphone, plug-ins of other makers, video, working together online.
+- Non-goal: cloud processing, accounts, analytics, synthetic singers, plug-ins of other makers, video editing, working together online.
 - Non-goal: signing, TestFlight and the App Store.
 - Touch point: `Documents/VoxHarmony/` as 0.3.0 left it — read in place; owner: epic-studio-base.
 

@@ -111,7 +111,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone 17 Pro, name: iphone-app-and-takes, part: App tests and takes, tests: "-only-testing:VoxHarmonyUITests/TakeScreens", units: "-only-testing:VoxHarmonyTests" }
+          - { device: iPhone 17 Pro, name: iphone-app-and-takes, part: App tests and takes, tests: "-only-testing:VoxHarmonyUITests/TakeScreens -only-testing:VoxHarmonyUITests/KaraokeScreens", units: "-only-testing:VoxHarmonyTests" }
           - { device: iPhone 17 Pro, name: iphone-studio, part: Studio, tests: "-only-testing:VoxHarmonyUITests/StudioScreens" }
           - { device: iPad Air 11-inch (M4), name: ipad, part: All screens, tests: "-only-testing:VoxHarmonyUITests" }
     steps:

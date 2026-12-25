@@ -243,16 +243,16 @@ final class HardeningTests: XCTestCase {
         var take = Take(name: "a", createdAt: Date(timeIntervalSince1970: 0), origin: .recorded, duration: 3, audioPath: "a.wav")
         take.chosenKey = Key(tonic: 0, mode: .major); take.chosenBeat = BeatChoice(beatsPerMinute: 90); take.styleID = "x"
         take.leadStrip = .lead; take.voiceStrips = ["x": [.lead]]; take.looseness = 1; take.seed = 4; take.tune = .pop; take.ownTune = .hard
-        take.leadEffect = EffectChoice(id: "robot"); take.harmonyEffect = EffectChoice(id: "dream"); take.chordChoice = ChordChoice(); take.adLibSeed = 4; take.beatbox = "easy-pop"; take.tracks = [Track(name: "x", clips: [Clip(file: "a", start: 1, length: 2)], effect: EffectChoice(id: "dream"), part: InstrumentPart(program: 1), drums: DrumPart(), backing: Backing(id: "oohs"))]; take.leadTrack = take.id; take.loop = LoopRange(start: 0, end: 1); take.moveHarmony("Low", noteAt: 1, to: 50)
+        take.leadEffect = EffectChoice(id: "robot"); take.harmonyEffect = EffectChoice(id: "dream"); take.chordChoice = ChordChoice(); take.adLibSeed = 4; take.beatbox = "easy-pop"; take.tracks = [Track(name: "x", clips: [Clip(file: "a", start: 1, length: 2, footage: Footage(file: "b", offset: 1))], effect: EffectChoice(id: "dream"), part: InstrumentPart(program: 1), drums: DrumPart(), backing: Backing(id: "oohs"))]; take.leadTrack = take.id; take.loop = LoopRange(start: 0, end: 1); take.moveHarmony("Low", noteAt: 1, to: 50); take.footage = Footage(file: "c", offset: 0); take.lyrics = Lyrics("la")
         let data = try TakeStore.encoder.encode(take), fields = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         // A row stays as it is once a build with it has left the house. New fields get a new row.
         let four: Set<String> = ["tracks", "leadTrack", "loop", "adLibSeed", "beatbox", "version", "id", "name", "createdAt", "origin", "duration", "audioPath", "chosenKey", "chosenBeat", "chordChoice", "styleID", "leadStrip",
                                  "voiceStrips", "looseness", "seed", "tune", "ownTune", "leadEffect", "harmonyEffect"]
-        let known: [Int: Set<String>] = [4: four, 5: four.union(["harmonyEdits"])]
+        let known: [Int: Set<String>] = [4: four, 5: four.union(["harmonyEdits"]), 6: four.union(["harmonyEdits", "footage", "lyrics"])]
         XCTAssertEqual(Set(fields.keys), known[Take.currentVersion])
         let track = try XCTUnwrap((fields["tracks"] as? [[String: Any]])?.first), clip = try XCTUnwrap((track["clips"] as? [[String: Any]])?.first)
-        let inTracks: [Int: Set<String>] = [4: ["id", "name", "clips", "strip", "effect"], 5: ["id", "name", "clips", "strip", "effect", "part", "drums", "backing"]]
-        XCTAssertEqual(Set(track.keys), inTracks[Take.currentVersion]); XCTAssertEqual(Set(clip.keys), ["id", "file", "start", "from", "length", "fadeIn", "fadeOut"])
+        let inTracks: [Int: Set<String>] = [4: ["id", "name", "clips", "strip", "effect"], 5: ["id", "name", "clips", "strip", "effect", "part", "drums", "backing"], 6: ["id", "name", "clips", "strip", "effect", "part", "drums", "backing"]]
+        XCTAssertEqual(Set(track.keys), inTracks[Take.currentVersion]); XCTAssertEqual(Set(clip.keys), ["id", "file", "start", "from", "length", "fadeIn", "fadeOut", "footage"])
         XCTAssertEqual(try TakeStore.decoder.decode(Take.self, from: data), take)
         // What a later build may write.
         var strange = fields

@@ -41,6 +41,16 @@ This is the most important part. Use headphones.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
 
+## Karaoke and video (0.13.0 and later)
+
+- [ ] Sing to an instrumental with wired headphones. In the Studio, voice and song are together. If the voice is late every time, write down by how much.
+- [ ] Turn the singer down on three of your songs. Is it enough to sing to?
+- [ ] Room, Hall and Echo in wired headphones: is your own voice in time while you sing? Pull the headphones out in the middle: no howling.
+- [ ] Tap the times of a song. The lines light up when you start to sing them.
+- [ ] Does the dot in the pitch guide follow your voice, and do the points feel fair?
+- [ ] Film two parts, hold the phone upright, then once on its side. Both stand upright in the video, and your lips fit the sound.
+- [ ] Save the video to Photos and send it once with another app.
+
 ## After the review (0.12.1)
 
 - [ ] On the iPhone, open three takes one after the other. Each opens at once.

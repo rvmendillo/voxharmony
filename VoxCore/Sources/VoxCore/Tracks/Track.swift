@@ -12,13 +12,15 @@ public struct Clip: Codable, Hashable, Identifiable, Sendable {
     public var length: Double
     public var fadeIn: Double
     public var fadeOut: Double
+    /// What was filmed while this was sung.
+    public var footage: Footage?
 
     /// Shorter fades would click.
     public static let shortestFade = 0.005
     public static let shortest = 0.05
 
-    public init(id: UUID = UUID(), file: String, start: Double, from: Double = 0, length: Double, fadeIn: Double = shortestFade, fadeOut: Double = shortestFade) {
-        self.id = id; self.file = file; self.start = start; self.from = from; self.length = length; self.fadeIn = fadeIn; self.fadeOut = fadeOut
+    public init(id: UUID = UUID(), file: String, start: Double, from: Double = 0, length: Double, fadeIn: Double = shortestFade, fadeOut: Double = shortestFade, footage: Footage? = nil) {
+        self.footage = footage; self.id = id; self.file = file; self.start = start; self.from = from; self.length = length; self.fadeIn = fadeIn; self.fadeOut = fadeOut
     }
 
     public var end: Double { start + length }
@@ -166,7 +168,7 @@ extension Take {
               let t = trackList.firstIndex(where: { $0.clips.contains { $0.id == id } }) else { return nil }
         // The two overlap for the time of a fade and cross over there, which adds up to one.
         let half = Clip.shortestFade / 2
-        var first = old, second = Clip(file: old.file, start: time - half, from: old.from + time - half - old.start, length: old.end - time + half, fadeIn: 2 * half, fadeOut: old.fadeOut)
+        var first = old, second = Clip(file: old.file, start: time - half, from: old.from + time - half - old.start, length: old.end - time + half, fadeIn: 2 * half, fadeOut: old.fadeOut, footage: old.footage)
         first.length = time + half - old.start; first.fadeOut = 2 * half
         first.fadeIn = min(old.fadeIn, first.length - first.fadeOut)
         second.fadeOut = min(old.fadeOut, second.length - second.fadeIn)
@@ -179,7 +181,7 @@ extension Take {
     @discardableResult
     public mutating func duplicateClip(_ id: UUID, beats: BeatGrid? = nil) -> UUID? {
         guard let old = clip(id), let t = trackList.firstIndex(where: { $0.clips.contains { $0.id == id } }) else { return nil }
-        let copy = Clip(file: old.file, start: old.end, from: old.from, length: old.length, fadeIn: old.fadeIn, fadeOut: old.fadeOut)
+        let copy = Clip(file: old.file, start: old.end, from: old.from, length: old.length, fadeIn: old.fadeIn, fadeOut: old.fadeOut, footage: old.footage)
         tracks![t].clips.append(copy)
         // The next beat that starts after the end.
         if let beats { moveClip(copy.id, to: beats.time(ofBeat: beats.beat(at: old.end - 1e-3).rounded(.up))) }

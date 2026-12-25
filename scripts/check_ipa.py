@@ -33,8 +33,10 @@ def problems(path, version):
                               "MinimumOSVersion": "17.0", "CFBundleDisplayName": "VoxHarmony"}.items():
             if info.get(key) != expected:
                 yield f"Wrong: {key} is {info.get(key)!r}, not {expected!r}"
-        if not info.get("NSMicrophoneUsageDescription"):
-            yield "Missing: the reason for using the microphone"
+        for key, what in {"NSMicrophoneUsageDescription": "using the microphone", "NSCameraUsageDescription": "using the camera",
+                          "NSPhotoLibraryAddUsageDescription": "saving a video to the photos"}.items():
+            if not info.get(key):
+                yield f"Missing: the reason for {what}"
         if "audio" not in info.get("UIBackgroundModes", []):
             yield "Missing: the audio background mode"
         if not info.get("CFBundleIcons"):

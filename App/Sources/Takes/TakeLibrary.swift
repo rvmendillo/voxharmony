@@ -16,6 +16,8 @@ struct Problem: Equatable {
     static let notExported = Problem(title: "Not exported", message: "The file could not be written. Try again.")
     static let noMIDI = Problem(title: "Nothing imported", message: "That file has no notes VoxHarmony can read.")
     static let tooManyTracks = Problem(title: "Nothing added", message: "A song can have up to \(Track.most) added tracks. Remove one first.")
+    static let noPicture = Problem(title: "No video", message: "The films of this take are missing or damaged.")
+    static let noWords = Problem(title: "No lyrics", message: "That file has no words VoxHarmony can read.")
     static let noSpace = Problem(title: "Not exported", message: "Not enough space on this device.")
     static let interrupted = Problem(title: "Recording kept", message: "Recording stopped by a call or another app. The take so far is in your list.")
     static let fullLength = Problem(title: "Recording kept", message: "A take can be up to 10 minutes long, so recording stopped there.")
@@ -55,12 +57,17 @@ final class TakeLibrary {
         for take in takes where take.duration == nil { measure(take) }
     }
 
-    /// Adds a take that a recording or import has just written.
+    /// Adds a take that a recording or import has just written, and opens it.
     func add(_ take: Take) {
+        keep(take)
+        selection = take.id
+    }
+
+    /// Adds a take to the list without opening it.
+    func keep(_ take: Take) {
         takes.removeAll { $0.id == take.id }
         takes.append(take)
         takes.sort { $0.createdAt > $1.createdAt }
-        selection = take.id
     }
 
     func importFile(_ url: URL) async {
@@ -220,7 +227,7 @@ final class TakeLibrary {
             }
             guard let length = take.duration ?? AudioImporter.duration(of: copy) else { return }
             change(id) { take in
-                if !isThere { take.addTrack(Track(name: "First take", clips: [Clip(file: file, start: 0, length: length)], strip: take.leadStrip ?? .lead)) }
+                if !isThere { take.addTrack(Track(name: "First take", clips: [Clip(file: file, start: 0, length: length, footage: take.footage)], strip: take.leadStrip ?? .lead)) }
                 take.lead(with: track)
             }
         } catch { problem = .notCopied }

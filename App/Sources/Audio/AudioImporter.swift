@@ -33,7 +33,7 @@ enum AudioImporter {
     }
 
     /// Gives `use` a file with the sound and its length: an audio file as it is, or the sound track of a video.
-    private static func withSound<Result: Sendable>(of url: URL, longest: Double, use: (URL, Double) throws -> Result) async throws -> Result {
+    static func withSound<Result: Sendable>(of url: URL, longest: Double, use: (URL, Double) throws -> Result) async throws -> Result {
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
 

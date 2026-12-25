@@ -4,18 +4,27 @@ import VoxCore
 /// Records one take. Stop is the only action while recording.
 struct RecorderView: View {
     let finish: (Take) -> Void
+    let camera: (any Camera)?
+    /// False while the singer looks for the right place in front of the camera.
+    @State private var isReady: Bool
     @State private var session: RecordingSession
     /// Why the recording ended by itself. It is told here, before the recorder closes: while the screens change places behind it,
     /// the system can drop an alert.
     @State private var news: Problem?
     @Environment(\.dismiss) private var dismiss
 
-    init(store: TakeStore, microphone: any Microphone, finish: @escaping (Take) -> Void) {
+    init(store: TakeStore, microphone: any Microphone, camera: (any Camera)? = nil, finish: @escaping (Take) -> Void) {
         self.finish = finish
-        _session = State(initialValue: RecordingSession(store: store, microphone: microphone))
+        self.camera = camera
+        _isReady = State(initialValue: camera == nil)
+        _session = State(initialValue: RecordingSession(store: store, microphone: microphone, camera: camera))
     }
 
     var body: some View {
+        if let camera, !isReady { FramingView(camera: camera) { isReady = true } } else { recorder }
+    }
+
+    private var recorder: some View {
         ZStack {
             Theme.surface.ignoresSafeArea()
             switch session.phase {
@@ -52,8 +61,9 @@ struct RecorderView: View {
                 .foregroundStyle(Theme.ink)
                 .accessibilityLabel("Recorded")
                 .accessibilityValue(Format.spoken(session.time))
+            if let camera { CameraPreview(camera: camera).clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)).accessibilityLabel("Camera picture") }
             LevelHistory(levels: session.levels)
-                .frame(height: 120)
+                .frame(height: camera == nil ? 120 : 48)
                 .accessibilityHidden(true)
             Text(session.isLoud ? "Loud. Move back a little." : "Sing the melody on its own.")
                 .font(.callout)

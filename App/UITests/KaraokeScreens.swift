@@ -1,0 +1,75 @@
+import XCTest
+
+/// E11: karaoke, filming, and the video.
+final class KaraokeScreens: ScreenTestCase {
+    func testKaraoke() {
+        let app = open("-demo", "-demo-microphone")
+        XCTAssertTrue(app.buttons["karaoke"].waitForExistence(timeout: 30))
+        app.buttons["karaoke"].firstMatch.tap()
+        let song = app.staticTexts["Mary (karaoke)"].firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout: 20))
+        picture("karaoke-songs")
+        song.tap()
+        let sing = app.buttons["sing"].firstMatch
+        XCTAssertTrue(sing.waitForExistence(timeout: 10))
+        picture("karaoke-song")
+        app.buttons["lyrics"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["set-times"].waitForExistence(timeout: 10))
+        picture("karaoke-lyrics")
+        app.buttons["set-times"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tap-line"].waitForExistence(timeout: 10))
+        picture("karaoke-times")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(sing.waitForExistence(timeout: 10))
+        sing.tap()
+        let stop = app.buttons["stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 60))
+        XCTAssertTrue(app.descendants(matching: .any)["pitch-lane"].firstMatch.waitForExistence(timeout: 10))
+        sleep(7)
+        picture("karaoke-stage")
+        stop.tap()
+        let studio = app.buttons["open-in-studio"].firstMatch
+        XCTAssertTrue(studio.waitForExistence(timeout: 60))
+        picture("karaoke-result")
+        studio.tap()
+        XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 60), "the take opens in the Studio")
+    }
+
+    func testFilmingAndTheVideo() {
+        let app = open("-fresh", "-demo-microphone")
+        XCTAssertTrue(app.buttons["record-video"].waitForExistence(timeout: 30))
+        app.buttons["record-video"].firstMatch.tap()
+        let start = app.buttons["start-filming"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        picture("camera")
+        start.tap()
+        let stop = app.buttons["stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 20))
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: stop)
+        wait(for: [ready], timeout: 20)
+        sleep(6)
+        picture("filming")
+        stop.tap()
+        XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 60))
+        waitForVoices(app)
+        app.buttons["share"].firstMatch.tap()
+        app.buttons["Video"].firstMatch.tap()
+        let make = app.buttons["make-video"].firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 10))
+        picture("video-sheet")
+        reach(app, make).tap()
+        XCTAssertTrue(app.buttons["share-video"].waitForExistence(timeout: 300))
+        picture("video-done")
+    }
+
+    func testARefusedCameraIsExplained() {
+        let app = open("-fresh", "-demo-microphone", "-refuse-camera")
+        XCTAssertTrue(app.buttons["record-video"].waitForExistence(timeout: 30))
+        app.buttons["record-video"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["VoxHarmony cannot use the camera."].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Open Settings"].exists)
+        picture("camera-refused")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 10))
+    }
+}

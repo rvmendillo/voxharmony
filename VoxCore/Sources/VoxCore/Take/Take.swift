@@ -6,7 +6,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public enum Origin: String, Codable, Sendable { case recorded, imported }
 
     /// Raised whenever a field is added. An older build then knows that it cannot read everything, and `TakeStore` keeps a copy.
-    public static let currentVersion = 5
+    public static let currentVersion = 6
 
     public var version: Int
     public let id: UUID
@@ -48,6 +48,10 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public var leadEffect: EffectChoice?
     /// One effect for all harmony voices together.
     public var harmonyEffect: EffectChoice?
+    /// What was filmed while the first recording was sung.
+    public var footage: Footage?
+    /// The words of the song, on the timeline of the take.
+    public var lyrics: Lyrics?
 
     public init(id: UUID = UUID(), name: String, createdAt: Date, origin: Origin, duration: Double? = nil, audioPath: String) {
         version = Take.currentVersion
@@ -72,7 +76,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         audioPath = try c.decode(String.self, forKey: .audioPath)
         chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
-        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect)
+        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect); footage = choice(.footage); lyrics = choice(.lyrics)
         // One track that cannot be read must not take the others with it.
         let list: [Readable<Track>]? = choice(.tracks), read = list?.compactMap(\.value) ?? []
         tracks = read.isEmpty ? nil : read

@@ -5,14 +5,22 @@ import VoxCore
 struct OverdubView: View {
     @State private var session: OverdubSession
     let finish: (Clip) -> Void
+    let camera: (any Camera)?
+    @State private var isReady: Bool
     @Environment(\.dismiss) private var dismiss
 
-    init(session: OverdubSession, finish: @escaping (Clip) -> Void) {
+    init(session: OverdubSession, camera: (any Camera)? = nil, finish: @escaping (Clip) -> Void) {
         _session = State(initialValue: session)
         self.finish = finish
+        self.camera = camera
+        _isReady = State(initialValue: camera == nil)
     }
 
     var body: some View {
+        if let camera, !isReady { FramingView(camera: camera) { isReady = true } } else { recorder }
+    }
+
+    private var recorder: some View {
         ZStack {
             Theme.surface.ignoresSafeArea()
             switch session.phase {
@@ -38,7 +46,8 @@ struct OverdubView: View {
                 .font(.system(.largeTitle, design: .rounded).monospacedDigit().bold())
                 .foregroundStyle(Theme.ink)
                 .accessibilityIdentifier("overdub-time")
-            LevelHistory(levels: session.levels).frame(height: 120).accessibilityHidden(true)
+            if let camera { CameraPreview(camera: camera).clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)).accessibilityLabel("Camera picture") }
+            LevelHistory(levels: session.levels).frame(height: camera == nil ? 120 : 48).accessibilityHidden(true)
             if !session.hasHeadphones {
                 Notice(symbol: "headphones", text: "Use headphones. Without them the music gets into your recording.")
             }

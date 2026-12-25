@@ -13,6 +13,7 @@ struct LaunchOptions {
     /// Record the synthetic voice instead of the microphone.
     var demoMicrophone = false
     var refuseMicrophone = false
+    var refuseCamera = false
     /// The synthetic microphone stops by itself after two seconds, as when a call comes in.
     var microphoneBreaks = false
 
@@ -26,6 +27,7 @@ struct LaunchOptions {
         options.keepLibrary = arguments.contains("-keep")
         options.demoMicrophone = arguments.contains("-demo-microphone")
         options.microphoneBreaks = arguments.contains("-microphone-breaks")
+        options.refuseCamera = arguments.contains("-refuse-camera")
         options.refuseMicrophone = arguments.contains("-refuse-microphone")
         #endif
         return options

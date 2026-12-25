@@ -62,7 +62,7 @@ class Repository(unittest.TestCase):
 class Package(unittest.TestCase):
     def ipa(self, without=None, extra=None, **changes):
         info = {"CFBundleIdentifier": "com.rvmendillo.voxharmony", "CFBundleShortVersionString": "1.2.0", "MinimumOSVersion": "17.0",
-                "CFBundleDisplayName": "VoxHarmony", "NSMicrophoneUsageDescription": "To record.", "UIBackgroundModes": ["audio"],
+                "CFBundleDisplayName": "VoxHarmony", "NSMicrophoneUsageDescription": "To record.", "NSCameraUsageDescription": "To film.", "NSPhotoLibraryAddUsageDescription": "To save.", "UIBackgroundModes": ["audio"],
                 "CFBundleIcons": {"CFBundlePrimaryIcon": {}}, "CFBundleExecutable": "VoxHarmony", **changes}
         parts = {"Info.plist": plistlib.dumps(info, fmt=plistlib.FMT_BINARY), "VoxHarmony": struct.pack("<II", 0xFEEDFACF, 0x0100000C)}
         for name in check_ipa.PARTS:
@@ -89,6 +89,8 @@ class Package(unittest.TestCase):
     def test_wrong_values_are_named(self):
         self.assertIn("CFBundleShortVersionString", self.ipa(CFBundleShortVersionString="1.1.0"))
         self.assertIn("microphone", self.ipa(NSMicrophoneUsageDescription=""))
+        self.assertIn("camera", self.ipa(NSCameraUsageDescription=""))
+        self.assertIn("photos", self.ipa(NSPhotoLibraryAddUsageDescription=""))
         self.assertIn("arm64", self.ipa(extra={"VoxHarmony": struct.pack("<II", 0xFEEDFACF, 0x01000007)}))
 
     def test_audio_inside_is_refused(self):

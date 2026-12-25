@@ -7,6 +7,8 @@ import Foundation
 ///     <root>/Takes/<id>/analysis.json  what was heard in it; made again when missing
 ///     <root>/Takes/<id>/song.<ext>     a song that the singer picked for its chords
 ///     <root>/Takes/<id>/song.json      what was read in that song
+///     <root>/Takes/<id>/clips/         recordings and films of added tracks, and the film of the first recording
+///     <root>/Songs/                    songs for karaoke, see `SongBook`
 ///     <root>/Vocal-*.m4a, Imported-*   recordings that version 0.3.0 left; used where they are
 ///
 /// Only `delete` ever removes a recording.

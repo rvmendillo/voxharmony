@@ -59,6 +59,16 @@ The Studio has three views of the same song: **Voice**, **Tracks** and **Score**
 - One staff for the lead and one for each harmony voice, joined by bar lines. Chord symbols above, solfège below.
 - The bar that sounds is tinted, and the page follows it. A tap on a bar moves the playhead there.
 
+## Karaoke
+
+**Karaoke** on the first screen opens the songs. A song page has *Sing* at the top, then the choices for this time, the lyrics and the guide. Lyrics are pasted or imported. For times, the song plays and one large button is tapped at the start of each line. *One line back* repairs a slip.
+
+On the stage, three seconds pass before the song starts. The line that is sung is larger and bolder than the others. The guide runs from right to left, and the own pitch is drawn beside the note in the nearest octave, so that nobody has to sing in the octave of the original. After the song: the points, the best so far, and two ways on, *Open in the Studio* and *Back to the song*. The take is kept in both cases.
+
+## Video
+
+**Video** on the first screen films a new take, and **Film a part** in the track menu films another part to the music. Both show the camera picture first. Nothing is recorded before *Start*. In the Studio, *Video* in the share menu shows where each part will stand, makes the film and plays it. It is shared only from there. A muted part is not in the picture.
+
 ## Voice and Tone
 
 | Do | Don't |

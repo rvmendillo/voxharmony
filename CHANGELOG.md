@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+Karaoke and video.
+
+- Karaoke: sing to any song on your device. Turn its singer down, let the lyrics light up line by line, follow the notes and get points.
+- Hear your own voice in wired headphones while you sing, plain or with a room, a hall or an echo.
+- What you sang becomes a take with the song under it, ready for harmonies, Tune and the mixer.
+- Film yourself while you record a take, a part over the music, or karaoke.
+- Video: all the parts you filmed side by side, upright, square or wide, with your whole mix as the sound and the lyrics if you like.
+
 ## 0.12.1
 
 What the review of the last versions found.

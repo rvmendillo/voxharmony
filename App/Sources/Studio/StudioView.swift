@@ -4,7 +4,7 @@ import VoxCore
 /// One take, open for listening and arranging.
 struct StudioView: View {
     private enum Sheet: Hashable, Identifiable {
-        case key, tempo, chords, effects, export, record, notes
+        case key, tempo, chords, effects, export, record, film, video, notes
         /// One chord, at the moment that was tapped.
         case chord(Double)
         var id: Self { self }
@@ -23,6 +23,7 @@ struct StudioView: View {
     @State private var sheet: Sheet?
     @State private var room = Room.voice
     @State private var microphone = AppMicrophone.make(forSongs: true)
+    @State private var camera = AppCamera.make()
 
     private var key: Key? { take.key(model.analysis) }
     private var beats: BeatGrid? { model.beats(take) }
@@ -64,6 +65,8 @@ struct StudioView: View {
             Menu {
                 Button("Export", systemImage: "square.and.arrow.up") { sheet = .export }
                     .disabled(model.phase != .ready || model.analysis == nil || model.isSinging || model.tracks.isWorking)
+                Button("Video", systemImage: "film") { model.player.pause(); sheet = .video }
+                    .disabled(FilmPlan(take).tiles.isEmpty || model.phase != .ready || model.mixer == nil || model.isSinging || model.tracks.isWorking)
                 if let url = try? library.store.audioURL(of: take) {
                     ShareLink(item: url) { Label("Share original", systemImage: "waveform") }
                 }
@@ -114,7 +117,7 @@ struct StudioView: View {
 
     private var tracks: some View {
         VStack(spacing: 12) {
-            TracksView(take: take, model: model, beats: beats, window: $window) { sheet = .record }
+            TracksView(take: take, model: model, beats: beats, window: $window, record: { sheet = .record }, film: { sheet = .film })
             TransportBar(player: model.player, notes: [], key: key)
         }
         .padding(16)
@@ -199,6 +202,16 @@ struct StudioView: View {
     }
 
     @ViewBuilder
+    private func overdub(_ camera: (any Camera)?) -> some View {
+        if let mixer = model.mixer {
+            OverdubView(session: OverdubSession(take, store: library.store, sound: StudioSound(mixer.copy(), beats: beats, isClicking: model.isClicking, countIn: true, from: model.player.position),
+                                                controls: model.controls, microphone: microphone, camera: camera), camera: camera) { clip in
+                library.change(take.id) { $0.addTrack(Track(name: "Part \(take.trackList.count + 1)", clips: [clip])) }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func open(_ sheet: Sheet) -> some View {
         switch sheet {
         case .key:
@@ -221,13 +234,10 @@ struct StudioView: View {
             }
         case .notes:
             HarmonyRoll(take: take, model: model)
-        case .record:
-            if let mixer = model.mixer {
-                OverdubView(session: OverdubSession(take, store: library.store, sound: StudioSound(mixer.copy(), beats: beats, isClicking: model.isClicking, countIn: true, from: model.player.position),
-                                                    controls: model.controls, microphone: microphone)) { clip in
-                    library.change(take.id) { $0.addTrack(Track(name: "Part \(take.trackList.count + 1)", clips: [clip])) }
-                }
-            }
+        case .record: overdub(nil)
+        case .film: overdub(camera)
+        case .video:
+            if let mixer = model.mixer { VideoSheet(take: take, store: library.store, mixer: mixer, controls: model.controls) }
         case .export:
             if let mixer = model.mixer {
                 ExportSheet(title: model.soundingStyle.voices.isEmpty ? take.name : "\(take.name) (\(model.soundingStyle.name))",

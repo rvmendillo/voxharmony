@@ -10,6 +10,8 @@ final class RecordingSession {
 
     enum Phase: Equatable {
         case starting, recording, refused
+        /// The film is being closed.
+        case saving
         /// Recording could not start, or ended before any sound came in.
         case failed, empty
         /// Done. The problem says why it stopped, when the singer did not stop it.
@@ -23,14 +25,18 @@ final class RecordingSession {
 
     private let store: TakeStore
     private let microphone: any Microphone
+    private let camera: (any Camera)?
+    private var filming: Filming?
     private let longest: Double
     private var take: Take?
     private var ticker: Task<Void, Never>?
     private var observers: [any NSObjectProtocol] = []
 
-    init(store: TakeStore, microphone: any Microphone, longest: Double = TakeLibrary.longestTake) {
+    /// With a `camera`, the microphone has to know when it began, as `SongMicrophone` does.
+    init(store: TakeStore, microphone: any Microphone, camera: (any Camera)? = nil, longest: Double = TakeLibrary.longestTake) {
         self.store = store
         self.microphone = microphone
+        self.camera = camera
         self.longest = longest
     }
 
@@ -44,6 +50,7 @@ final class RecordingSession {
             let name = "Recording " + now.formatted(.dateTime.day().month(.abbreviated).hour().minute())
             let (take, audio) = try store.prepare(name: name, origin: .recorded, fileExtension: "wav", now: now)
             self.take = take
+            filming = Filming.start(camera, for: take, in: store)
             try microphone.start(writingTo: audio)
             phase = .recording
             UIApplication.shared.isIdleTimerDisabled = true
@@ -55,6 +62,7 @@ final class RecordingSession {
                 }
             }
         } catch {
+            endFilm()
             discardEmptyTake()
             phase = .failed
         }
@@ -86,12 +94,14 @@ final class RecordingSession {
 
     private func finish(because reason: Problem?) {
         guard phase == .recording, var take else { return }
+        let began = microphone.startedAt, delay = AVAudioSession.sharedInstance().inputLatency
         microphone.stop()
         ticker?.cancel()
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = []
         UIApplication.shared.isIdleTimerDisabled = false
         guard let audio = try? store.audioURL(of: take), WAVFile.holdsSound(audio) else {
+            endFilm()
             discardEmptyTake()
             phase = .empty
             return
@@ -101,7 +111,19 @@ final class RecordingSession {
         take.duration = AudioImporter.duration(of: audio)
         // Without a document the recording is still found by the library, so a failed save loses nothing.
         try? store.save(take)
-        phase = .finished(take, reason)
+        guard let filming else { camera?.close(); phase = .finished(take, reason); return }
+        phase = .saving
+        Task {
+            take.footage = await filming.finish(recordedFrom: began, inputDelay: delay)
+            if take.footage != nil { try? store.save(take) }
+            camera?.close()
+            phase = .finished(take, reason)
+        }
+    }
+
+    private func endFilm() {
+        guard let camera else { return }
+        Task { _ = await camera.stop(); camera.close() }
     }
 
     /// Removes the folder of a recording that never held any sound. A file with sound in it always stays.

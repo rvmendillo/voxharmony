@@ -4,9 +4,24 @@
 
 **Record** starts with a tap. Sing the melody on its own, without music from the speaker, and tap **Stop**. A take can be up to 10 minutes long. If a call or another app interrupts you, the part you have sung is kept.
 
+**Video** films you while you sing. You see yourself first; recording begins with **Start**. The film stays with the take.
+
 **Import** takes any audio or video file. From a video, only the sound is used. You can also share a recording from another app, such as Voice Memos, to VoxHarmony.
 
 Your takes are listed with the newest first. Swipe a take to the left to rename or delete it. Deleting always asks first. Recordings you made with version 0.3.0 are in the list too.
+
+## Karaoke
+
+**Karaoke** keeps the songs you sing to. **Add a song** takes any sound file or video on your device. Songs from a streaming service are locked and cannot be used.
+
+- **Sing** plays the song after three seconds and records you. Use headphones, or the music gets into your recording.
+- **Film yourself** adds the camera.
+- **Turn the singer down** removes what stands in the middle of a stereo song, which is usually the voice. On some songs this works well. On others a trace of the voice stays, or other sounds go with it.
+- **Your voice in the headphones** plays you back to yourself, plain or with a room, a hall or an echo. It needs headphones with a wire, because others are too late. The recording itself stays dry, and the take starts with the same effect, which you can change.
+- **Lyrics**: paste them, or import an .lrc or text file. For lines that light up, tap **Set the times**, play the song, and tap the button at the start of each line.
+- **Pitch guide and points**: add the melody from a MIDI file, or from one of your own takes. If it does not start with the song, use **First note at…** or the stepper. You get points for the notes you hit. An octave higher or lower counts as right.
+
+What you sang becomes a take with the song as a track under it. In the Studio you can tune it, add harmonies and mix it.
 
 ## Studio
 
@@ -96,6 +111,12 @@ Tap **Tracks** at the top to see the whole song.
 - Tap the name of a track for its level, place and effect. **Harmonise this** makes the harmonies from that track. Your first take stays in the song.
 - **Undo** and **Redo** work for everything you change in a take.
 - When your parts always come too late or too early, correct that at the end of the tempo sheet.
+
+### Video
+
+For an a cappella video, start with **Video** on the first screen. Then open **Tracks**, tap **Add** and **Film a part**: you hear everything so far and film the next voice. Repeat this for up to nine parts.
+
+**Video** in the share menu puts all filmed parts side by side, upright, square or wide, with your whole mix as the sound. Harmonies, Tune, effects and instruments are in it too. If the take comes from karaoke, the lyrics can be shown. A muted part is not in the picture. If you move, trim or split a clip, its picture goes along.
 
 ### Beats and instruments
 

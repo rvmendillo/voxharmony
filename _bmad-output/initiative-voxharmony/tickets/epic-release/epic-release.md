@@ -10,7 +10,7 @@ sources:
 companions:
   - _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md
   - _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md
-after: ["epic-score-and-exchange"]
+after: ["epic-score-and-exchange", "epic-karaoke-and-video"]
 refined: true
 risk: low
 ---

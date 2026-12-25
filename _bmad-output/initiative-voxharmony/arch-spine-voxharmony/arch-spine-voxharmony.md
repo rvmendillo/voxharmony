@@ -176,6 +176,12 @@ Basic Pitch is the only learned model. It proposes note events with onsets. It n
 - **Prevents:** an undo that forgets something.
 - **Rule:** an edit is a function from one take document to the next. Undo and redo keep whole documents, which share their unchanged parts. Recordings are never edited (INV-10).
 
+### AD-18 — A picture belongs to a recording
+
+- **Binds:** E11
+- **Prevents:** pictures that drift away from their voices after an edit, and a second kind of project for videos.
+- **Rule:** A film is a file in `clips/` without sound. A clip, or the take, holds its name and the second of the film at which the first sample was sung. Both times come from the one clock of the device. `FilmPlan` turns a take into pictures with places in time; the app only draws them. A karaoke take is a normal take with the song as a track. Songs live in `Songs/`, and a take gets its own copy.
+
 ## Consistency conventions
 
 | Concern | Convention |
@@ -244,6 +250,7 @@ Before a release, `scripts/check.sh` and CI are green, the OKR tests are at leas
 | E07 Effects | `Voice/`, `Effects/`, `App/Studio` | AD-4, AD-6, AD-9, AD-12, AD-13 |
 | E09 Multitrack | `Tracks/`, `App/Studio` | AD-2, AD-5, AD-6, AD-15, AD-16, AD-17 |
 | E10 Beats and instruments | `Sounds/`, `App/Studio` | AD-11, AD-15, AD-16, AD-17 |
+| E11 Karaoke and video | `Karaoke/`, `Video/`, `App/Karaoke`, `App/Film` | AD-10, AD-16, AD-18 |
 | E08 Score and exchange | `Score/`, `App/Studio` | AD-2, AD-11, AD-14 |
 | E06 Release 1.0 | `App/`, `docs/` | AD-10, AD-11 |
 

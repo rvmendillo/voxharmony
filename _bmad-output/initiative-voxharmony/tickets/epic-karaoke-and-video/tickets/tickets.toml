@@ -1,0 +1,31 @@
+# Stories of epic-karaoke-and-video in build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "A singer sings karaoke and keeps the take"
+description = "A list of songs, the singer turned down, lyrics with times, a pitch guide with points, the own voice in wired headphones, and a take with the song under it."
+verify = "Sing to an instrumental with headphones: words light up in time, points appear, and in the Studio voice and song are together."
+covers = ["E11-REQ-01", "E11-REQ-02", "E11-REQ-03", "E11-REQ-04", "E11-REQ-05", "E11-REQ-06", "E11-REQ-07", "E11-REQ-13"]
+invariants = ["INV-2", "INV-3", "INV-5", "INV-10"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#karaoke", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-10, AD-16, AD-18)"]
+after = ["9.2"]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "A singer films every part and makes one video"
+description = "The camera beside every recorder, films that stay with their clips, and a video of all parts with the mix and the words."
+verify = "Film a melody, film a second part to it, and make an upright video: both pictures move with their voices."
+covers = ["E11-REQ-08", "E11-REQ-09", "E11-REQ-10", "E11-REQ-11", "E11-REQ-12", "E11-REQ-14"]
+invariants = ["INV-2", "INV-3", "INV-5", "INV-10"]
+context = ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
+references = ["design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#video", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md#component-patterns", "design — _bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "architecture — _bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md (AD-10, AD-16, AD-18)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true

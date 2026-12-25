@@ -14,6 +14,10 @@ struct TakesView: View {
     @State private var newName = ""
     @State private var deleting: Take?
     @State private var isShowingAbout = false
+    @State private var isFilming = false
+    @State private var isSinging = false
+    @State private var songMicrophone = AppMicrophone.make(forSongs: true)
+    @State private var camera = AppCamera.make()
 
     var body: some View {
         @Bindable var library = library
@@ -61,6 +65,10 @@ struct TakesView: View {
         .fullScreenCover(isPresented: $isRecording) {
             RecorderView(store: library.store, microphone: microphone) { library.add($0) }
         }
+        .fullScreenCover(isPresented: $isFilming) {
+            RecorderView(store: library.store, microphone: songMicrophone, camera: camera) { library.add($0) }
+        }
+        .fullScreenCover(isPresented: $isSinging) { KaraokeView(root: library.store.root) }
         .alert("VoxHarmony cannot use the microphone.", isPresented: $isRefused) {
             Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
             Button("Cancel", role: .cancel) {}
@@ -92,6 +100,16 @@ struct TakesView: View {
             } label: { Label("Record", systemImage: "mic.fill") }
                 .buttonStyle(MainButtonStyle())
                 .accessibilityIdentifier("record")
+            HStack(spacing: 12) {
+                Button { isSinging = true } label: { Label("Karaoke", systemImage: "music.mic") }
+                    .accessibilityIdentifier("karaoke")
+                Button {
+                    Task { if await songMicrophone.askForAccess() { isFilming = true } else { isRefused = true } }
+                } label: { Label("Video", systemImage: "video.fill") }
+                    .accessibilityLabel("Record a video")
+                    .accessibilityIdentifier("record-video")
+            }
+            .buttonStyle(SecondButtonStyle())
             Button { isChoosingFile = true } label: {
                 if library.isImporting {
                     HStack { ProgressView(); Text("Importing") }

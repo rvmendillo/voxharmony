@@ -32,7 +32,7 @@ A singer has a melody and wants to hear it with harmonies, in their own voice, w
 
 VoxHarmony Studio records or imports one sung melody and returns it with harmony voices made from that same recording. It works out the key, the notes and likely chords, and offers pop, solfège, pentatonic and jazz styles. It can tune the lead and give the voices effects. Around the voice grows a song: more tracks, a beat, instruments and a backing from the chords, on a timeline like that of a digital audio workstation. The result leaves as a finished mix, as a score, or as files that other music programs open. Everything runs on the iPhone or iPad.
 
-It serves singers who arrange by ear: people who know solfège, sing in groups or record covers. It is not for effects on a live microphone, for plug-ins of other makers or for video.
+It serves singers who arrange by ear: people who know solfège, sing in groups or record covers. It can also sing karaoke and film itself, part by part, for one video. It is not for plug-ins of other makers or for cutting films.
 
 ## OKRs
 
@@ -75,6 +75,8 @@ Counter-metrics: no sample above −1 dBFS keeps OKR-1 to OKR-3 honest. An IPA o
 - Multitrack, as in BandLab, Pro Tools and Cubase: voices and sounds on a timeline, clips to move, trim, split and fade, undo, loop, recording over the music with count-in and metronome, a mixer with effects on every track.
 - Beats and instruments, as in FL Studio: a step sequencer, a piano roll, drums and instruments that the app makes itself, and a backing that follows the chords.
 - Score, as in Sibelius: lead and harmonies as staves with chord symbols and solfège, and PDF, MusicXML, MIDI, lined-up stems and a DAWproject file for BandLab, FL Studio, Sibelius, Pro Tools and Cubase.
+- Karaoke: any song from the device, the singer turned down, lyrics with times, a pitch guide with points, and the own voice in wired headphones. The result is a take.
+- Video: the camera beside every recorder, and one film of all parts with the mix and the lyrics.
 - iPhone and iPad, portrait and landscape, VoiceOver and Dynamic Type.
 
 **Later, if asked for**
@@ -87,7 +89,7 @@ Counter-metrics: no sample above −1 dBFS keeps OKR-1 to OKR-3 honest. An IPA o
 **Never**
 
 - Uploading singing, accounts, analytics or cloud processing.
-- Hosting plug-ins of other makers, sample packs, video, and working together online.
+- Hosting plug-ins of other makers, sample packs, a video editor, and working together online.
 - Synthetic singers or anyone else's voice. Bark, a text-to-audio generator, was asked for as help with chords. It cannot read notes or chords, so Basic Pitch does that job.
 - Songs or recordings bundled with the app or stored in the repository.
 
@@ -151,6 +153,8 @@ Seams: the microphone; the system file picker; the share sheet; the Files app, w
 | CAP-10 | **Score and exchange:** read the arrangement as a score and take it to other programs | E08 | – |
 | CAP-11 | **Multitrack:** build a song from several tracks and record over it | E09 | – |
 | CAP-12 | **Beats and instruments:** add drums, instruments and a backing from the chords | E10 | – |
+| CAP-13 | **Karaoke:** sing to any song with lyrics, a pitch guide and points | E11 | – |
+| CAP-14 | **Video:** film every part and make one video of them | E11 | – |
 
 ## Epic map
 
@@ -200,6 +204,12 @@ Saved for this epic: "can extend it to have like bandlab/fl studio/sibelius/pro 
 
 Owns CAP-12. A singer adds drums and instruments, or lets a backing follow the chords. Done when the demo take has a beat and a backing after three taps. Needs tracks from E09 and chords from E04.
 
+### E11: Karaoke and video
+
+Owns CAP-13 and CAP-14. A singer sings to any song with lyrics and points, films every part, and makes one video. Done when a karaoke take and a video of two parts are in time. Needs tracks and recording over the music from E09.
+
+Saved for this epic: "add karaoke and acapella video recording feature". The owner chose all of it on 2026-12-25: imported songs, lyrics that light up, a pitch guide with points, live effects in headphones; and a grid of parts, one video with harmonies, and a karaoke video with lyrics. Video and live effects had been left out before.
+
 ### E08: Score and exchange
 
 Owns CAP-10. A singer reads and prints the arrangement, and continues in another program. Done when each file passes a check by a tool the app does not use. Needs chords from E04 and instrument tracks from E10.
@@ -210,7 +220,7 @@ Saved for this epic: BandLab for iOS takes single WAV and MIDI files; FL Studio 
 
 Owns CAP-8. The app works on every iPhone and iPad size, with VoiceOver and large text, and comes with a guide. Done when version 1.0.0 is published as an IPA. Needs every epic above.
 
-The build order is E01, E02, E03, E07, E04, E05, E09, E10, E08, E06. E01 comes first, because every other epic needs a take and a build to check it in. E04 is the least certain: a melody alone never proves its chords.
+The build order is E01, E02, E03, E07, E04, E05, E09, E10, E08, E11, E06. E01 comes first, because every other epic needs a take and a build to check it in. E04 is the least certain: a melody alone never proves its chords.
 
 ## Deferred decisions and risks
 

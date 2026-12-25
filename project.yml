@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.12.1"
+    MARKETING_VERSION: "0.13.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
@@ -54,6 +54,8 @@ targets:
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
         NSMicrophoneUsageDescription: VoxHarmony records your singing to make harmonies from it. The recording stays on this device.
+        NSCameraUsageDescription: VoxHarmony films you while you sing, when you ask for it. The film stays on this device.
+        NSPhotoLibraryAddUsageDescription: VoxHarmony saves a video to your photos when you choose Save Video.
         # Playing and recording go on when the screen locks.
         UIBackgroundModes: [audio]
         # The Files app shows the take folder, and other apps can send recordings here.

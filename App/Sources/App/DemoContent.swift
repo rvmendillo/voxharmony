@@ -16,7 +16,7 @@ extension TakeLibrary {
         do {
             let store = try TakeStore(root: root)
             #if DEBUG || targetEnvironment(simulator)
-            if options.demo { try DemoTakes.add(to: store, hard: options.hardTakes) }
+            if options.demo { try DemoTakes.add(to: store, hard: options.hardTakes); try DemoTakes.addSong(to: SongBook(root: root)) }
             #endif
             return TakeLibrary(store: store)
         } catch {
@@ -37,6 +37,22 @@ enum DemoTakes {
         guard hard else { return }
         try add(three(), named: "Three voices", to: store)
         try add(noise(), named: "Only noise", to: store)
+    }
+
+    /// A song for karaoke: plain chords on both sides, the tune in the middle, words with times and the notes to sing.
+    static func addSong(to book: SongBook) throws {
+        let tune = solo(), n = tune.frameCount, rate = tune.sampleRate
+        func organ(_ hz: Double) -> [Float] { (0..<n).map { (i: Int) -> Float in Float(0.08 * sin(2 * Double.pi * hz * Double(i) / rate)) } }
+        let left = organ(196), right = organ(246.9), voice = tune.channels[0]
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Mary.wav")
+        try WAVFile.write(AudioSamples(sampleRate: rate, channels: [zip(voice, left).map { $0 * 0.5 + $1 }, zip(voice, right).map { $0 * 0.5 + $1 }]), to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        var song = try book.add(file, title: "Mary (karaoke)", duration: tune.duration)
+        let notes = Song.mary.heard(), words = ["Mary had a little lamb", "Little lamb, little lamb", "Mary had a little lamb", "Its fleece was white as snow"]
+        song.lyrics = Lyrics(lines: words.enumerated().map { i, text in .init(start: notes[min(notes.count - 1, i * notes.count / 4)].start, text: text) })
+        song.guide = PitchGuide(notes)
+        song.canLowerVoice = true
+        try book.save(song)
     }
 
     private static func add(_ sound: AudioSamples, named name: String, to store: TakeStore) throws {
