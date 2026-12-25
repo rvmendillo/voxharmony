@@ -103,7 +103,7 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(m4a.waitForExistence(timeout: 10))
         picture("export")
         m4a.tap()
-        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60), "the file goes to the share sheet")
+        waitForShareSheet(app)
         picture("export-share")
     }
 
@@ -217,7 +217,7 @@ final class StudioScreens: ScreenTestCase {
         app.swipeUp()
         picture("export-notes")
         reach(app, app.buttons["export-pdf"].firstMatch).tap()
-        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60))
+        waitForShareSheet(app)
     }
 
     /// Tune and effects are chosen by ear: a tap turns them on and starts the music.

@@ -55,6 +55,15 @@ class ScreenTestCase: XCTestCase {
         return element
     }
 
+    /// The system's sheet for sending a file. On a busy machine its service takes minutes to start. When it does not come, the
+    /// message says what is on the screen instead.
+    func waitForShareSheet(_ app: XCUIApplication) {
+        if app.otherElements["ActivityListView"].waitForExistence(timeout: 180) { return }
+        let lines: [String] = app.debugDescription.components(separatedBy: "\n").filter { $0.contains("label: ") }
+        let screen: String = lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")
+        XCTFail("no share sheet, but: \(screen.prefix(6_000))")
+    }
+
     func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
 
     /// Waits until the harmonies are made. Their notes can be opened from then on, and the song can be exported.
