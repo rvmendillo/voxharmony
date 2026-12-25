@@ -3,7 +3,7 @@ import Foundation
 /// Everything the app heard in a take. Estimates only: what the singer chose is kept in the `Take` (AD-7).
 public struct Analysis: Codable, Equatable, Sendable {
     /// Raised when the listening changes, so that older takes are heard again.
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public var version: Int
     public var trace: PitchTrace
@@ -17,6 +17,8 @@ public struct Analysis: Codable, Equatable, Sendable {
     public var beats: BeatGrid?
     /// The chords in the take itself, when several voices or instruments sound in it.
     public var chords: [ChordSpan]?
+    /// What they were read from, so that they can be read again on other beats.
+    public var chordEvidence: ChordEvidence?
 
     public var hasMelody: Bool { !notes.isEmpty }
     public var duration: Double { Double(trace.count) * trace.step }

@@ -3,8 +3,8 @@ id: 2
 type: story
 title: "A singer takes the chords from a recording that has them"
 parent: epic-chords
-covers: ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12"]
-okrs: []
+covers: ["E04-REQ-07", "E04-REQ-08", "E04-REQ-09", "E04-REQ-10", "E04-REQ-11", "E04-REQ-12", "E04-REQ-13"]
+okrs: ["OKR-6"]
 invariants: ["INV-4", "INV-6"]
 context: ["_bmad-output/initiative-voxharmony/ux-system-voxharmony/EXPERIENCE.md", "_bmad-output/initiative-voxharmony/ux-system-voxharmony/DESIGN.md", "_bmad-output/initiative-voxharmony/arch-spine-voxharmony/arch-spine-voxharmony.md", ".specify/memory/constitution.md"]
 after: [1]
@@ -23,6 +23,7 @@ The app reads chords from sound: from an imported song, lined up with the take, 
 
 - **E04-REQ-07 — Song:** WHEN the singer picks a song, the app shall read the chords and the beat of that song.
 - **E04-REQ-12 — Chords in the take:** WHEN the take itself holds chords, such as a guitar or a piano, the app shall read the chords from the take.
+- **E04-REQ-13 (OKR-6) — Chords on the beat:** WHEN the singer changes the tempo or the bars, the app shall read the chords of a recording or a song again, so that they change on those beats.
 - **E04-REQ-08 — Line up:** WHEN the song contains the same vocal, the app shall align the song with the take to within 50 ms.
 - **E04-REQ-09 — Nudge:** IF the alignment confidence is below 50 %, THEN the app shall offer a nudge control with both sounds playing.
 - **E04-REQ-10 — Melody or Song:** WHEN the singer switches between Melody and Song, the app shall keep the edits of each.
@@ -43,6 +44,7 @@ The app reads chords from sound: from an imported song, lined up with the take, 
 | E04-REQ-10 | Edit both, switch back and forth | Both edits kept | Core test |
 | E04-REQ-11 | Export with a song chosen | The song is not in the file | App test |
 | E04-REQ-12 | A synthetic voice over synthetic guitar chords | The right chord on at least 80 % of beats, and the melody still found | Core test |
+| E04-REQ-13 | A guitar at 120, then a tempo of 71 in 3/4 | Every chord begins on a beat of the tempo in use | Core test; measured on 228 real recordings |
 
 Verify: Import a synthetic song that contains the demo vocal 2.5 seconds later: the chords land on the right notes.
 

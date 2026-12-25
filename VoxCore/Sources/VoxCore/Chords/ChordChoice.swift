@@ -71,16 +71,31 @@ public struct ChordSheet: Equatable, Sendable {
     public var recording: [ChordSpan]?
     /// In the time of the take.
     public var song: [ChordSpan]?
+    /// The beats that recording and song were read on. While they stay, nothing has to be read again.
+    private var basis: Basis?
+    private struct Basis: Equatable, Sendable { var recording: ChordEvidence?, song: ChordEvidence?, beats: BeatGrid?, place: Double; var songChords: [ChordSpan]? }
 
     public init(melody: ChordReading = .none, recording: [ChordSpan]? = nil, song: [ChordSpan]? = nil) {
         self.melody = melody; self.recording = recording; self.song = song
     }
 
-    /// Reads the melody with the key and the beats in use, and puts the song in its place.
-    public init(_ take: Take, _ analysis: Analysis, song: SongReading? = nil) {
-        let notes = analysis.notes, beats = take.beats(analysis, song: song)
+    /// Reads the melody with the key and the beats in use, and puts the song in its place. When the singer has set the tempo or
+    /// the bars, the chords of the recording and of the song are read again on them. `before` is the sheet until now.
+    public init(_ take: Take, _ analysis: Analysis, song: SongReading? = nil, before: ChordSheet? = nil) {
+        let notes = analysis.notes, beats = take.beats(analysis, song: song), nudge = take.chordChoice?.nudge ?? 0, length = take.leadLength(analysis)
         self.init(melody: take.key(analysis).map { MelodyChords.read(notes, key: $0, beats: beats) } ?? .none, recording: analysis.chords,
-                  song: song?.chords(nudge: take.chordChoice?.nudge ?? 0, duration: take.leadLength(analysis)))
+                  song: song?.chords(nudge: nudge, duration: length))
+        guard take.chosenBeat != nil, let beats, analysis.chordEvidence != nil && analysis.chords != nil || song?.evidence != nil else { return }
+        let new = Basis(recording: analysis.chordEvidence, song: song?.evidence, beats: beats, place: (song?.place.offset ?? 0) + nudge)
+        if let before, let old = before.basis, old.recording == new.recording, old.song == new.song, old.beats == new.beats, old.place == new.place {
+            basis = old
+            if analysis.chords != nil { recording = before.recording }
+        } else {
+            basis = new
+            if recording != nil, let evidence = analysis.chordEvidence { recording = SoundChords.read(evidence, beats: beats) }
+            basis?.songChords = song?.chords(on: beats, nudge: nudge)
+        }
+        if var again = song, let chords = basis?.songChords { again.chords = chords; self.song = again.chords(nudge: nudge, duration: length) }
     }
 
     /// The source in use: the singer's choice where it still exists, or else the take itself when it holds chords.

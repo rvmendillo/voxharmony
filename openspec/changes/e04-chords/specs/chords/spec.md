@@ -83,3 +83,10 @@ WHEN the take itself holds chords, such as a guitar or a piano, the app SHALL re
 #### Scenario: Chords in the take
 - **GIVEN** a synthetic voice over synthetic guitar chords
 - **THEN** the right chord on at least 80 % of beats, and the melody still found
+
+### Requirement: Chords on the beat
+WHEN the singer changes the tempo or the bars, the app SHALL read the chords of a recording or a song again, so that they change on those beats. (E04-REQ-13)
+
+#### Scenario: Chords on the beat
+- **GIVEN** a guitar at 120, then a tempo of 71 in 3/4
+- **THEN** every chord begins on a beat of the tempo in use

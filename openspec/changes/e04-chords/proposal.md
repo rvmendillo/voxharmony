@@ -12,7 +12,7 @@ BMAD epic E04, Chords (`_bmad-output/initiative-voxharmony/tickets/epic-chords/e
 
 ## Capabilities
 
-- `chords`: E04-REQ-01, E04-REQ-02, E04-REQ-03, E04-REQ-04, E04-REQ-05, E04-REQ-06, E04-REQ-07, E04-REQ-08, E04-REQ-09, E04-REQ-10, E04-REQ-11, E04-REQ-12
+- `chords`: E04-REQ-01, E04-REQ-02, E04-REQ-03, E04-REQ-04, E04-REQ-05, E04-REQ-06, E04-REQ-07, E04-REQ-08, E04-REQ-09, E04-REQ-10, E04-REQ-11, E04-REQ-12, E04-REQ-13
 
 ## Constitution check
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+Chords on the beat.
+
+- Chords from a recording or a song now follow the tempo: they change where bars and beats begin, and hardly ever in between.
+- Correct the beats per minute or the first beat, and the chords are read again on your beats at once.
+- The app follows the key of the moment, also when a song changes key. On guitar recordings that it had never heard, the right chord stands for 85 % of the time when the tempo is right. With the reading of before it was about 78 %.
+
 ## 0.13.0
 
 Karaoke and video.

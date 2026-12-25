@@ -42,10 +42,73 @@ final class SoundChordTests: XCTestCase {
 
     func testWithBeatsChordsChangeOnlyThere() {
         let song = Song.mary, truth = song.chordSpans(), beat = 60 / song.beatsPerMinute, x = analysisSound(SyntheticBand.guitar(truth, beat: beat))
-        let beats = (0..<40).map { 0.4 + Double($0) * beat }, read = SoundChords.read(x, beats: beats)
+        let beats = (0..<40).map { 0.4 + Double($0) * beat }, read = SoundChords.read(x, beats: BeatGrid(beats: beats, beatsPerBar: 4, firstBar: 0, confidence: 1))
         for span in read.dropFirst() { XCTAssertLessThan(beats.map { abs($0 - span.start) }.min()!, 1e-9) }
         XCTAssertGreaterThan(right(read, truth), 0.9)
         for (a, b) in zip(read, read.dropFirst()) { XCTAssertEqual(a.end, b.start); XCTAssertNotEqual(a.chord, b.chord) }
+    }
+
+    /// E04-REQ-13: the singer corrects the tempo, and the chords are read again on those beats, without the sound.
+    func testChordsFollowTheTempoOfTheSinger() throws {
+        let song = Song.mary, truth = song.chordSpans(), beat = 60 / song.beatsPerMinute, x = analysisSound(SyntheticBand.guitar(truth, beat: beat))
+        var heard = Listener.listen(to: x, trace: PitchTracker.trace(x), events: [])
+        heard.hasSeveralVoices = true
+        heard.readChords(in: x, strengths: nil)
+        // From the store, as when the app was started again.
+        heard = try TakeStore.decoder.decode(Analysis.self, from: TakeStore.encoder.encode(heard))
+        var take = Take(name: "a", createdAt: Date(timeIntervalSince1970: 0), origin: .imported, duration: heard.duration, audioPath: "a.wav")
+        XCTAssertEqual(ChordSheet(take, heard).recording, heard.chords, "nothing chosen, nothing read again")
+        take.chosenBeat = BeatChoice(beatsPerMinute: song.beatsPerMinute, beatsPerBar: 4, downbeat: truth[0].start)
+        let sheet = ChordSheet(take, heard), read = try XCTUnwrap(sheet.recording), grid = try XCTUnwrap(take.beats(heard))
+        for span in read.dropFirst() { let k = grid.beat(at: span.start); XCTAssertEqual(k, k.rounded(), accuracy: 1e-6) }
+        XCTAssertGreaterThan(right(read, truth), 0.93)
+        XCTAssertEqual(ChordSheet(take, heard, before: sheet), sheet)
+        // Another tempo moves the places where chords can change.
+        take.chosenBeat = BeatChoice(beatsPerMinute: 71, beatsPerBar: 3, downbeat: 0.1)
+        let other = ChordSheet(take, heard, before: sheet), slow = try XCTUnwrap(take.beats(heard))
+        XCTAssertNotEqual(other.recording, sheet.recording)
+        for span in other.recording?.dropFirst() ?? [] { let k = slow.beat(at: span.start) * 2; XCTAssertEqual(k, k.rounded(), accuracy: 1e-6) }
+        take.chosenBeat = nil
+        XCTAssertEqual(ChordSheet(take, heard, before: other).recording, heard.chords)
+    }
+
+    /// The same for a song, whose beats lie elsewhere than those of the take.
+    func testASongIsReadOnTheTempoOfTheSinger() throws {
+        let voice = SyntheticVoice().sing(Array(Song.mary.sung().prefix(13))).audio.channels[0], beat = 60 / Song.mary.beatsPerMinute
+        let read = SongReading(name: "Band", song: song(voice, at: 2.5, seconds: 30), strengths: nil, take: analysisSound(voice), notes: Song.mary.heard())
+        let heard = Listener.listen(to: AudioSamples(sampleRate: 44_100, channels: [voice]))
+        var take = Take(name: "a", createdAt: Date(timeIntervalSince1970: 0), origin: .recorded, duration: 8, audioPath: "a.wav")
+        // The first beat of the song that lies in the take.
+        take.chosenBeat = BeatChoice(beatsPerMinute: Song.mary.beatsPerMinute, beatsPerBar: 4, downbeat: 8 * beat - 2.5)
+        let chords = try XCTUnwrap(ChordSheet(take, heard, song: read).song), grid = try XCTUnwrap(take.beats(heard))
+        for span in chords where span.start > 0 { let k = grid.beat(at: span.start); XCTAssertEqual(k, k.rounded(), accuracy: 0.08, "the place in the song is known to a few hundredths") }
+        var good = 0
+        let roots = [0, 5, 7, 0]
+        for t in stride(from: 0.2, to: 7.8, by: 0.1) {
+            let bar = Int((t + 2.5) / beat / 4), wanted = Chord(roots[bar % 4])
+            if chords.chord(from: t, to: t + 0.01) == wanted { good += 1 }
+        }
+        XCTAssertGreaterThan(good, 66, "of 76")
+        // A song that an older build read has no evidence. Its chords stay.
+        var old = read; old.evidence = nil
+        XCTAssertEqual(ChordSheet(take, heard, song: old).song, old.chords(duration: 8))
+    }
+
+    /// Between two beats a chord hardly ever changes, and at the start of a bar easily. A key makes its own chords likelier.
+    func testBarsAndKeyDecideWhatTheSoundLeavesOpen() {
+        // C and F for a bar each, with a strum of the next chord half a beat too early.
+        let beat = 0.5
+        var truth: [ChordSpan] = [], early: [ChordSpan] = []
+        for k in 0..<8 {
+            let start = 2 * Double(k), end = start + 2, chord = Chord(k % 2 == 0 ? 0 : 5)
+            truth.append(ChordSpan(start: start, end: end, chord: chord))
+            early.append(ChordSpan(start: k == 0 ? 0 : start - 0.25, end: k == 7 ? end : end - 0.25, chord: chord))
+        }
+        let x = analysisSound(SyntheticBand.guitar(early, beat: beat)), read = SoundChords.read(x, beats: BeatGrid(beatsPerMinute: 120, beatsPerBar: 4, downbeat: 0, duration: 16))
+        XCTAssertGreaterThan(right(read, truth), 0.95)
+        for span in read.dropFirst() { XCTAssertEqual(span.start.truncatingRemainder(dividingBy: 2), 0, accuracy: 1e-9, "on the bar") }
+        XCTAssertEqual(ChordEvidence([]).stretches([0, 1]).count, 0); XCTAssertEqual(SoundChords.read(ChordEvidence([])), [])
+        XCTAssertLessThan(SoundChords.read(ChordEvidence([Float](repeating: 0.1, count: 30))).count, 2, "a thousandth of a second")
     }
 
     func testNotesOfTheModelShowSevenths() {
@@ -60,7 +123,7 @@ final class SoundChordTests: XCTestCase {
         for (i, midi) in [[43, 59, 62, 67], [43, 53, 59, 62], [43, 60, 62, 67]].enumerated() {
             for m in midi { for (k, v) in sine(440 * pow(2, Double(m - 69) / 12), level: 0.1, count: 44_032, rate: 22_050).enumerated() { x[i * 44_032 + k] += v } }
         }
-        let read = SoundChords.read(x, notes: notes, beats: (0...6).map { Double($0) * 0.997 })
+        let read = SoundChords.read(x, notes: notes, beats: BeatGrid(beats: (0...6).map { Double($0) * 0.997 }, beatsPerBar: 2, firstBar: 0, confidence: 1))
         XCTAssertEqual(read.map(\.chord?.root), read.map { _ in 7 })
         XCTAssertTrue(read.contains { $0.chord == Chord(7, .dominant7) } || read.count == 1, "\(read.map { $0.chord?.name() ?? "–" })")
         let quiet = SoundChords.read(x + [Float](repeating: 0, count: 44_100))

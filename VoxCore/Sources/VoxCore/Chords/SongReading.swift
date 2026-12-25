@@ -8,19 +8,29 @@ public struct SongReading: Codable, Equatable, Sendable {
     /// As the file was called.
     public var name: String
     public var chords: [ChordSpan]
+    /// Nil in readings of older builds. Their chords stay as they were read.
+    public var evidence: ChordEvidence?
     public var beats: BeatGrid?
     /// Where the take lies in the song.
     public var place: SongAligner.Place
 
-    public init(name: String, chords: [ChordSpan], beats: BeatGrid?, place: SongAligner.Place) {
-        self.name = name; self.chords = chords; self.beats = beats; self.place = place
+    public init(name: String, chords: [ChordSpan], evidence: ChordEvidence? = nil, beats: BeatGrid?, place: SongAligner.Place) {
+        self.evidence = evidence; self.name = name; self.chords = chords; self.beats = beats; self.place = place
     }
 
     /// Reads a song for a take. Both sounds are what `Listener.analysisSound` returns. `strengths` are the note strengths of
     /// the Basic Pitch model for the song.
     public init(name: String, song: [Float], strengths: [Float]?, take: [Float], notes: [SungNote]) {
-        let beats = SoundBeats.grid(song)
-        self.init(name: name, chords: SoundChords.read(song, notes: strengths, beats: beats?.beats), beats: beats, place: SongAligner.place(of: take, in: song, notes: notes))
+        let beats = SoundBeats.grid(song), evidence = ChordEvidence(song, notes: strengths)
+        self.init(name: name, chords: SoundChords.read(evidence, beats: beats?.ifSure), evidence: evidence, beats: beats, place: SongAligner.place(of: take, in: song, notes: notes))
+    }
+
+    /// The same song read on the beats that the singer set for the take. Nil when an older build read it.
+    func chords(on beats: BeatGrid, nudge: Double) -> [ChordSpan]? {
+        guard let evidence else { return nil }
+        var moved = beats
+        moved.beats = beats.beats.map { $0 + place.offset + nudge }
+        return SoundChords.read(evidence, beats: moved)
     }
 
     /// The chords in the time of the take. `nudge` is what the singer added to the place, in seconds.
@@ -50,7 +60,8 @@ extension Analysis {
     public mutating func readChords(in x: [Float], strengths: [Float]?) {
         guard hasSeveralVoices else { return }
         if let strokes = SoundBeats.grid(x), strokes.confidence >= BeatGrid.sure { beats = strokes }
-        let read = SoundChords.read(x, notes: strengths, beats: beats?.beats)
+        let evidence = ChordEvidence(x, notes: strengths), read = SoundChords.read(evidence, beats: beats?.ifSure)
+        chordEvidence = evidence
         chords = read.contains { $0.chord != nil } ? read : nil
     }
 }

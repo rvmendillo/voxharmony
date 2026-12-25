@@ -159,7 +159,7 @@ final class StudioModel {
         let wantedLead = take.leadTrack.flatMap { id in take.trackList.first { $0.id == id } }
         if phase == .ready, wantedLead?.id != lead?.id || wantedLead?.clips != lead?.clips { return switchLead() }
         guard let audio, let analysis, let plain, !leaving.isUp else { updateTracks(); player.set(controls); return }
-        let sheet = ChordSheet(take, analysis, song: song)
+        let sheet = ChordSheet(take, analysis, song: song, before: chords)
         if sheet != chords { chords = sheet }
         // Tempo and chords can have changed, and beats and backings follow them.
         updateTracks()

@@ -23,7 +23,7 @@ context:
 
 ## Intent
 
-**Traces:** E04-REQ-07, E04-REQ-08, E04-REQ-09, E04-REQ-10, E04-REQ-11, E04-REQ-12, INV-4, INV-6
+**Traces:** E04-REQ-07, E04-REQ-08, E04-REQ-09, E04-REQ-10, E04-REQ-11, E04-REQ-12, E04-REQ-13, INV-4, INV-6
 
 **Problem:** Often the chords exist already, in the song that the singer sings or in a guitar beside the voice. Guessing them from the melody throws that away.
 
@@ -40,7 +40,14 @@ context:
 - A guitar behind the voice led the pitch tracker to lower octaves, where voice and chord repeat together. A stronger liking for short periods raised the right pitches on 20 real singers from 89 to 95 % with a guitar 15 dB below them, and from 97.7 to 98.4 % without one. This changes story 2.1.
 - Players keep the beat better than a singer, so the beats of a song that surely belongs to the take count more than those of the singing.
 
+- 2026-12-25, REQ-13. Measured on 180 guitar pieces and 48 songs with piano, in three folds that keep all recordings of one piece together: 77 and 68 % without beats or key; 85 and 67 % with the true tempo, bars and the key of the moment; 81 and 68 % with the beats that the app hears; 80 and 68 % without beats but with the key. The 80 % above came from folds in which a piece could be on both sides.
+- Not taken: finding the first beat or the half of the beat from the chords. It moved more right beats to a wrong place than the other way round.
+- The evidence for four minutes takes about 0.4 MB, and reading it again 13 ms, so it happens at once when the tempo changes.
+- Chords of recordings that an older build read are heard again when the take is opened. Songs keep theirs until they are picked again.
+
 ## Plan Change Log
+
+- 2026-12-25: the owner asked to "be thorough in chord recognition and base it on bpm". E04-REQ-13 was added.
 
 ## Review Triage Log
 

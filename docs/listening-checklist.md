@@ -41,6 +41,11 @@ This is the most important part. Use headphones.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
 
+## Chords on the beat (0.14.0 and later)
+
+- [ ] Import a song whose chords you know. How many are right with the beat that the app found?
+- [ ] Set the right tempo and the first beat of the bar. Do more chords fit now, and do they change where they should?
+
 ## Karaoke and video (0.13.0 and later)
 
 - [ ] Sing to an instrumental with wired headphones. In the Studio, voice and song are together. If the voice is late every time, write down by how much.

@@ -49,6 +49,8 @@ The chords stand above the notes. A dotted outline means that the app is guessin
 
 Every source keeps its own changes.
 
+**The tempo matters for chords.** Chords change mostly where a bar begins. The app finds the beat of a recording itself, but it can be wrong. If chords change at odd places, open **Tempo**, enter the beats per minute or tap them, and set the first beat of the bar. The chords of a recording or a song are then read again on your beats, at once.
+
 ### Tempo
 
 The tempo button shows beats per minute, or **Free** when your singing has no steady beat. Tap it to change the count:

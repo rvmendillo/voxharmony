@@ -27,6 +27,9 @@ public struct BeatGrid: Codable, Equatable, Sendable {
         self.init(beats: (0..<count).map { first + Double($0) * beat }, beatsPerBar: beatsPerBar, firstBar: PitchClass.wrap(before, beatsPerBar), confidence: 1)
     }
 
+    /// Nil when the music may as well be free.
+    public var ifSure: BeatGrid? { confidence >= BeatGrid.sure ? self : nil }
+
     public var beatsPerMinute: Double {
         let gaps = zip(beats.dropFirst(), beats).map { $0 - $1 }.sorted()
         return gaps.isEmpty ? 0 : 60 / gaps[gaps.count / 2]
