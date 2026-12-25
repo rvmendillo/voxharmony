@@ -11,7 +11,8 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(value(key).hasPrefix("Probably C major"), value(key))
         XCTAssertTrue(value(notes).hasPrefix("mi, E4"), value(notes))
         key.tap()
-        let g = app.buttons["G major"].firstMatch
+        // In the list of the sheet: a chord above the notes has the same name.
+        let g = app.collectionViews.buttons["G major"].firstMatch
         XCTAssertTrue(g.waitForExistence(timeout: 10))
         picture("key")
         reach(app, g).tap()
@@ -270,11 +271,12 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 60))
         XCTAssertEqual(first.label, "C major")
         picture("chord-lane")
-        first.tap()
+        // At its front, because the middle of a long chord belongs to a later bar.
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5)).tap()
         let name = app.staticTexts["chord-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         picture("chord")
-        let minor = app.buttons["A minor"].firstMatch
+        let minor = app.collectionViews.buttons["A minor"].firstMatch
         reach(app, minor).tap()
         XCTAssertEqual(name.label, "A minor")
         app.buttons["Done"].firstMatch.tap()
@@ -295,6 +297,7 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(app.buttons["pick-song"].waitForExistence(timeout: 10))
         picture("chords-song")
         app.buttons["Done"].firstMatch.tap()
+        app.buttons["Back to the start"].firstMatch.tap()
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         XCTAssertEqual(first.label, "A minor", "a chosen chord stays with another progression")
     }

@@ -17,7 +17,7 @@ final class OverdubSession {
     private(set) var hasHeadphones = true
 
     /// Milliseconds that the singer found by ear. Positive when recordings come too late.
-    static let correctionKey = "recordingCorrection"
+    nonisolated static let correctionKey = "recordingCorrection"
 
     private let take: Take
     private let store: TakeStore
