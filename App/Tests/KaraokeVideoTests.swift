@@ -60,7 +60,8 @@ final class KaraokeVideoTests: XCTestCase {
         }
         let song = try XCTUnwrap(songs.song(id)), heard = await songs.sound(of: song), sound = try XCTUnwrap(heard)
         let session = KaraokeSession(song, audio: sound, original: try songs.book.url(of: song), store: library.store, microphone: DemoMicrophone(), camera: DemoCamera(), monitor: .hall, correction: 0)
-        await session.begin()
+        // A whole second, because documents keep no less.
+        await session.begin(now: Date(timeIntervalSince1970: 1_000_000))
         XCTAssertEqual(session.phase, .singing)
         XCTAssertLessThan(session.time, 0, "there is time to get ready")
         // Nobody stops it: the song ends by itself.
@@ -113,8 +114,9 @@ final class KaraokeVideoTests: XCTestCase {
         await session.start()
         XCTAssertFalse(session.isFilmStopped)
         try await wait("the news about the camera") { session.isFilmStopped }
-        // As after a crash right now: the film is known already.
-        XCTAssertNotNil(library.store.load().first?.footage)
+        // As after a crash right now: the film is written down already.
+        let folders = try FileManager.default.contentsOfDirectory(at: library.store.root.appendingPathComponent("Takes"), includingPropertiesForKeys: nil)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(folders.first).appendingPathComponent("film.json").path))
         session.stop()
         try await wait("the take") { if case .finished = session.phase { true } else { false } }
         guard case .finished(let take, let problem) = session.phase else { return XCTFail("\(session.phase)") }

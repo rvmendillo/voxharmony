@@ -88,6 +88,9 @@ class ScreenTestCase: XCTestCase {
 
     func openDemo(_ app: XCUIApplication, _ name: String = "Mary Had a Little Lamb") {
         let take = app.staticTexts[name].firstMatch
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 30))
+        // With large letters the list begins below the screen, and rows are only made when they come into sight.
+        for _ in 0..<6 where !take.waitForExistence(timeout: 3) || !take.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(take.waitForExistence(timeout: 30))
         take.tap()
     }

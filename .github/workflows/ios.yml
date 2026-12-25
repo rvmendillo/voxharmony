@@ -102,7 +102,7 @@ jobs:
   app:
     name: ${{ matrix.part }} on ${{ matrix.device }}
     runs-on: macos-26-intel
-    # The iPad walks through every screen, which alone takes an hour on these machines.
+    # The Studio screens alone take up to an hour on these machines.
     timeout-minutes: 150
     permissions:
       contents: read
@@ -113,7 +113,8 @@ jobs:
         include:
           - { device: iPhone 17 Pro, name: iphone-app-and-takes, part: App tests and takes, tests: "-only-testing:VoxHarmonyUITests/TakeScreens -only-testing:VoxHarmonyUITests/KaraokeScreens", units: "-only-testing:VoxHarmonyTests" }
           - { device: iPhone 17 Pro, name: iphone-studio, part: Studio, tests: "-only-testing:VoxHarmonyUITests/StudioScreens" }
-          - { device: iPad Air 11-inch (M4), name: ipad, part: All screens, tests: "-only-testing:VoxHarmonyUITests" }
+          - { device: iPad Air 11-inch (M4), name: ipad-studio, part: Studio, tests: "-only-testing:VoxHarmonyUITests/StudioScreens" }
+          - { device: iPad Air 11-inch (M4), name: ipad-takes, part: Takes and karaoke, tests: "-only-testing:VoxHarmonyUITests/TakeScreens -only-testing:VoxHarmonyUITests/KaraokeScreens" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Newest Xcode 26
