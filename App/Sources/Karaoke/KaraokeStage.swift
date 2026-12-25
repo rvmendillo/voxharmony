@@ -5,7 +5,8 @@ import VoxCore
 struct KaraokeStage: View {
     @State private var session: KaraokeSession
     @State private var isReady: Bool
-    let best: Int?
+    /// Before this song. The page behind changes it as soon as the song has ended.
+    @State private var best: Int?
     let keep: (Take, Int?) -> Void
     let open: (Take) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -13,7 +14,8 @@ struct KaraokeStage: View {
     init(session: KaraokeSession, best: Int?, keep: @escaping (Take, Int?) -> Void, open: @escaping (Take) -> Void) {
         _session = State(initialValue: session)
         _isReady = State(initialValue: session.camera == nil)
-        self.best = best; self.keep = keep; self.open = open
+        _best = State(initialValue: best)
+        self.keep = keep; self.open = open
     }
 
     var body: some View {

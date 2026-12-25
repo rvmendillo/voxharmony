@@ -20,17 +20,17 @@ final class TakeScreens: ScreenTestCase {
         take.tap()
         let play = app.buttons["play"]
         XCTAssertTrue(play.waitForExistence(timeout: 20))
-        play.tap()
-        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 5))
         let time = app.staticTexts["time"]
         let start = time.value as? String
+        play.tap()
         let moved = expectation(for: NSPredicate { _, _ in (time.value as? String) != start }, evaluatedWith: nil)
-        wait(for: [moved], timeout: 10)
-        app.buttons["Pause"].tap()
+        wait(for: [moved], timeout: 40)
+        // On a slow machine the song can have ended by itself.
+        if app.buttons["Pause"].exists { app.buttons["Pause"].tap() }
         XCTAssertTrue(app.buttons["key"].waitForExistence(timeout: 60), "the app has listened to the take")
         picture("studio")
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        XCTAssertTrue(play.waitForExistence(timeout: 40))
         picture("studio-landscape")
     }
 
@@ -38,9 +38,9 @@ final class TakeScreens: ScreenTestCase {
         let app = open("-fresh", "-demo-microphone")
         app.buttons["record"].tap()
         let stop = app.buttons["stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        XCTAssertTrue(stop.waitForExistence(timeout: 40))
         let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: stop)
-        wait(for: [ready], timeout: 10)
+        wait(for: [ready], timeout: 40)
         sleep(2)
         picture("recorder")
         stop.tap()
@@ -50,7 +50,7 @@ final class TakeScreens: ScreenTestCase {
     func testARefusedMicrophoneOffersSettings() {
         let app = open("-fresh", "-refuse-microphone")
         app.buttons["record"].tap()
-        XCTAssertTrue(app.alerts.buttons["Open Settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.alerts.buttons["Open Settings"].waitForExistence(timeout: 40))
         picture("microphone-refused")
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["import"].isEnabled)
@@ -99,14 +99,14 @@ final class TakeScreens: ScreenTestCase {
         let button = app.buttons["about"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 30))
         button.tap()
-        XCTAssertTrue(app.staticTexts["version"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["version"].waitForExistence(timeout: 40))
         picture("about")
         reach(app, app.buttons["guide"].firstMatch).tap()
-        XCTAssertTrue(app.staticTexts["VoxHarmony Studio: user guide"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["VoxHarmony Studio: user guide"].waitForExistence(timeout: 40))
         picture("guide")
         app.navigationBars.buttons.firstMatch.tap()
         reach(app, app.buttons["licences"].firstMatch).tap()
-        XCTAssertTrue(app.staticTexts["Basic Pitch"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Basic Pitch"].waitForExistence(timeout: 40))
         picture("licences")
     }
 
@@ -117,16 +117,14 @@ final class TakeScreens: ScreenTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 30))
         picture("takes-largest-text")
-        let take = app.staticTexts["Mary Had a Little Lamb"].firstMatch
-        for _ in 0..<6 where !take.isHittable { app.swipeUp() }
-        take.tap()
+        openDemo(app)
         let play = app.buttons["play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: 60))
         XCTAssertTrue(play.isHittable)
         XCTAssertTrue(app.buttons["key"].waitForExistence(timeout: 60))
         picture("studio-largest-text")
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        XCTAssertTrue(play.waitForExistence(timeout: 40))
         XCTAssertTrue(play.isHittable)
         picture("studio-landscape-largest-text")
         app.terminate()

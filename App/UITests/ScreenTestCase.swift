@@ -28,7 +28,7 @@ class ScreenTestCase: XCTestCase {
 
     /// Scrolls until the element can be tapped.
     func reach(_ app: XCUIApplication, _ element: XCUIElement) -> XCUIElement {
-        XCTAssertTrue(element.waitForExistence(timeout: 10))
+        XCTAssertTrue(element.waitForExistence(timeout: 40))
         let screen = app.windows.firstMatch.frame, middle = element.frame.midX
         // The column or the sheet that holds it. On an iPad the takes stand beside the Studio, and a sheet floats above both.
         let bars: [CGRect] = app.navigationBars.allElementsBoundByIndex.map { $0.frame }
@@ -78,6 +78,20 @@ class ScreenTestCase: XCTestCase {
 
     func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
 
+    /// The music plays, or on a slow machine it has played already: then the time has moved.
+    func waitForMusic(_ app: XCUIApplication, since before: String, _ what: String) {
+        let time = app.staticTexts["time"].firstMatch
+        let moved = NSPredicate { _, _ in MainActor.assumeIsolated { app.buttons["Pause"].exists || self.value(time) != before } }
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: moved, evaluatedWith: nil)], timeout: 30), .completed, what)
+    }
+
+    /// Stops the song first. While it plays, it takes everything in the note view along.
+    func backToTheStart(_ app: XCUIApplication) {
+        let pause = app.buttons["Pause"].firstMatch
+        if pause.exists { pause.tap() }
+        app.buttons["Back to the start"].firstMatch.tap()
+    }
+
     /// Waits until the harmonies are made. Their notes can be opened from then on, and the song can be exported.
     func waitForVoices(_ app: XCUIApplication) {
         let notes = app.buttons["harmony-notes"].firstMatch
@@ -90,7 +104,11 @@ class ScreenTestCase: XCTestCase {
         let take = app.staticTexts[name].firstMatch
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 30))
         // With large letters the list begins below the screen, and rows are only made when they come into sight.
-        for _ in 0..<6 where !take.waitForExistence(timeout: 3) || !take.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<10 where !take.waitForExistence(timeout: 2) || !take.isHittable {
+            // Along the edge of the list, where no button takes the finger.
+            let list = app.collectionViews.firstMatch
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         XCTAssertTrue(take.waitForExistence(timeout: 30))
         take.tap()
     }

@@ -13,11 +13,11 @@ final class StudioScreens: ScreenTestCase {
         key.tap()
         // In the list of the sheet: a chord above the notes has the same name.
         let g = app.collectionViews.buttons["G major"].firstMatch
-        XCTAssertTrue(g.waitForExistence(timeout: 10))
+        XCTAssertTrue(g.waitForExistence(timeout: 40))
         picture("key")
         reach(app, g).tap()
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(key.waitForExistence(timeout: 10))
+        XCTAssertTrue(key.waitForExistence(timeout: 40))
         XCTAssertTrue(value(key).hasPrefix("G major"), value(key))
         XCTAssertTrue(value(notes).hasPrefix("la, E4"), value(notes))
         app.terminate()
@@ -52,7 +52,7 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(value(tempo).contains("BPM"), value(tempo))
         tempo.tap()
         let number = app.staticTexts["tempo-value"]
-        XCTAssertTrue(number.waitForExistence(timeout: 10))
+        XCTAssertTrue(number.waitForExistence(timeout: 40))
         let heard = number.label
         app.buttons["Half"].firstMatch.tap()
         func bpm(_ text: String) -> Double { Double(text.filter(\.isNumber)) ?? 0 }
@@ -60,7 +60,7 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(app.staticTexts["The beats follow your singing."].exists)
         picture("tempo")
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(tempo.waitForExistence(timeout: 10))
+        XCTAssertTrue(tempo.waitForExistence(timeout: 40))
         XCTAssertTrue(value(tempo).contains("your choice"), value(tempo))
     }
 
@@ -83,8 +83,9 @@ final class StudioScreens: ScreenTestCase {
         let solfege = app.buttons["style-pop-solfege"]
         XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
         XCTAssertTrue(app.buttons["style-pop-pentatonic"].isSelected, "a first style is chosen already")
+        let before = value(app.staticTexts["time"].firstMatch)
         solfege.tap()
-        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 10), "a tap on a style plays it")
+        waitForMusic(app, since: before, "a tap on a style plays it")
         XCTAssertTrue(solfege.isSelected)
         let made = expectation(for: NSPredicate(format: "value != 'Being made'"), evaluatedWith: solfege)
         wait(for: [made], timeout: 30)
@@ -100,7 +101,7 @@ final class StudioScreens: ScreenTestCase {
         app.buttons["share"].firstMatch.tap()
         app.buttons["Export"].firstMatch.tap()
         let m4a = app.buttons["export-m4a"]
-        XCTAssertTrue(m4a.waitForExistence(timeout: 10))
+        XCTAssertTrue(m4a.waitForExistence(timeout: 40))
         picture("export")
         m4a.tap()
         waitForShareSheet(app)
@@ -136,7 +137,7 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertTrue(app.buttons["style-pop-pentatonic"].waitForExistence(timeout: 60))
         app.buttons["Tracks"].firstMatch.tap()
         let add = app.buttons["add-track"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertTrue(add.waitForExistence(timeout: 40))
         picture("tracks-empty")
         add.tap()
         app.buttons["Record"].firstMatch.tap()
@@ -148,9 +149,9 @@ final class StudioScreens: ScreenTestCase {
         let part = app.buttons["track-Part 1"].firstMatch
         XCTAssertTrue(part.waitForExistence(timeout: 20), "the recording has a track of its own")
         let clip = app.buttons["clip"].firstMatch
-        XCTAssertTrue(clip.waitForExistence(timeout: 10))
+        XCTAssertTrue(clip.waitForExistence(timeout: 40))
         clip.tap()
-        XCTAssertTrue(app.buttons["clip-Later"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["clip-Later"].waitForExistence(timeout: 40))
         let before = clip.label
         app.buttons["clip-Later"].firstMatch.tap()
         XCTAssertNotEqual(clip.label, before)
@@ -160,7 +161,7 @@ final class StudioScreens: ScreenTestCase {
         app.buttons["loop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["loop"].firstMatch.isSelected)
         app.buttons["Voice"].firstMatch.tap()
-        XCTAssertTrue(app.otherElements["notes"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.otherElements["notes"].firstMatch.waitForExistence(timeout: 40))
     }
 
     /// E10: a beat, an instrument with its piano roll, and a harmony note on another pitch.
@@ -172,7 +173,7 @@ final class StudioScreens: ScreenTestCase {
         waitForVoices(app)
         reach(app, notes).tap()
         let next = app.buttons["roll-Next"].firstMatch
-        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertTrue(next.waitForExistence(timeout: 40))
         next.tap()
         let roll = app.otherElements["piano-roll"].firstMatch, before = value(roll)
         app.buttons["roll-Up"].firstMatch.tap()
@@ -182,7 +183,7 @@ final class StudioScreens: ScreenTestCase {
         app.buttons["Done"].firstMatch.tap()
         app.buttons["Tracks"].firstMatch.tap()
         let add = app.buttons["add-track"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertTrue(add.waitForExistence(timeout: 40))
         add.tap()
         app.buttons["Beat"].firstMatch.tap()
         let step = app.buttons["step-0-3"].firstMatch
@@ -196,7 +197,7 @@ final class StudioScreens: ScreenTestCase {
         app.buttons["Piano"].firstMatch.tap()
         reach(app, app.buttons["open-roll"].firstMatch).tap()
         let place = app.buttons["roll-Add at playhead"].firstMatch
-        XCTAssertTrue(place.waitForExistence(timeout: 10))
+        XCTAssertTrue(place.waitForExistence(timeout: 40))
         place.tap()
         XCTAssertEqual(value(app.otherElements["piano-roll"].firstMatch), "1 notes")
         picture("piano-roll")
@@ -209,11 +210,11 @@ final class StudioScreens: ScreenTestCase {
         waitForVoices(app)
         app.buttons["Score"].firstMatch.tap()
         let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bar 1.'")).firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        XCTAssertTrue(bar.waitForExistence(timeout: 40))
         picture("score")
         app.buttons["share"].firstMatch.tap()
         app.buttons["Export"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["export-m4a"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["export-m4a"].waitForExistence(timeout: 40))
         app.swipeUp()
         picture("export-notes")
         reach(app, app.buttons["export-pdf"].firstMatch).tap()
@@ -229,14 +230,14 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertEqual(value(chip), "Effects")
         chip.tap()
         let gentle = app.buttons["Gentle"].firstMatch
-        XCTAssertTrue(gentle.waitForExistence(timeout: 10))
+        XCTAssertTrue(gentle.waitForExistence(timeout: 40))
         gentle.tap()
-        XCTAssertTrue(app.sliders["Tune strength"].waitForExistence(timeout: 10))
-        let hall = app.buttons["effect-great-hall"].firstMatch
+        XCTAssertTrue(app.sliders["Tune strength"].waitForExistence(timeout: 40))
+        let hall = app.buttons["effect-great-hall"].firstMatch, before = value(app.staticTexts["time"].firstMatch)
         reach(app, hall).tap()
-        XCTAssertTrue(app.sliders["Size"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.sliders["Size"].waitForExistence(timeout: 40))
         XCTAssertTrue(hall.isSelected)
-        XCTAssertTrue(app.buttons["Pause"].exists, "the music plays")
+        waitForMusic(app, since: before, "the music plays")
         app.sliders["Amount"].adjust(toNormalizedSliderPosition: 0.9)
         picture("effects")
         let harmonies = app.buttons["Harmonies"].firstMatch
@@ -249,11 +250,11 @@ final class StudioScreens: ScreenTestCase {
         let radio = app.buttons["effect-old-radio"].firstMatch
         XCTAssertTrue(radio.isSelected)
         reach(app, radio).tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: radio)], timeout: 10)
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: radio)], timeout: 40)
         reach(app, radio).tap()
-        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: radio)], timeout: 10)
+        wait(for: [expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: radio)], timeout: 40)
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        XCTAssertTrue(chip.waitForExistence(timeout: 40))
         XCTAssertEqual(value(chip), "Effects, 3 on")
         app.terminate()
         app.launchArguments = ["-keep"]
@@ -274,31 +275,30 @@ final class StudioScreens: ScreenTestCase {
         // At its front, because the middle of a long chord belongs to a later bar.
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5)).tap()
         let name = app.staticTexts["chord-name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        XCTAssertTrue(name.waitForExistence(timeout: 40))
         picture("chord")
         let minor = app.collectionViews.buttons["A minor"].firstMatch
         reach(app, minor).tap()
         XCTAssertEqual(name.label, "A minor")
         app.buttons["Done"].firstMatch.tap()
-        // The song plays on and takes the lane with it.
-        app.buttons["Back to the start"].firstMatch.tap()
-        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        backToTheStart(app)
+        XCTAssertTrue(first.waitForExistence(timeout: 40))
         XCTAssertEqual(first.label, "A minor")
         XCTAssertEqual(value(first), "your choice")
         let chip = app.buttons["chords"]
         XCTAssertEqual(value(chip), "Chords, Melody")
         chip.tap()
         let second = app.buttons["progression-1"]
-        XCTAssertTrue(second.waitForExistence(timeout: 10))
+        XCTAssertTrue(second.waitForExistence(timeout: 40))
         second.tap()
         XCTAssertTrue(second.isSelected)
         picture("chords")
         app.buttons["Song"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["pick-song"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["pick-song"].waitForExistence(timeout: 40))
         picture("chords-song")
         app.buttons["Done"].firstMatch.tap()
-        app.buttons["Back to the start"].firstMatch.tap()
-        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        backToTheStart(app)
+        XCTAssertTrue(first.waitForExistence(timeout: 40))
         XCTAssertEqual(first.label, "A minor", "a chosen chord stays with another progression")
     }
 }

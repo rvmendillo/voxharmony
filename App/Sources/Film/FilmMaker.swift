@@ -141,9 +141,11 @@ enum FilmMaker {
 
         func picture(at time: Double) -> CVPixelBuffer? {
             while at < films.count, time >= films[at].piece.start + films[at].piece.length { at += 1; close() }
-            guard at < films.count, time >= films[at].piece.start else { return nil }
-            let film = films[at], wanted = film.piece.from + time - film.piece.start
+            // A camera begins a moment after the microphone. Until then its first picture is shown, so that no video begins dark.
+            guard at < films.count, time >= films[at].piece.start - 0.5 else { return nil }
+            let film = films[at], wanted = film.piece.from + max(0, time - film.piece.start)
             if reader == nil { open(film, from: wanted) }
+            if now == nil, let ready = next { now = ready.picture; read() }
             while let ready = next, ready.time <= wanted + 0.001 { now = ready.picture; read() }
             return now
         }

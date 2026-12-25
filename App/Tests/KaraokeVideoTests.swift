@@ -166,7 +166,8 @@ final class KaraokeVideoTests: XCTestCase {
     func testAVideoHoldsEveryPartInItsPlace() async throws {
         let red = try await film("red.mov", UIColor(red: 0.85, green: 0.1, blue: 0.1, alpha: 1)), green = try await film("green.mov", UIColor(red: 0.1, green: 0.75, blue: 0.1, alpha: 1))
         var take = Take(name: "Film", createdAt: Date(), origin: .recorded, duration: 2, audioPath: "a.wav")
-        take.footage = Footage(file: "red", offset: 0)
+        // The camera began a quarter of a second after the microphone.
+        take.footage = Footage(file: "red", offset: -0.25)
         take.addTrack(Track(name: "Two", clips: [Clip(file: "b", start: 1, length: 1, footage: Footage(file: "green", offset: 0))]))
         let sound = folder.appendingPathComponent("mix.wav"), out = folder.appendingPathComponent("out.mp4")
         try WAVFile.write(AudioSamples(sampleRate: 44_100, channels: [tone(300, 2), tone(300, 2)]), to: sound)
@@ -179,6 +180,8 @@ final class KaraokeVideoTests: XCTestCase {
         let audio = try await asset.loadTracks(withMediaType: .audio)
         XCTAssertEqual(audio.count, 1)
         // Two beside each other. The second part begins after one second, and its place is dark until then.
+        let first = try await color(out, at: 0, 0.25, 0.3)
+        XCTAssertGreaterThan(first[0], 0.6, "the very first picture is no empty one")
         let left = try await color(out, at: 0.3, 0.25, 0.3), early = try await color(out, at: 0.3, 0.75, 0.3), late = try await color(out, at: 1.5, 0.75, 0.3)
         XCTAssertGreaterThan(left[0], 0.6); XCTAssertLessThan(left[1], 0.35)
         XCTAssertLessThan(early.max() ?? 1, 0.25)

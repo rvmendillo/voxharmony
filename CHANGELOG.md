@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.1
+
+- A video no longer begins with a dark picture.
+- A new best in karaoke is called one.
+- Karaoke and Video stand under each other when the letters are large.
+
 ## 0.14.0
 
 Chords on the beat.

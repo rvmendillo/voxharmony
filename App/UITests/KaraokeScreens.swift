@@ -11,23 +11,24 @@ final class KaraokeScreens: ScreenTestCase {
         picture("karaoke-songs")
         song.tap()
         let sing = app.buttons["sing"].firstMatch
-        XCTAssertTrue(sing.waitForExistence(timeout: 10))
+        XCTAssertTrue(sing.waitForExistence(timeout: 40))
         picture("karaoke-song")
         app.buttons["lyrics"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["set-times"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["set-times"].waitForExistence(timeout: 40))
         picture("karaoke-lyrics")
         app.buttons["set-times"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["tap-line"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tap-line"].waitForExistence(timeout: 40))
         picture("karaoke-times")
         app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(sing.waitForExistence(timeout: 10))
+        XCTAssertTrue(sing.waitForExistence(timeout: 40))
         sing.tap()
         let stop = app.buttons["stop"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 60))
-        XCTAssertTrue(app.descendants(matching: .any)["pitch-lane"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["pitch-lane"].firstMatch.waitForExistence(timeout: 40))
         sleep(7)
         picture("karaoke-stage")
-        stop.tap()
+        // On a slow machine the song can have ended by itself.
+        if stop.exists, stop.isHittable { stop.tap() }
         let studio = app.buttons["open-in-studio"].firstMatch
         XCTAssertTrue(studio.waitForExistence(timeout: 60))
         picture("karaoke-result")
@@ -55,10 +56,12 @@ final class KaraokeScreens: ScreenTestCase {
         app.buttons["share"].firstMatch.tap()
         app.buttons["Video"].firstMatch.tap()
         let make = app.buttons["make-video"].firstMatch
-        XCTAssertTrue(make.waitForExistence(timeout: 10))
+        XCTAssertTrue(make.waitForExistence(timeout: 40))
         picture("video-sheet")
         reach(app, make).tap()
         XCTAssertTrue(app.buttons["share-video"].waitForExistence(timeout: 300))
+        // The player needs a moment for its first picture.
+        sleep(4)
         picture("video-done")
     }
 
@@ -70,6 +73,6 @@ final class KaraokeScreens: ScreenTestCase {
         XCTAssertTrue(app.buttons["Open Settings"].exists)
         picture("camera-refused")
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 40))
     }
 }

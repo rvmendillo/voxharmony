@@ -6,6 +6,7 @@ import VoxCore
 struct TakesView: View {
     @Environment(TakeLibrary.self) private var library
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var isRecording = false
     @State private var isRefused = false
     @State private var microphone = AppMicrophone.make()
@@ -100,7 +101,9 @@ struct TakesView: View {
             } label: { Label("Record", systemImage: "mic.fill") }
                 .buttonStyle(MainButtonStyle())
                 .accessibilityIdentifier("record")
-            HStack(spacing: 12) {
+            // Beside each other, but one under the other when the letters are large.
+            let pair = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            pair {
                 Button { isSinging = true } label: { Label("Karaoke", systemImage: "music.mic") }
                     .accessibilityIdentifier("karaoke")
                 Button {
