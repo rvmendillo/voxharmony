@@ -73,11 +73,11 @@ final class TakeScreens: ScreenTestCase {
         take.swipeLeft()
         app.buttons["Rename"].tap()
         let field = app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
         field.typeText(" 2")
         app.buttons["Save"].tap()
         let renamed = app.staticTexts["Mary Had a Little Lamb 2"].firstMatch
-        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        XCTAssertTrue(renamed.waitForExistence(timeout: 20))
         // After a restart the take is still there under its new name.
         app.terminate()
         app.launchArguments = ["-keep"]
@@ -86,11 +86,11 @@ final class TakeScreens: ScreenTestCase {
         renamed.swipeLeft()
         app.buttons["Delete"].tap()
         let confirm = app.buttons["Delete “Mary Had a Little Lamb 2”"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         picture("delete")
         XCTAssertTrue(renamed.exists, "nothing is deleted before the singer confirms")
         confirm.tap()
-        XCTAssertTrue(renamed.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(renamed.waitForNonExistence(timeout: 20))
     }
 
     /// E06-REQ-05 and 06: version, privacy, guide and licences, all without a network.

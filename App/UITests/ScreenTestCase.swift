@@ -36,7 +36,11 @@ class ScreenTestCase: XCTestCase {
         let isFloating = home.minX > screen.minX + 1 && home.maxX < screen.maxX - 1
         let low = screen.minY + (isFloating ? 0.66 : 0.82) * screen.height, high = screen.minY + (isFloating ? 0.5 : 0.64) * screen.height
         // At its edge, where no slider is that would take the drag.
-        let corner = app.coordinate(withNormalizedOffset: .zero), edge = home.minX + 22
+        let corner = app.coordinate(withNormalizedOffset: .zero)
+        var edge = home.minX + 22
+        // The bar of the Studio reaches under the takes, but its content begins after them.
+        let takes = app.collectionViews["Sidebar"].firstMatch
+        if !isFloating, takes.exists, middle > takes.frame.maxX { edge = max(edge, takes.frame.maxX + 22) }
         for _ in 0..<14 {
             // Small steps with a halt, because a swipe runs on and passes what it should reach.
             let place = element.frame
@@ -64,10 +68,12 @@ class ScreenTestCase: XCTestCase {
     /// The system's sheet for sending a file. On a busy machine its service takes minutes to start. When it does not come, the
     /// message says what is on the screen instead.
     func waitForShareSheet(_ app: XCUIApplication) {
-        if app.otherElements["ActivityListView"].waitForExistence(timeout: 180) { return }
+        // The frame of the sheet belongs to the app, and what is in it comes from the service.
+        let sheet = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'ActivityListView', 'UIActivityContentView'} OR identifier CONTAINS 'ShareSheet'")).firstMatch
+        if sheet.waitForExistence(timeout: 180) { return }
         let lines: [String] = app.debugDescription.components(separatedBy: "\n").filter { $0.contains("label: ") }
         let screen: String = lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")
-        XCTFail("no share sheet, but: \(screen.prefix(6_000))")
+        XCTFail("no share sheet, but: \(screen.suffix(6_000))")
     }
 
     func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
