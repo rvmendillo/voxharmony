@@ -3,11 +3,14 @@ import VoxCore
 
 /// Records one take. Stop is the only action while recording.
 struct RecorderView: View {
-    let finish: (Take, Problem?) -> Void
+    let finish: (Take) -> Void
     @State private var session: RecordingSession
+    /// Why the recording ended by itself. It is told here, before the recorder closes: while the screens change places behind it,
+    /// the system can drop an alert.
+    @State private var news: Problem?
     @Environment(\.dismiss) private var dismiss
 
-    init(store: TakeStore, microphone: any Microphone, finish: @escaping (Take, Problem?) -> Void) {
+    init(store: TakeStore, microphone: any Microphone, finish: @escaping (Take) -> Void) {
         self.finish = finish
         _session = State(initialValue: RecordingSession(store: store, microphone: microphone))
     }
@@ -27,10 +30,18 @@ struct RecorderView: View {
         .task { await session.start() }
         .onChange(of: session.phase) { _, phase in
             guard case .finished(let take, let problem) = phase else { return }
-            finish(take, problem)
-            dismiss()
+            if let problem { news = problem } else { close(take) }
         }
+        .alert(news?.title ?? "", isPresented: Binding { news != nil } set: { if !$0 { news = nil } }, presenting: news) { _ in
+            Button("OK", role: .cancel) { if case .finished(let take, _) = session.phase { close(take) } }
+        } message: { Text($0.message) }
         .interactiveDismissDisabled()
+    }
+
+    /// The take is on disk since the recording ended, so nothing is lost when the app is closed before this.
+    private func close(_ take: Take) {
+        finish(take)
+        dismiss()
     }
 
     private var recording: some View {

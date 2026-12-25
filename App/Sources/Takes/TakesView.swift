@@ -8,8 +8,6 @@ struct TakesView: View {
     @Environment(\.openURL) private var openURL
     @State private var isRecording = false
     @State private var isRefused = false
-    /// Why a recording ended. Shown once the recorder has closed: an alert under a full-screen cover would be lost.
-    @State private var news: Problem?
     @State private var microphone = AppMicrophone.make()
     @State private var isChoosingFile = false
     @State private var renaming: Take?
@@ -61,13 +59,7 @@ struct TakesView: View {
         }
         .sheet(isPresented: $isShowingAbout) { AboutView() }
         .fullScreenCover(isPresented: $isRecording) {
-            library.problem = news
-            news = nil
-        } content: {
-            RecorderView(store: library.store, microphone: microphone) { take, problem in
-                library.add(take)
-                news = problem
-            }
+            RecorderView(store: library.store, microphone: microphone) { library.add($0) }
         }
         .alert("VoxHarmony cannot use the microphone.", isPresented: $isRefused) {
             Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }
