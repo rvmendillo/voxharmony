@@ -70,6 +70,21 @@ final class TakeFlowTests: XCTestCase {
         return engine
     }
 
+    /// A take opens, and can be edited and read, without the audio service of the system.
+    func testOnlyPlayingAsksForTheAudioService() throws {
+        let player = TakePlayer(engine: try offlineEngine())
+        for rate in [44_100.0, 48_000] {
+            player.load(Mixer(lead: AudioSamples(sampleRate: rate, channels: [[Float](repeating: 0.1, count: 9_000)])), MixControls([.lead]))
+            player.seek(to: 0.1)
+        }
+        XCTAssertFalse(player.isConnected)
+        XCTAssertEqual(player.position, 0.1, accuracy: 1e-9)
+        XCTAssertEqual(player.duration, 9_000 / 48_000, accuracy: 1e-9)
+        player.play()
+        XCTAssertTrue(player.isConnected); XCTAssertTrue(player.isPlaying)
+        player.pause()
+    }
+
     func testACallKeepsWhatWasSung() async throws {
         let microphone = DemoMicrophone()
         microphone.speed = 10

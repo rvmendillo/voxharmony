@@ -4,6 +4,7 @@
 
 What the review of the last versions found.
 
+- A take opens even when the audio service of the device is slow. Before, iOS could end the app.
 - Opening a second take on an iPhone no longer hangs at "Opening the take".
 - MIDI and DAWproject now hold everything that plays notes: imported drums and backings were missing.
 - The score shows an intro that is longer than one bar, and a song with many parts fits on its pages.

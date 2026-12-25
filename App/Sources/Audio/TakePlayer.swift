@@ -16,7 +16,9 @@ final class TakePlayer {
     @ObservationIgnored private var engine: AVAudioEngine
     @ObservationIgnored private let deck = Deck()
     @ObservationIgnored private var node: AVAudioSourceNode?
+    /// Of the sound that is loaded, and of the one that the engine was set up for.
     @ObservationIgnored private var sampleRate = 0.0
+    @ObservationIgnored private var connectedRate = 0.0
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
     /// Keeps replaced sounds until the audio thread has let go of them, so it never frees memory.
@@ -38,7 +40,10 @@ final class TakePlayer {
 
     /// Changes what is heard. The place and playing go on.
     func load(_ sound: any PlayableSound, _ controls: MixControls) {
-        if sound.sampleRate != sampleRate { connect(at: sound.sampleRate) }
+        sampleRate = sound.sampleRate
+        // The first contact with the audio service can take seconds, and iOS ends an app whose main thread waits too long for
+        // it. So a take opens without it, and `play` connects.
+        if isPlaying, connectedRate != sampleRate { connect() }
         if recent.last !== sound { recent.append(sound) }
         duration = Double(sound.frameCount) / sound.sampleRate
         deck.wish { $0.sound = sound; $0.controls = controls }
@@ -74,6 +79,8 @@ final class TakePlayer {
         if position >= duration - 0.02 { seek(to: 0) }
         do {
             if !engine.isInManualRenderingMode, !isWithRecording { try AudioSession.listen() }
+            if connectedRate != sampleRate { connect() }
+            guard isConnected else { hasFailed = true; return }
             try engine.start()
         } catch {
             hasFailed = true
@@ -125,12 +132,15 @@ final class TakePlayer {
         pause()
         engine = AVAudioEngine()
         node = nil
-        if sampleRate > 0 { connect(at: sampleRate) }
+        connectedRate = 0
         seek(to: position)
     }
 
-    private func connect(at rate: Double) {
-        let wasRunning = engine.isRunning
+    /// True once the player has asked the system for its audio service.
+    var isConnected: Bool { node != nil }
+
+    private func connect() {
+        let rate = sampleRate, wasRunning = engine.isRunning
         engine.stop()
         if let node { engine.detach(node) }
         guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { return }
@@ -138,7 +148,7 @@ final class TakePlayer {
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         self.node = node
-        sampleRate = rate
+        connectedRate = rate
         if wasRunning { try? engine.start() }
     }
 

@@ -38,3 +38,4 @@ __pycache__/
 *.wma
 *.mkv
 *.sf2
+/App/Sounds
