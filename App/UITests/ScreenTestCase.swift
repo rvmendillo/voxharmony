@@ -29,14 +29,20 @@ class ScreenTestCase: XCTestCase {
     /// Scrolls until the element can be tapped.
     func reach(_ app: XCUIApplication, _ element: XCUIElement) -> XCUIElement {
         XCTAssertTrue(element.waitForExistence(timeout: 10))
-        let screen = app.windows.firstMatch.frame
+        let screen = app.windows.firstMatch.frame, middle = element.frame.midX
+        // The column or the sheet that holds it. On an iPad the takes stand beside the Studio, and a sheet floats above both.
+        let bars: [CGRect] = app.navigationBars.allElementsBoundByIndex.map { $0.frame }
+        let home = bars.last { $0.minX <= middle && middle <= $0.maxX } ?? screen
+        let isFloating = home.minX > screen.minX + 1 && home.maxX < screen.maxX - 1
+        let low = screen.minY + (isFloating ? 0.66 : 0.82) * screen.height, high = screen.minY + (isFloating ? 0.5 : 0.64) * screen.height
+        // At its edge, where no slider is that would take the drag.
+        let corner = app.coordinate(withNormalizedOffset: .zero), edge = home.minX + 22
         for _ in 0..<14 {
             // Small steps with a halt, because a swipe runs on and passes what it should reach.
             let place = element.frame
             if element.isHittable, place.midY < screen.maxY - 70 { break }
-            // At the edge, where no slider is that would take the drag.
             let isBelow = place.midY > screen.minY + 0.6 * screen.height
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: isBelow ? 0.82 : 0.64)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: isBelow ? 0.64 : 0.82))
+            let from = corner.withOffset(CGVector(dx: edge, dy: isBelow ? low : high)), to = corner.withOffset(CGVector(dx: edge, dy: isBelow ? high : low))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         return steady(element)
