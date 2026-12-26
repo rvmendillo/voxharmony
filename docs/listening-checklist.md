@@ -41,6 +41,12 @@ This is the most important part. Use headphones.
 - [ ] Switch sounds and move **Amount** and **Size** while the music plays. Nothing clicks.
 - [ ] Record very softly, then loudly. The same sound fits both.
 
+## Tempo and sevenths (0.15.0 and later)
+
+- [ ] Import a song or a take with a guitar. Type the tempo, set the first beat of the bar, and look at the end of the song: do the bars still fit there?
+- [ ] Full Acapella over a song with seventh chords: does the group sound right, or too jazzy for pop?
+- [ ] Record a part over the music, tap **Start over**, and sing it again. It is in time.
+
 ## Chords on the beat (0.14.0 and later)
 
 - [ ] Import a song whose chords you know. How many are right with the beat that the app found?

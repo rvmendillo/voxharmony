@@ -8,6 +8,9 @@ struct BeatEditor: View {
     let player: TakePlayer
     let change: (Bool, (inout DrumPart) -> Void) -> Void
     @State private var at = 0
+    /// Both grow with the text.
+    @ScaledMetric(relativeTo: .caption) private var nameWidth: CGFloat = 68
+    @ScaledMetric(relativeTo: .subheadline) private var barHeight: CGFloat = 52
 
     private var place: Int { min(at, drums.patterns.count - 1) }
     /// Steps of one bar of this song.
@@ -66,7 +69,7 @@ struct BeatEditor: View {
                     }
                 }
             }
-            .frame(height: 52)
+            .frame(height: max(52, barHeight))
             .scrollIndicators(.hidden)
         }
         .padding(12)
@@ -91,7 +94,7 @@ struct BeatEditor: View {
         return Grid(horizontalSpacing: 4, verticalSpacing: 4) {
             ForEach(DrumPart.sounds.indices, id: \.self) { row in
                 GridRow {
-                    Text(DrumPart.sounds[row].name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).frame(width: 68, alignment: .leading)
+                    Text(DrumPart.sounds[row].name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).fixedSize().frame(width: nameWidth, alignment: .leading)
                     ForEach(0..<steps, id: \.self) { step in
                         let level = drums.patterns[place].rows[row][step]
                         Button { change(true) { $0.patterns[place].tap(row, step) } } label: {

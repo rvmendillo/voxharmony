@@ -299,8 +299,10 @@ struct TracksView: View {
             Button { select?() } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Image(systemName: symbol).font(.caption).foregroundStyle(color)
-                    Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text(name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2).minimumScaleFactor(0.7)
                 }
+                // The rows keep their height, so the name stops growing where two lines no longer fit. VoiceOver reads all of it.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .padding(.horizontal, 8)
                 .frame(width: TracksView.headWidth, height: TracksView.rowHeight, alignment: .leading)
                 .background(isSelected ? Theme.indigo.opacity(0.18) : Theme.raised)

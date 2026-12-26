@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+
+- Track names, drum names and the row of bars are no longer cut at the largest text.
+- The pipeline runs Apple's accessibility audit on every screen.
+
 ## 0.15.0
 
 Your tempo, and what the reviews still found.

@@ -113,10 +113,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone 17 Pro, name: iphone-app-and-takes, part: App tests and takes, tests: "-only-testing:VoxHarmonyUITests/TakeScreens -only-testing:VoxHarmonyUITests/KaraokeScreens", units: "-only-testing:VoxHarmonyTests" }
+          - { device: iPhone 17 Pro, name: iphone-app-and-takes, part: App tests and takes, tests: "-only-testing:VoxHarmonyUITests/TakeScreens -only-testing:VoxHarmonyUITests/KaraokeScreens -only-testing:VoxHarmonyUITests/AccessibilityScreens", units: "-only-testing:VoxHarmonyTests" }
           - { device: iPhone 17 Pro, name: iphone-studio, part: Studio, tests: "-only-testing:VoxHarmonyUITests/StudioScreens" }
           - { device: iPad Air 11-inch (M4), name: ipad-studio, part: Studio, tests: "-only-testing:VoxHarmonyUITests/StudioScreens" }
-          - { device: iPad Air 11-inch (M4), name: ipad-takes, part: Takes and karaoke, tests: "-only-testing:VoxHarmonyUITests/TakeScreens -only-testing:VoxHarmonyUITests/KaraokeScreens" }
+          - { device: iPad Air 11-inch (M4), name: ipad-takes, part: Takes and karaoke, tests: "-only-testing:VoxHarmonyUITests/TakeScreens -only-testing:VoxHarmonyUITests/KaraokeScreens -only-testing:VoxHarmonyUITests/AccessibilityScreens" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Newest Xcode 26
