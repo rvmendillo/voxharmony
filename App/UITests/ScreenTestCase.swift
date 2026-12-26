@@ -80,7 +80,10 @@ class ScreenTestCase: XCTestCase {
     func choose(_ app: XCUIApplication, _ name: String = "My idea") {
         // The window belongs to a service of the system, which starts slowly on a busy machine.
         let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-        XCTAssertTrue(file.waitForExistence(timeout: 180), "the file window does not show the file, but: \(app.debugDescription.suffix(6_000))")
+        // When the service has only just started, it can show the folder of the app from outside. Then the folder is opened by hand.
+        let folder = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'VoxHarmony'")).firstMatch, end = Date(timeIntervalSinceNow: 180)
+        while !file.waitForExistence(timeout: 5), Date() < end { if folder.exists, folder.isHittable { folder.tap() } }
+        XCTAssertTrue(file.exists, "the file window does not show the file, but: \(app.debugDescription.suffix(6_000))")
         steady(file)
         picture("import-window")
         file.tap()
