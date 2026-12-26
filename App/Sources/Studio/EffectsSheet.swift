@@ -27,17 +27,12 @@ struct EffectsSheet: View {
         NavigationStack {
             ScrollViewReader { scroller in ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if hasMelody, let key {
+                    // Tune belongs to the lead. The harmonies follow it.
+                    if hasMelody, part == .lead, let key {
                         header("Tune")
                         TuneControl(tune: take.tuneInUse, key: key) { tune in change(true) { $0.tune = tune } }
                     }
                     header("Sound")
-                    if hasMelody, !take.style.voices.isEmpty {
-                        Picker("Sound of", selection: $part) {
-                            ForEach(Part.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                    }
                     LazyVGrid(columns: ChoiceCard.columns, spacing: 12) {
                         ForEach(presets) { preset in
                             ChoiceCard(symbol: preset.symbol, name: preset.name, hint: preset.hint, isSelected: preset.id == choice?.id,
@@ -55,6 +50,7 @@ struct EffectsSheet: View {
                 Task { withAnimation { scroller.scrollTo(id, anchor: .center) } }
             } }
             .background(Theme.surface)
+            .safeAreaInset(edge: .top, spacing: 0) { parts }
             .safeAreaInset(edge: .bottom, spacing: 0) { dials }
             .navigationTitle("Effects")
             .navigationBarTitleDisplayMode(.inline)
@@ -72,6 +68,20 @@ struct EffectsSheet: View {
 
     private func header(_ title: String) -> some View {
         Text(title).font(.headline).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+    }
+
+    /// Whose sound it is. Always in view, or nobody would know what the cards below change.
+    @ViewBuilder
+    private var parts: some View {
+        if hasMelody, !take.style.voices.isEmpty {
+            Picker("Sound of", selection: $part) {
+                ForEach(Part.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
     }
 
     /// How much of the chosen sound, always in reach while the cards scroll.

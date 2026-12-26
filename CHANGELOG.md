@@ -13,6 +13,7 @@ Your tempo, and what the reviews still found.
 - Karaoke: points stand beside the take, any take can be the guide, and the end of a song is recorded with wireless headphones too.
 - Recording over the music: **Start over** counts in again. A part that was cut off by the end of the app is found again.
 - A clip that is cut inside a long fade sounds as before. Recordings that you took out of a song leave the device with the next start.
+- Effects: the switch between you and the harmonies stays in view.
 - A take can be deleted while a sound is still being imported into it.
 - A song of instruments alone can be exported as MIDI and DAWproject.
 
