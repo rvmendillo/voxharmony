@@ -28,7 +28,8 @@ jobs:
       - run: scripts/fetch_sounds.sh
       - run: SOUND_BANK="$PWD/App/Sounds/GeneralUser-GS.sf2" scripts/check.sh
 
-  # Intel runners: arm64 ones (macos-26) were short of capacity in December 2026. The first run here waited six minutes unstarted.
+  # An Intel machine is enough to build. The tests run on Apple's own processors, because the simulator of an iPad never came to
+  # rest on Intel: a load of 621 at its start, 20 after twenty minutes, and screens that did not answer for half a minute.
   ipa:
     name: Unsigned IPA
     runs-on: macos-26-intel
@@ -72,7 +73,7 @@ jobs:
 
   build:
     name: Build for the simulator
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -101,7 +102,7 @@ jobs:
   # five Mac jobs, which is as many as GitHub runs at the same time.
   app:
     name: ${{ matrix.part }} on ${{ matrix.device }}
-    runs-on: macos-26-intel
+    runs-on: macos-26
     # The Studio screens alone take up to an hour on these machines.
     timeout-minutes: 150
     permissions:

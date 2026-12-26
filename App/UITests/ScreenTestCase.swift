@@ -87,9 +87,14 @@ class ScreenTestCase: XCTestCase {
 
     /// Stops the song first. While it plays, it takes everything in the note view along.
     func backToTheStart(_ app: XCUIApplication) {
-        let pause = app.buttons["Pause"].firstMatch
-        if pause.exists { pause.tap() }
-        app.buttons["Back to the start"].firstMatch.tap()
+        // The song can end right before a tap on Pause, and then that tap plays it again.
+        for _ in 0..<5 {
+            let pause = app.buttons["Pause"].firstMatch
+            if pause.exists { pause.tap() }
+            app.buttons["Back to the start"].firstMatch.tap()
+            if app.buttons["Play"].firstMatch.waitForExistence(timeout: 2) { return }
+        }
+        XCTFail("the song does not stop")
     }
 
     /// Waits until the harmonies are made. Their notes can be opened from then on, and the song can be exported.
