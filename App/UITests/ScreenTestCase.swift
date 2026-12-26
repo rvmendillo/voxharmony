@@ -109,7 +109,8 @@ class ScreenTestCase: XCTestCase {
         let take = app.staticTexts[name].firstMatch
         XCTAssertTrue(app.buttons["record"].waitForExistence(timeout: 30))
         // With large letters the list begins below the screen, and rows are only made when they come into sight.
-        for round in 0..<10 where !take.waitForExistence(timeout: 2) || !take.isHittable {
+        for round in 0..<10 {
+            if take.waitForExistence(timeout: 2), take.isHittable { break }
             // Along the edge of the list, where no button takes the finger, and in its middle, where a singer would do it.
             let list = app.collectionViews.firstMatch, x = round % 2 == 0 ? 0.02 : 0.5
             list.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.3)

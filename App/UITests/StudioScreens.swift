@@ -241,8 +241,8 @@ final class StudioScreens: ScreenTestCase {
         app.sliders["Amount"].adjust(toNormalizedSliderPosition: 0.9)
         picture("effects")
         let harmonies = app.buttons["Harmonies"].firstMatch
-        for _ in 0..<4 where !harmonies.isHittable { app.swipeDown() }
-        harmonies.tap()
+        // Not with swipes: one too many at the top closes the sheet.
+        reach(app, harmonies).tap()
         XCTAssertFalse(hall.isSelected, "the harmonies have their own")
         reach(app, app.buttons["effect-old-radio"].firstMatch).tap()
         picture("effects-harmonies")
