@@ -4,6 +4,11 @@
 
 - Track names, drum names and the row of bars are no longer cut at the largest text.
 - Headings and notes in lists, and the names of your own tracks, are dark enough to read with ease.
+- Videos: "Cut the silence at the start" no longer cuts drums or an accompaniment that play before the voice.
+- Karaoke: the points count the correction for late recordings, and your own voice comes back after a short loss of the headphones.
+- A clip that was cut inside its fade is heard again where you pull it out.
+- Chords between the beats of slow, very steady songs are found.
+- A picture that is picked as lyrics by mistake is refused, and the camera screen can be left while it opens.
 - The pipeline runs Apple's accessibility audit on the main screens.
 
 ## 0.15.0

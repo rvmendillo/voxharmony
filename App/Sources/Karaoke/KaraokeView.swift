@@ -226,9 +226,11 @@ private struct PlaceGuide: View {
     let songs: SongLibrary
     @Environment(\.dismiss) private var dismiss
     @State private var player = TakePlayer()
+    @State private var isSilent = false
 
     var body: some View {
         VStack(spacing: 16) {
+            if isSilent { Notice(symbol: "speaker.slash", text: "The song cannot be played.") }
             Text("Play the song. Tap the moment the melody begins.").font(.headline).multilineTextAlignment(.center).foregroundStyle(Theme.ink)
             TransportBar(player: player, notes: [], key: nil)
             Button("The melody begins now") {
@@ -241,7 +243,7 @@ private struct PlaceGuide: View {
         }
         .padding(16)
         .frame(maxWidth: 560)
-        .task { if let sound = await songs.sound(of: song) { player.load(SongSound(sound), MixControls([.lead])) } }
+        .task { if let sound = await songs.sound(of: song) { player.load(SongSound(sound), MixControls([.lead])) } else { isSilent = true } }
         .onDisappear { player.pause() }
     }
 }

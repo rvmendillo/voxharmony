@@ -79,7 +79,8 @@ final class DeviceCamera: Camera {
         let session = AVCaptureSession()
         let queue = DispatchQueue(label: "VoxHarmony.camera")
         private let output = AVCaptureVideoDataOutput()
-        private var writer: FilmWriter?
+        private var writer: FilmWriter? { didSet { let new = writer; shown.withLock { $0 = new } } }
+        private let shown = OSAllocatedUnfairLock<FilmWriter?>(initialState: nil)
 
         func set(_ device: AVCaptureDevice) -> Bool {
             session.beginConfiguration()
@@ -115,7 +116,8 @@ final class DeviceCamera: Camera {
             queue.sync { if let angle { turn(angle) }; writer = new }
         }
 
-        var filmed: (first: Double, last: Double)? { queue.sync { writer }?.filmed }
+        /// Asked many times a second on the main thread, which must not wait for the queue of the camera.
+        var filmed: (first: Double, last: Double)? { shown.withLock { $0 }?.filmed }
 
         func finish() async -> Double? {
             let done = queue.sync { () -> FilmWriter? in defer { writer = nil }; return writer }
@@ -329,7 +331,11 @@ struct FramingView: View {
         ZStack {
             Theme.surface.ignoresSafeArea()
             switch state {
-            case .opening: ProgressView("Opening the camera")
+            case .opening:
+                VStack(spacing: 24) {
+                    ProgressView("Opening the camera")
+                    Button("Cancel") { camera.close(); dismiss() }.buttonStyle(SecondButtonStyle()).frame(maxWidth: 240)
+                }
             case .ready: picture
             case .refused: message("VoxHarmony cannot use the camera.", "Allow it in Settings to film yourself.", hasSettings: true)
             case .broken: message("The camera did not start.", "Another app may be using it. Close it and try again.", hasSettings: false)
@@ -337,7 +343,9 @@ struct FramingView: View {
         }
         .task {
             guard await camera.askForAccess() else { state = .refused; return }
-            state = await camera.open() ? .ready : .broken
+            let isOpen = await camera.open()
+            // Closed while it was opening.
+            if Task.isCancelled { camera.close() } else { state = isOpen ? .ready : .broken }
         }
         .interactiveDismissDisabled()
     }
@@ -375,7 +383,7 @@ struct FramingView: View {
             Text(title).font(.title2.bold()).foregroundStyle(Theme.ink)
             Text(text).foregroundStyle(Theme.secondary)
             if hasSettings { Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(MainButtonStyle()) }
-            Button("Close") { dismiss() }.buttonStyle(SecondButtonStyle())
+            Button("Close") { camera.close(); dismiss() }.buttonStyle(SecondButtonStyle())
         }
         .multilineTextAlignment(.center)
         .padding(16)

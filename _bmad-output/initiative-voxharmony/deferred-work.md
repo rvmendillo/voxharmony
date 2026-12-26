@@ -3,6 +3,7 @@
 ## Deferred from: review of E11 and the chords on the beat (2026-12-25)
 
 - USB sound: iOS does not tell headphones from a speaker, so the app only warns.
+- Karaoke songs: a version and a copy of the old document as takes have them, a way to delete a damaged one, and a note on disk that finds the song under the voice after a crash.
 
 ## Deferred from: review of E04, E05, E09, E10, E08 and E06 (2026-12-24)
 

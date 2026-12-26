@@ -56,15 +56,17 @@ public struct ChordEvidence: Codable, Equatable, Sendable {
     /// How strongly the model heard each pitch class in one stretch of time, the strongest as one.
     func notes(from start: Double, to end: Double) -> [Double]? {
         guard hasNotes else { return nil }
-        return stretches([0, start, end]).last.map { Array($0.colours[24..<36]) }
+        return stretches([start, end], after: start).last.map { Array($0.colours[24..<36]) }
     }
 
     /// Means over stretches of time: 24 or 48 numbers in which the strongest of each twelve is one, and the loudness.
-    func stretches(_ edges: [Double]) -> [(colours: [Double], loudness: Double)] {
+    /// What lies before `after` is skipped.
+    func stretches(_ edges: [Double], after: Double = 0) -> [(colours: [Double], loudness: Double)] {
         let width = Self.width(hasNotes), count = frameCount
         guard !isSilent, count > 0, numbers.count == 2 * width * count else { return [] }
         return numbers.withUnsafeBytes { raw in
-            var out: [(colours: [Double], loudness: Double)] = [], at = 0
+            var out: [(colours: [Double], loudness: Double)] = [], at = min(count, max(0, Int(after / Self.step) - 1))
+            while at < count, Double(at) * Self.step < after { at += 1 }
             for end in edges.dropFirst() {
                 let from = at
                 while at < count, Double(at) * Self.step < end { at += 1 }

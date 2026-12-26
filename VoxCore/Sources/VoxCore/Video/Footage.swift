@@ -35,10 +35,23 @@ public struct FilmPlan: Hashable, Sendable {
     /// As many as can be told apart on a phone. It is also what the video decoder of a phone manages.
     public static let most = 9
 
+    private static func isHeard(_ strip: Strip, in take: Take) -> Bool {
+        let isSoloed = take.trackList.contains { $0.strip.isSoloed } || take.strips.contains { $0.isSoloed }
+        return !strip.isMuted && strip.level > 0 && (!isSoloed || strip.isSoloed)
+    }
+
+    /// Where a video can begin so that only silence is left out: a moment before the first thing that is heard. `firstNote` is
+    /// the first one of the lead. Under a second nobody would miss anything, and what the app plays itself may begin at once.
+    public static func beginning(_ take: Take, firstNote: Double?) -> Double {
+        let heard = take.trackList.filter { $0.id != take.leadTrack && isHeard($0.strip, in: take) }
+        guard !heard.contains(where: \.isPlayed) else { return 0 }
+        let first = min(firstNote ?? .infinity, heard.flatMap(\.clips).map(\.start).min() ?? .infinity) - 0.7
+        return first.isFinite && first > 0.3 ? first : 0
+    }
+
     /// What is muted is not seen either.
     public init(_ take: Take) {
-        let isSoloed = take.trackList.contains { $0.strip.isSoloed } || take.strips.contains { $0.isSoloed }
-        func isHeard(_ strip: Strip) -> Bool { !strip.isMuted && strip.level > 0 && (!isSoloed || strip.isSoloed) }
+        func isHeard(_ strip: Strip) -> Bool { FilmPlan.isHeard(strip, in: take) }
         var tiles: [Tile] = []
         if take.leadTrack == nil, let footage = take.footage, isHeard(take.strips[0]) {
             let whole = Clip(file: "", start: 0, length: take.duration ?? 0, footage: footage)

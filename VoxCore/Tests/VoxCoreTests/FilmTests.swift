@@ -80,6 +80,19 @@ final class FilmTests: XCTestCase {
         XCTAssertTrue(FilmPlan(take()).tiles.isEmpty)
     }
 
+    /// Only silence is cut from a video. What the app plays itself may begin at once.
+    func testAVideoBeginsWithTheFirstSound() {
+        func sung(_ start: Double, _ strip: Strip = Strip(level: 0.8)) -> Track { Track(name: "A", clips: [Clip(file: "a", start: start, length: 3)], strip: strip) }
+        XCTAssertEqual(FilmPlan.beginning(take([sung(6)]), firstNote: 8), 5.3, accuracy: 1e-9)
+        XCTAssertEqual(FilmPlan.beginning(take([sung(6, Strip(level: 0.8, isMuted: true))]), firstNote: 8), 7.3, accuracy: 1e-9)
+        XCTAssertEqual(FilmPlan.beginning(take([sung(6), sung(7, Strip(level: 0.8, isSoloed: true))]), firstNote: 8), 6.3, accuracy: 1e-9)
+        XCTAssertEqual(FilmPlan.beginning(take(), firstNote: 0.9), 0); XCTAssertEqual(FilmPlan.beginning(take(), firstNote: nil), 0)
+        var beat = Track(name: "Beat", clips: [], strip: Strip(level: 0.8)); beat.drums = DrumPart(kit: .studio)
+        XCTAssertEqual(FilmPlan.beginning(take([beat]), firstNote: 8), 0, "the drums play before the voice")
+        beat.strip.isMuted = true
+        XCTAssertEqual(FilmPlan.beginning(take([beat]), firstNote: 8), 7.3, accuracy: 1e-9)
+    }
+
     func testPicturesFillTheFrame() {
         for shape in FilmFrame.Shape.allCases {
             let (w, h) = (Double(shape.size.width), Double(shape.size.height))

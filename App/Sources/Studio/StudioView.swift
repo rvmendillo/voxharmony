@@ -249,7 +249,7 @@ struct StudioView: View {
                             }, mixer: mixer, controls: model.controls)
             }
         case .tempo:
-            TempoSheet(player: model.player, heard: take.heardBeats(model.analysis, song: model.song), inUse: beats, choice: take.chosenBeat, hasPlayers: model.song?.evidence != nil || model.analysis?.chordEvidence != nil) { choice in
+            TempoSheet(player: model.player, heard: take.heardBeats(model.analysis, song: model.song), inUse: beats, choice: take.chosenBeat, hasPlayers: take.hasPlayers(model.analysis, song: model.song)) { choice in
                 library.change(take.id) { $0.chosenBeat = choice }
             }
         }

@@ -12,6 +12,7 @@ struct LyricsEditor: View {
     /// The lines that were tapped, in this order.
     @State private var tapped: [Int] = []
     @State private var player = TakePlayer()
+    @State private var isSilent = false
 
     var body: some View {
         NavigationStack {
@@ -36,7 +37,7 @@ struct LyricsEditor: View {
         }
         .interactiveDismissDisabled()
         .onAppear { words = song.lyrics ?? Lyrics(lines: []); text = words.plainText }
-        .task { if let sound = await songs.sound(of: song) { player.load(SongSound(sound), MixControls([.lead])) } }
+        .task { if let sound = await songs.sound(of: song) { player.load(SongSound(sound), MixControls([.lead])) } else { isSilent = true } }
         .onDisappear { player.pause() }
     }
 
@@ -61,6 +62,7 @@ struct LyricsEditor: View {
 
     private var tapping: some View {
         VStack(spacing: 12) {
+            if isSilent { Notice(symbol: "speaker.slash", text: "The song cannot be played, so no line can get its time.") }
             ScrollViewReader { reader in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {

@@ -134,7 +134,7 @@ final class KaraokeSession {
         while back >= 0 {
             let to = all.sound.count - Int(back * all.sampleRate)
             if to >= width {
-                let sungAt = all.end - back - LivePitch.window / 2 - delays.input, place = clock.position + sungAt - clock.time - delays.output
+                let sungAt = all.end - back - LivePitch.window / 2 - delays.input, place = clock.position + sungAt - clock.time - delays.output - correction
                 heard.append(HeardPitch(time: sound.songTime(place), midi: LivePitch.read(Array(all.sound[to - width..<to]), sampleRate: all.sampleRate)))
             }
             back -= step
@@ -176,6 +176,9 @@ final class KaraokeSession {
         let score = guide.flatMap { KaraokeScore($0, heard: heard, until: end, songEnd: audio.duration) }
         take.points = score?.points
         Task {
+            // The system lets the app put the song under the voice when the singer leaves right now.
+            let work = UIApplication.shared.beginBackgroundTask()
+            defer { UIApplication.shared.endBackgroundTask(work) }
             if let filming {
                 take.footage = await filming.finish(recordedFrom: began, inputDelay: delays.input)
                 if take.footage == nil, !problems.contains(.filmStopped) { problems.append(.filmStopped) }

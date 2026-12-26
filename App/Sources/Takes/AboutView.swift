@@ -18,7 +18,7 @@ struct AboutView: View {
                 }
                 .listRowBackground(Theme.raised)
                 Section(titled: "Privacy") {
-                    Text("Your singing stays on this device. The app has no account, no advertising and no analytics, and it never goes online. A sound leaves it only when you share it.")
+                    Text("Your singing and your films stay on this device. The app has no account, no advertising and no analytics, and it never goes online. A sound or a video leaves it only when you share it.")
                         .foregroundStyle(Theme.ink)
                 }
                 .listRowBackground(Theme.raised)

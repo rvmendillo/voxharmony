@@ -109,6 +109,12 @@ final class SoundChordTests: XCTestCase {
         let grid = try XCTUnwrap(take.beats(heard, song: read))
         XCTAssertEqual(grid.beatsPerMinute, Song.mary.beatsPerMinute, accuracy: 1.5); XCTAssertEqual(grid.beatsPerBar, 3); XCTAssertTrue(grid.startsBar(2))
         XCTAssertEqual(take.heardBeats(heard)?.beatsPerMinute ?? 0, 71, accuracy: 0.1, "without the song it is the singing")
+        // The screen says that a tempo is kept on the players only when there are some.
+        XCTAssertTrue(take.hasPlayers(heard, song: read))
+        var alone = heard; alone.chordEvidence = nil
+        var unsure = read; unsure.place.confidence = 0
+        XCTAssertFalse(take.hasPlayers(alone)); XCTAssertFalse(take.hasPlayers(alone, song: unsure))
+        XCTAssertLessThan(try XCTUnwrap(SoundBeats.grid(analysisSound(song(voice, at: 2.5, seconds: 30)))).confidence, 1, "one is kept for beats that were set")
     }
 
     /// Players who slow down, and a tempo that was typed two in a hundred wrong: the beats stay on the strokes.

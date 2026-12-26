@@ -19,7 +19,9 @@ public struct Lyrics: Codable, Hashable, Sendable {
         let zeros = data.prefix(4_000).filter { $0 == 0 }.count, isWide = hasMark || 4 * zeros > min(4_000, data.count)
         let text = isWide ? String(data: data, encoding: hasMark ? .utf16 : data.first == 0 ? .utf16BigEndian : .utf16LittleEndian)
             : String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
-        self.init(text ?? "")
+        // A picture or a sound that was picked by mistake can be read as letters too, but no text has such signs in it.
+        guard let text, !text.unicodeScalars.prefix(4_000).contains(where: { $0.value < 32 && ![9, 10, 11, 12, 13, 26, 27].contains($0.value) }) else { return nil }
+        self.init(text)
         // Names and thanks at the head of a timed file are not sung.
         if let first = lines.firstIndex(where: { $0.start != nil }) { lines.removeFirst(first) }
         if isEmpty { return nil }

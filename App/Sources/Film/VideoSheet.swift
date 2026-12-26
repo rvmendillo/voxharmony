@@ -25,11 +25,7 @@ struct VideoSheet: View {
     private var plan: FilmPlan { FilmPlan(take) }
     private var words: Lyrics? { take.lyricsInUse }
     private var canShowWords: Bool { words?.isTimed == true }
-    /// A moment before the first thing that is heard. Under a second nobody would miss anything.
-    private var beginning: Double {
-        let first = min(firstNote ?? .infinity, take.trackList.filter { !$0.strip.isMuted }.flatMap(\.clips).map(\.start).min() ?? .infinity) - 0.7
-        return first.isFinite && first > 0.3 ? first : 0
-    }
+    private var beginning: Double { FilmPlan.beginning(take, firstNote: firstNote) }
 
     var body: some View {
         NavigationStack {

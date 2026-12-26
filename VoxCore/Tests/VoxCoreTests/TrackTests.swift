@@ -64,6 +64,14 @@ final class TrackTests: XCTestCase {
         var t = song(clip)
         let second = try XCTUnwrap(t.splitClip(clip.id, at: 0.5)), before = try XCTUnwrap(t.clip(second)).gain(at: 0.8)
         t.trimStart(second, to: 0.7); XCTAssertEqual(try XCTUnwrap(t.clip(second)).gain(at: 0.8), before, accuracy: 1e-9, "a trim leaves the fade where it was")
+        // What is pulled out beyond the old end is heard.
+        let last = try XCTUnwrap(t.splitClip(second, at: 1.5))
+        t.trimEnd(last, to: 3, recording: 9)
+        XCTAssertEqual(try XCTUnwrap(t.clip(last)).gain(at: 2.5), 1); XCTAssertNil(t.clip(last)?.whole)
+        t = song(Clip(file: "a", start: 1, from: 1, length: 2, fadeIn: 1))
+        let first = t.trackList[0].clips[0].id
+        t.splitClip(first, at: 1.5); t.trimStart(first, to: 0.2)
+        XCTAssertGreaterThan(try XCTUnwrap(t.clip(first)).gain(at: 0.6), 0)
     }
 
     /// A file that is missing or not read yet has no length, and a clip must not become empty for that.

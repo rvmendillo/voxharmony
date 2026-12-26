@@ -81,6 +81,8 @@ enum AudioSession {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetoothA2DP])
         try session.setPreferredSampleRate(48_000)
+        // As for listening. Who hears the own voice asks for less afterwards.
+        try? session.setPreferredIOBufferDuration(0.023)
         try session.setActive(true)
     }
 }
@@ -220,7 +222,7 @@ final class SongMicrophone: Microphone {
         returnPath = (volume, echo, room)
         // When the headphones are pulled out, the speaker must not send the voice into the microphone.
         observer = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { _ in
-            if !VoiceMonitor.isPossible { volume.outputVolume = 0 }
+            volume.outputVolume = VoiceMonitor.isPossible ? 1 : 0
         }
     }
 

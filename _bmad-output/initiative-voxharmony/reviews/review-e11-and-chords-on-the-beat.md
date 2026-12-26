@@ -1,6 +1,6 @@
 # Review of E11 and the chords on the beat (2026-12-25)
 
-The adversarial lens of `bmad-review`, by an independent reviewer, on `ca21e57..77d0ec5`: karaoke, film, video and E04-REQ-13. It also read the fixes of 0.12.1 (`bec40ea..ca21e57`), which only their own author had reviewed until then. Edge cases, intent and verification gaps followed on 2026-12-26, see below. The blind hunter has not read it.
+The adversarial lens of `bmad-review`, by an independent reviewer, on `ca21e57..77d0ec5`: karaoke, film, video and E04-REQ-13. It also read the fixes of 0.12.1 (`bec40ea..ca21e57`), which only their own author had reviewed until then. Edge cases, intent and verification gaps followed on 2026-12-26, see below. The blind hunter read it last.
 
 Every finding was checked in the source. All were real, and one could not be decided.
 
@@ -54,3 +54,30 @@ Two independent reviewers on `ca21e57..8e24ddb`. Checked in the source: all real
 | The end of a song was cut by the delay of wireless headphones; a stop before the song left an empty clip; `mm:ss:xx` was read as hours; notes played almost together gave the lower one; chords between slow beats; the first picture of a film could be miscounted; the step for the guide jumped | low | each at its place | `KaraokeTests`, `SoundChordTests` |
 
 The fifteen gaps in the tests are closed by the tests above and by `testAPartThatIsFilmedIsInTheVideo`, `testAMicrophoneThatBeganLaterIsKnown`, `testTheCorrectionMovesTheSong`, `testEveryHeadphoneEffectExists`, `testLyricsAreTapped` and the renewed song in `ChordsTests`.
+
+## Blind hunter (2026-12-26)
+
+One independent reviewer on the sources of `7d69c5e^..2a79817`, with nothing but the diff. 18 findings, each checked in the source.
+
+| Finding | Severity | Answer | Proof |
+|---|---|---|---|
+| "Cut the silence at the start" cut an intro of drums or an accompaniment, and ignored Solo | high | `FilmPlan.beginning` | `testAVideoBeginsWithTheFirstSound` |
+| Moved notes of an old take that hold the same voice twice would stop the app at launch | high | the first one counts | `testMovedNotesOfAnOlderBuildStayWithTheirLead` |
+| A clip that was cut in its fade stayed silent where it was pulled out again | medium | the old fade is dropped there | `testASplitInsideAFadeCannotBeHeard` |
+| The pitch lane and the points ignored the correction that the singer set by ear | medium | counted in | - |
+| A picture picked by mistake became lyrics | medium | refused | `testLettersOfOldFilesAreRead` |
+| A very steady song counted as a tempo that was set, so chords between slow beats were missed | medium | one is kept for set beats | `testBarsAreSetOnTheBeatOfTheSong` |
+| "Kept on the players" was shown when there were none | low | `Take.hasPlayers` | the same |
+| Reading the notes of a chord began at the start of the song each time | low | it begins at the chord | `SoundChordTests` |
+| The short sound blocks of the own voice stayed on for the next recording; after a short loss of the headphones the own voice stayed off | medium | both are set back | - |
+| The screen asked the queue of the camera many times a second and could wait for it | medium | a lock of its own | - |
+| No way out while the camera opens; "Close" left it open | medium | "Cancel", and it is closed | - |
+| Setting times or the guide said nothing when the song cannot be played | low | a notice | - |
+| Leaving the app right after singing could lose the song under the voice | medium | time in the background is asked for | - |
+| The privacy text did not name films | low | it does | - |
+| A song document that a later build wrote loses what this build cannot read at the next change; a damaged one is hidden and cannot be deleted; an app that is killed while singing keeps the voice and loses the song under it | low | deferred | - |
+| One line without a time switches all lights off | - | intended: the screen says that each line needs its time, and the editor shows which one waits | `testTimesAreTapped` |
+| The songs are read again when the takes behind the open screen change | - | left: this happens once after a song, and takes milliseconds | - |
+| No text for the camera permission, no tests | - | both exist outside the part that was read | - |
+
+A line without a test needs a real camera, headphones or a full app that leaves the screen.

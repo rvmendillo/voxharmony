@@ -92,7 +92,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
         tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect); footage = choice(.footage); lyrics = choice(.lyrics); lyricsSong = choice(.lyricsSong); points = choice(.points)
         // Before version 5, moved harmony notes did not say which lead they belong to: the one of that time.
-        if version < 5, let leadTrack, let old = harmonyEdits { harmonyEdits = Dictionary(uniqueKeysWithValues: old.map { ($0.key.hasPrefix(leadTrack.uuidString) ? $0.key : leadTrack.uuidString + "/" + $0.key, $0.value) }) }
+        if version < 5, let leadTrack, let old = harmonyEdits { harmonyEdits = Dictionary(old.map { ($0.key.hasPrefix(leadTrack.uuidString) ? $0.key : leadTrack.uuidString + "/" + $0.key, $0.value) }, uniquingKeysWith: { one, _ in one }) }
         // One track that cannot be read must not take the others with it.
         let list: [Readable<Track>]? = choice(.tracks), read = list?.compactMap(\.value) ?? []
         tracks = read.isEmpty ? nil : read
@@ -180,10 +180,17 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public func beats(_ analysis: Analysis?, song: SongReading? = nil) -> BeatGrid? {
         let heard = heardBeats(analysis, song: song)
         guard let chosenBeat else { return heard?.ifSure }
-        let place = surePlace(song), offset = place.map { $0.offset + (chordChoice?.nudge ?? 0) } ?? 0
-        let strokes = (place == nil ? analysis?.chordEvidence : song?.evidence)?.strokes.map { (time: $0.time - offset, weight: $0.weight) } ?? []
-        return chosenBeat.grid(heard: heard, duration: analysis.map(leadLength) ?? duration ?? 0, strokes: strokes)
+        return chosenBeat.grid(heard: heard, duration: analysis.map(leadLength) ?? duration ?? 0, strokes: strokes(analysis, song: song))
     }
+
+    /// The strokes of the players that a chosen tempo is kept on, in the time of the take.
+    private func strokes(_ analysis: Analysis?, song: SongReading?) -> [(time: Double, weight: Double)] {
+        let place = surePlace(song), offset = place.map { $0.offset + (chordChoice?.nudge ?? 0) } ?? 0
+        return (place == nil ? analysis?.chordEvidence : song?.evidence)?.strokes.map { (time: $0.time - offset, weight: $0.weight) } ?? []
+    }
+
+    /// False when a chosen tempo gives even beats, because there is nobody to follow.
+    public func hasPlayers(_ analysis: Analysis?, song: SongReading? = nil) -> Bool { strokes(analysis, song: song).count >= BeatChoice.fewestStrokes }
 
     private func surePlace(_ song: SongReading?) -> SongAligner.Place? { song.flatMap { $0.place.confidence >= SongAligner.Place.sure ? $0.place : nil } }
 

@@ -36,6 +36,14 @@ public struct Clip: Codable, Hashable, Identifiable, Sendable {
         return whole.map { own * Clip.shape(inside + $0.from, $0.length, $0.fadeIn, $0.fadeOut) } ?? own
     }
 
+    /// Drops the fades from before a cut. `ifLeft` does so only when the clip now reaches beyond the clip that it was cut from,
+    /// because there they would silence what was pulled out.
+    mutating func forgetWhole(ifLeft: Bool = false) {
+        guard let whole, !ifLeft || whole.from < -1e-6 || whole.from + length > whole.length + 1e-6 else { return }
+        self.whole = nil
+        fadeIn = max(Clip.shortestFade, fadeIn); fadeOut = max(Clip.shortestFade, fadeOut)
+    }
+
     private static func shape(_ inside: Double, _ length: Double, _ fadeIn: Double, _ fadeOut: Double) -> Double {
         // Two long fades share a short clip.
         let all = fadeIn + fadeOut, squeeze = all > length ? length / all : 1
@@ -158,6 +166,7 @@ extension Take {
             let start = min(clip.end - Clip.shortest, max(0, clip.start - clip.from, time)), step = start - clip.start
             clip.start = start; clip.from += step; clip.length -= step
             clip.whole?.from += step
+            clip.forgetWhole(ifLeft: true)
         }
     }
 
@@ -167,6 +176,7 @@ extension Take {
             // A recording that is missing or not read yet says nothing about its length.
             guard recording - clip.from >= Clip.shortest else { return }
             clip.length = min(recording - clip.from, max(Clip.shortest, time - clip.start))
+            clip.forgetWhole(ifLeft: true)
         }
     }
 
@@ -213,7 +223,7 @@ extension Take {
     public mutating func fadeClip(_ id: UUID, in rise: Double? = nil, out fall: Double? = nil) {
         editClip(id) { clip in
             // Fades set by hand take the place of those from before a cut.
-            if clip.whole != nil { clip.whole = nil; clip.fadeIn = max(Clip.shortestFade, clip.fadeIn); clip.fadeOut = max(Clip.shortestFade, clip.fadeOut) }
+            clip.forgetWhole()
             if let rise { clip.fadeIn = min(clip.length, max(Clip.shortestFade, rise)) }
             if let fall { clip.fadeOut = min(clip.length, max(Clip.shortestFade, fall)) }
         }

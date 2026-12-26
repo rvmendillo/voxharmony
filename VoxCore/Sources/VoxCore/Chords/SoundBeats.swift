@@ -15,7 +15,8 @@ public enum SoundBeats {
         let (tempo, steadiness) = BeatFinder.pulse(starts, weights, crowd: 0.7), beats = BeatFinder.follow(starts, weights, period: 60 / tempo, duration: duration)
         guard beats.count >= 8 else { return nil }
         let (perBar, first) = bars(x, beats)
-        return BeatGrid(beats: beats, beatsPerBar: perBar, firstBar: first, confidence: min(1, max(0, (steadiness - 0.25) / 0.35)))
+        // One is kept for beats that the singer set.
+        return BeatGrid(beats: beats, beatsPerBar: perBar, firstBar: first, confidence: min(0.99, max(0, (steadiness - 0.25) / 0.35)))
     }
 
     /// Beats at a tempo that the singer set, kept on the strokes of the players. People do not play like a clock, and nobody

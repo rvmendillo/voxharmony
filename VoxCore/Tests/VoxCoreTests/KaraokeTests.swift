@@ -22,6 +22,9 @@ final class KaraokeTests: XCTestCase {
             }
         }
         XCTAssertNil(Lyrics(file: Data())); XCTAssertNil(Lyrics(file: Data([10, 10])))
+        // A picture and a sound that were picked by mistake.
+        XCTAssertNil(Lyrics(file: Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 16] + Array("JFIF".utf8) + [0, 1, 1, 1, 0, 72, 10, 200, 3, 77])))
+        XCTAssertNil(Lyrics(file: Data(Array("ID3".utf8) + [4, 1, 2, 90, 10, 65, 6, 180])))
     }
 
     func testTimesAreTapped() {

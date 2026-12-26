@@ -247,6 +247,11 @@ final class HardeningTests: XCTestCase {
         fields["version"] = 4
         var read = try TakeStore.decoder.decode(Take.self, from: JSONSerialization.data(withJSONObject: fields))
         XCTAssertEqual(read.harmonyEdits("Low").map(\.target), [50])
+        // The same voice under the old and the new name must not stop the app.
+        if var edits = fields["harmonyEdits"] as? [String: Any], let one = edits.first, let lead = fields["leadTrack"] as? String {
+            edits[lead + "/" + one.key] = one.value; fields["harmonyEdits"] = edits
+            XCTAssertNotNil(try TakeStore.decoder.decode(Take.self, from: JSONSerialization.data(withJSONObject: fields)))
+        } else { XCTFail("no changes in the old take") }
         read.leadTrack = nil
         XCTAssertTrue(read.harmonyEdits("Low").isEmpty)
     }
