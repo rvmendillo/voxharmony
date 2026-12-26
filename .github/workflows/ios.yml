@@ -85,7 +85,7 @@ jobs:
         run: |
           mkdir -p ci-out
           xcodebuild build-for-testing -project VoxHarmony.xcodeproj -scheme VoxHarmony -configuration Release \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=x86_64 ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO \
             > ci-out/build.log 2>&1 || { grep -E "error:" ci-out/build.log | sort -u | head -80; tail -n 30 ci-out/build.log; exit 1; }
           grep -E "warning: " ci-out/build.log | grep -E "/App/|/VoxCore/" | sort -u | head -40 || true
           tar -czf products.tgz -C build/Build/Products .
