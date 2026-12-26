@@ -3,7 +3,8 @@
 ## 0.15.1
 
 - Track names, drum names and the row of bars are no longer cut at the largest text.
-- The pipeline runs Apple's accessibility audit on every screen.
+- Headings and notes in lists, and the names of your own tracks, are dark enough to read with ease.
+- The pipeline runs Apple's accessibility audit on the main screens.
 
 ## 0.15.0
 

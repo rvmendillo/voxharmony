@@ -28,12 +28,12 @@ struct ExportSheet: View {
                     row(.wav, "Mix as WAV", "Full quality", "waveform.badge.plus")
                     row(.stems, "Stems as WAV", "Every part in a file of its own, lined up and without effects", "square.stack.3d.up")
                 } footer: {
-                    Text(isSilent ? "Everything is muted, so there is nothing to export."
+                    Quiet(isSilent ? "Everything is muted, so there is nothing to export."
                          : "Muted voices are left out. A file leaves this device only when you share it.")
                 }
                 .listRowBackground(Theme.raised)
                 if notes != nil {
-                    Section("Notes") {
+                    Section(titled: "Notes") {
                         row(.pdf, "Score as PDF", "To print and sing from", "doc.richtext")
                         row(.musicxml, "Score as MusicXML", "For Sibelius, MuseScore and other notation programs", "music.quarternote.3")
                         row(.midi, "MIDI", "Notes, tempo and chords for any music program", "pianokeys")
@@ -41,7 +41,7 @@ struct ExportSheet: View {
                     }
                     .listRowBackground(Theme.raised)
                 }
-                Section("Go on in another program") {
+                Section(titled: "Go on in another program") {
                     ForEach(OtherProgram.all) { program in
                         DisclosureGroup(program.name) {
                             VStack(alignment: .leading, spacing: 8) {

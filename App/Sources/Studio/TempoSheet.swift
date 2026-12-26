@@ -38,14 +38,14 @@ struct TempoSheet: View {
                         .frame(maxWidth: .infinity)
                         Stepper("Tempo", value: Binding { tempo } set: { bpm in change { $0.set(bpm) } }, in: BeatChoice.tempos, step: 1)
                     }
-                    Section("Bars") {
+                    Section(titled: "Bars") {
                         Stepper("Beats in a bar: \(inUse?.beatsPerBar ?? 4)",
                                 value: Binding { inUse?.beatsPerBar ?? 4 } set: { count in change { $0.beatsPerBar = count } }, in: 2...12)
                         Button("A bar starts at the playhead") { change { $0.downbeat = player.position } }
                     }
                     Section {
                         Stepper("Recordings \(correction == 0 ? "in time" : correction > 0 ? "\(correction) ms earlier" : "\(-correction) ms later")", value: $correction, in: -200...200, step: 5)
-                    } footer: { Text("When a part that you sang over the music lies beside the beat, move the next ones here.") }
+                    } footer: { Quiet("When a part that you sang over the music lies beside the beat, move the next ones here.") }
                     Section {
                         Button { player.isPlaying ? player.pause() : player.play() } label: {
                             Label(player.isPlaying ? "Pause" : "Play the take", systemImage: player.isPlaying ? "pause.fill" : "play.fill")

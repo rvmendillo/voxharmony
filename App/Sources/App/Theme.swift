@@ -34,6 +34,19 @@ extension UIColor {
     }
 }
 
+/// The text above and below a group of rows. The grey of the system has a contrast of 3.1 to 3.4, and small text needs 4.5.
+struct Quiet: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).foregroundStyle(Theme.secondary) }
+}
+
+extension Section where Parent == Quiet, Content: View, Footer == EmptyView {
+    init(titled title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Quiet(title) })
+    }
+}
+
 /// A large button with an icon, for the main actions.
 struct MainButtonStyle: ButtonStyle {
     var fill = Theme.button

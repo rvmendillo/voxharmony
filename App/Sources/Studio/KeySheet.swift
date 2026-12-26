@@ -13,14 +13,14 @@ struct KeySheet: View {
         NavigationStack {
             List {
                 if !candidates.isEmpty {
-                    Section("What the melody says") {
+                    Section(titled: "What the melody says") {
                         ForEach(candidates, id: \.key) { candidate in
                             row(candidate.key, detail: Wording.percent(candidate.confidence))
                         }
                     }
                 }
                 ForEach(Key.Mode.allCases, id: \.self) { mode in
-                    Section(mode == .major ? "Major" : "Minor") {
+                    Section(titled: mode == .major ? "Major" : "Minor") {
                         LazyVGrid(columns: ChoiceCell.columns, spacing: 8) {
                             ForEach(Key.all.filter { $0.mode == mode }, id: \.self) { key in
                                 ChoiceCell(name: key.shortName, spokenName: key.name, isSelected: key == inUse) { choose(key) }

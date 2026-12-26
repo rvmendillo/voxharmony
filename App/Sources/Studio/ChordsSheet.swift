@@ -40,7 +40,7 @@ struct ChordsSheet: View {
                             Button("Remove my changes") { change { $0.removeEdits(in: source) } }
                         }
                     } footer: {
-                        Text("Where a harmony would clash with the chord under a long note, it moves to the next note of the chord.")
+                        Quiet("Where a harmony would clash with the chord under a long note, it moves to the next note of the chord.")
                     }
                 }
                 .listRowBackground(Theme.raised)
@@ -78,14 +78,14 @@ struct ChordsSheet: View {
                     .accessibilityIdentifier("progression-\(i)")
             }
         } footer: {
-            Text("The numbers say how sure the app is. A melody alone allows several chords, so choose by ear. Tap a chord above the notes to change only that one.")
+            Quiet("The numbers say how sure the app is. A melody alone allows several chords, so choose by ear. Tap a chord above the notes to change only that one.")
         }
     }
 
     private var recording: some View {
         Section {
             row(model.chords.recording ?? [], confidence: nil, isInUse: true)
-        } footer: { Text("Heard in your recording.") }
+        } footer: { Quiet("Heard in your recording.") }
     }
 
     /// The first chords, as a songbook would write them.
@@ -129,8 +129,8 @@ struct ChordsSheet: View {
                         change { $0.nudge = new - song.place.offset }
                     }
                 }
-            } header: { Text(song.name) } footer: {
-                Text(isSure ? "Your singing was found in this song." : "It is not clear where your singing belongs. Play the song too, and move it until both fit.")
+            } header: { Quiet(song.name) } footer: {
+                Quiet(isSure ? "Your singing was found in this song." : "It is not clear where your singing belongs. Play the song too, and move it until both fit.")
             }
             Section {
                 Button("Pick another song") { isPicking = true }
@@ -141,7 +141,7 @@ struct ChordsSheet: View {
                 Button { isPicking = true } label: { Label("Pick a song", systemImage: "music.note.list") }
                     .accessibilityIdentifier("pick-song")
             } footer: {
-                Text("The app reads the chords of the song and finds your singing in it. The song is never part of your mix or your exports.")
+                Quiet("The app reads the chords of the song and finds your singing in it. The song is never part of your mix or your exports.")
             }
         }
     }

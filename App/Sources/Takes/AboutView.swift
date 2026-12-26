@@ -17,7 +17,7 @@ struct AboutView: View {
                     Text(version).foregroundStyle(Theme.secondary).accessibilityIdentifier("version")
                 }
                 .listRowBackground(Theme.raised)
-                Section("Privacy") {
+                Section(titled: "Privacy") {
                     Text("Your singing stays on this device. The app has no account, no advertising and no analytics, and it never goes online. A sound leaves it only when you share it.")
                         .foregroundStyle(Theme.ink)
                 }

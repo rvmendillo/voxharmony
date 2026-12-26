@@ -308,7 +308,9 @@ struct TracksView: View {
                 .background(isSelected ? Theme.indigo.opacity(0.18) : Theme.raised)
             }
             .buttonStyle(.plain)
-            .disabled(select == nil)
+            // Not disabled, because that would grey out the name.
+            .allowsHitTesting(select != nil)
+            .accessibilityRemoveTraits(select == nil ? .isButton : [])
             .accessibilityLabel(name)
             .accessibilityHint(select == nil ? "" : "Shows level, place and effect")
             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -396,6 +398,8 @@ struct PartLane: View {
                 if let p = track.drums?.pattern(ofBar: k), to - from > 16 { context.draw(Text(["A", "B", "C", "D"][p % 4]).font(.caption2.weight(.semibold)).foregroundStyle(Theme.ink), at: CGPoint(x: from + 10, y: size.height / 2)) }
             }
         }
+        // The letter has the room of a small letter.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

@@ -55,7 +55,7 @@ struct ChordEditor: View {
     }
 
     private func grid(_ title: String, _ chords: [Chord], _ inUse: Chord?) -> some View {
-        Section(title) {
+        Section(titled: title) {
             LazyVGrid(columns: ChoiceCell.columns, spacing: 8) {
                 ForEach(chords, id: \.self) { chord in
                     ChoiceCell(name: chord.name(in: key), spokenName: chord.spokenName(in: key), isSelected: chord == inUse) { set(chord) }
@@ -68,7 +68,7 @@ struct ChordEditor: View {
 
     /// Every root with every kind.
     private func any(_ inUse: Chord?) -> some View {
-        Section("Any chord") {
+        Section(titled: "Any chord") {
             Picker("Kind", selection: $kind) {
                 ForEach(Chord.Kind.allCases, id: \.self) { Text($0.spoken.capitalized).tag($0) }
             }

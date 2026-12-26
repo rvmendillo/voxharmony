@@ -56,7 +56,7 @@ struct VideoSheet: View {
                     if beginning > 0 { Toggle("Cut the silence at the start", isOn: $isCut).accessibilityIdentifier("video-cut") }
                     if canShowWords { Toggle("Show the lyrics", isOn: $hasWords).accessibilityIdentifier("video-words") }
                 } footer: {
-                    Text("Every part that you filmed is in the picture, up to \(FilmPlan.most), and the sound is your whole mix. A muted part is not seen. The video stays on this device until you share it.")
+                    Quiet("Every part that you filmed is in the picture, up to \(FilmPlan.most), and the sound is your whole mix. A muted part is not seen. The video stays on this device until you share it.")
                 }
                 .disabled(progress != nil)
                 .listRowBackground(Theme.raised)

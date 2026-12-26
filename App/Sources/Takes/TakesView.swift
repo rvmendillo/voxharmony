@@ -35,7 +35,7 @@ struct TakesView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
-            Section("Your takes") {
+            Section(titled: "Your takes") {
                 if library.takes.isEmpty {
                     Text("Sing something. Your takes appear here.")
                         .foregroundStyle(Theme.secondary)

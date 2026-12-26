@@ -25,12 +25,12 @@ struct KaraokeView: View {
                     .accessibilityIdentifier("add-song")
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
-                } footer: { Text("Any sound file or video on this device. Songs from a streaming service are locked and cannot be used.") }
+                } footer: { Quiet("Any sound file or video on this device. Songs from a streaming service are locked and cannot be used.") }
                 if songs.songs.isEmpty {
                     ContentUnavailableView("No songs yet", systemImage: "music.mic", description: Text("Add an instrumental, or a song whose singer you want to turn down."))
                         .listRowBackground(Color.clear)
                 } else {
-                    Section("Your songs") {
+                    Section(titled: "Your songs") {
                         ForEach(songs.songs) { song in
                             NavigationLink(value: song.id) { row(song) }
                                 .accessibilityIdentifier("song")
@@ -124,7 +124,7 @@ struct SongPage: View {
                 Picker(selection: $monitor) { ForEach(VoiceMonitor.allCases) { Text($0.rawValue).tag($0) } } label: { Label("Your voice in the headphones", systemImage: "headphones") }
                     .accessibilityIdentifier("monitor")
             } footer: {
-                Text((song.canLowerVoice ? "Turning the singer down works on songs that have the singer in the middle. It can leave a trace, and take other sounds with it."
+                Quiet((song.canLowerVoice ? "Turning the singer down works on songs that have the singer in the middle. It can leave a trace, and take other sounds with it."
                       : "This song is the same on both sides, so its singer cannot be turned down.")
                      + " You hear your own voice only with wired headphones. Leave it off when a speaker is plugged in, because it would howl. The effect stays with the take and can be changed there.")
             }
@@ -160,7 +160,7 @@ struct SongPage: View {
                 .fileImporter(isPresented: $isReadingWords, allowedContentTypes: [.text, UTType(filenameExtension: "lrc") ?? .text, .data]) { result in
                     if case .success(let url) = result { songs.readWords(url, for: id) }
                 }
-        } header: { Text("Lyrics") } footer: { Text("Lines light up when each of them has a time.") }
+        } header: { Quiet("Lyrics") } footer: { Quiet("Lines light up when each of them has a time.") }
         .listRowBackground(Theme.raised)
     }
 
@@ -188,8 +188,8 @@ struct SongPage: View {
                 Button("First note at…") { isPlacing = true }
                     .popover(isPresented: $isPlacing) { PlaceGuide(song: song, songs: songs).presentationCompactAdaptation(.sheet) }
             }
-        } header: { Text("Pitch guide and points") } footer: {
-            Text("The guide shows the notes to sing and counts points. An octave higher or lower counts as right.")
+        } header: { Quiet("Pitch guide and points") } footer: {
+            Quiet("The guide shows the notes to sing and counts points. An octave higher or lower counts as right.")
         }
         .listRowBackground(Theme.raised)
     }
