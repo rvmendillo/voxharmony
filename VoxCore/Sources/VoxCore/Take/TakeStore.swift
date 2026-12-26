@@ -36,6 +36,9 @@ public struct TakeStore: Sendable {
         return root.appendingPathComponent(take.audioPath)
     }
 
+    /// The folder of a take that was deleted, until it is empty.
+    private static let goneName = ".deleted-"
+
     // MARK: Recordings that nothing uses
 
     /// Recordings and films that the document names.
@@ -61,6 +64,7 @@ public struct TakeStore: Sendable {
     /// and gives a part that was cut off by the end of the app a track of its own. A file that nobody took out always stays.
     public func tidy() {
         let files = FileManager.default
+        for name in (try? files.contentsOfDirectory(atPath: root.path)) ?? [] where name.hasPrefix(Self.goneName) { try? files.removeItem(at: root.appendingPathComponent(name)) }
         for folder in (try? files.contentsOfDirectory(at: takesFolder, includingPropertiesForKeys: nil)) ?? [] {
             guard var take = readDocument(in: folder) else { continue }
             let gone = removed(take).subtracting(Self.files(of: take))
@@ -272,8 +276,14 @@ public struct TakeStore: Sendable {
     public func delete(_ take: Take) throws {
         let files = FileManager.default
         let audio = try audioURL(of: take)
-        if files.fileExists(atPath: audio.path) { try files.removeItem(at: audio) }
-        if files.fileExists(atPath: folder(of: take).path) { try files.removeItem(at: folder(of: take)) }
+        // A recording of version 0.3.0 lies outside the folder.
+        if isFromEarlierVersion(take), files.fileExists(atPath: audio.path) { try files.removeItem(at: audio) }
+        guard files.fileExists(atPath: folder(of: take).path) else { return }
+        // In one step out of the way. A sound that is copied into the folder right now would keep it from being emptied.
+        let gone = root.appendingPathComponent(Self.goneName + UUID().uuidString, isDirectory: true)
+        try files.moveItem(at: folder(of: take), to: gone)
+        // What does not go now goes with the next start.
+        try? files.removeItem(at: gone)
     }
 
     // MARK: Helpers

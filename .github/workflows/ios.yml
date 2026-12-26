@@ -73,7 +73,8 @@ jobs:
 
   build:
     name: Build for the simulator
-    runs-on: macos-26
+    # On Intel, so that it never waits behind the tests that wait for it.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

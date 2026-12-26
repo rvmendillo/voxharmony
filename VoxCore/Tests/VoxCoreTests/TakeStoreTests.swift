@@ -161,6 +161,30 @@ final class TakeStoreTests: XCTestCase {
         XCTAssertEqual(store.load().first?.trackList.count, 2, "once")
     }
 
+    /// A take goes also while something is written into its folder, as an import does.
+    func testATakeGoesWhileItIsWrittenTo() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try TakeStore(root: root)
+        for _ in 0..<20 {
+            let new = try store.prepare(name: "a", origin: .recorded, fileExtension: "wav"), folder = store.folder(of: new.take)
+            try Data([1]).write(to: new.audio)
+            try store.save(new.take)
+            let begun = DispatchSemaphore(value: 0), done = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                for i in 0..<400 { try? Data(count: 2_000).write(to: folder.appendingPathComponent("\(i)")); if i == 5 { begun.signal() } }
+                done.signal()
+            }
+            begun.wait()
+            XCTAssertNoThrow(try store.delete(new.take))
+            done.wait()
+            XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        }
+        store.tidy()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["Takes"])
+        XCTAssertTrue(store.load().isEmpty)
+    }
+
     func testADocumentCannotPointOutsideTheLibrary() throws {
         for path in ["../secret.wav", "/etc/passwd", "Takes/../../x.wav", "", "Takes//x.wav"] {
             let take = Take(name: "x", createdAt: Date(), origin: .imported, audioPath: path)

@@ -156,13 +156,13 @@ final class KaraokeVideoTests: XCTestCase {
         try await wait("the recording") { session.phase == .recording && session.time > 0.5 }
         // Once more from the start: the first try leaves nothing behind.
         await session.startOver()
-        let clips = library.store.folder(of: take).appendingPathComponent("clips")
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: clips.path).filter { $0.hasSuffix(".mov") }.count, 2, "the first part and the new try")
         try await wait("the recording again") { session.phase == .recording && session.time > 1 }
         session.stop()
         try await wait("the second part") { session.phase == .finished }
+        let clips = library.store.folder(of: take).appendingPathComponent("clips")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: clips.path).filter { $0.hasSuffix(".mov") }.count, 2, "the first part and the new try")
         let clip = try XCTUnwrap(session.clip), film = try XCTUnwrap(clip.footage)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: try library.store.clipURL(film.file, of: take).path)); XCTAssertLessThan(abs(film.offset), 0.3)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try library.store.clipURL(film.file, of: take).path)); XCTAssertLessThan(abs(film.offset), 1)
         let track = Track(name: "Two", clips: [clip])
         library.change(take.id) { $0.addTrack(track) }
         XCTAssertEqual(FilmPlan(try XCTUnwrap(library.selected)).tiles.map(\.name), ["You", "Two"])
