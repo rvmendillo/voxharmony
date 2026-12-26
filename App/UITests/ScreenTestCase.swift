@@ -76,16 +76,26 @@ class ScreenTestCase: XCTestCase {
         XCTFail("no share sheet, but: \(screen.suffix(6_000))")
     }
 
-    /// Taps the sound that `-file-to-import` puts into the folder of the app, in the system's file window.
-    func chooseMyIdea(_ app: XCUIApplication) {
+    /// Taps a file that `-file-to-import` puts into the folder of the app, in the system's file window.
+    func choose(_ app: XCUIApplication, _ name: String = "My idea") {
         // The window belongs to a service of the system, which starts slowly on a busy machine.
-        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'My idea'")).firstMatch
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 180), "the file window does not show the file, but: \(app.debugDescription.suffix(6_000))")
         steady(file)
         picture("import-window")
         file.tap()
         let confirm = app.navigationBars.buttons["Open"].firstMatch
         if confirm.waitForExistence(timeout: 5), confirm.isEnabled { confirm.tap() }
+    }
+
+    /// Chooses the file without a sound, and expects to be told so.
+    func chooseOnlyWords(_ app: XCUIApplication) {
+        choose(app, "Only words")
+        let news = app.alerts["Nothing imported"]
+        XCTAssertTrue(news.waitForExistence(timeout: 60), "a failed import says so")
+        picture("import-failed")
+        news.buttons["OK"].tap()
+        XCTAssertTrue(news.waitForNonExistence(timeout: 20))
     }
 
     func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }

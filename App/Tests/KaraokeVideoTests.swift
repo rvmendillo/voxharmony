@@ -43,6 +43,13 @@ final class KaraokeVideoTests: XCTestCase {
         XCTAssertNil(songs.problem)
         songs.readWords(empty, for: song.id)
         XCTAssertEqual(songs.problem, .noWords)
+        // A film that was picked by mistake.
+        try Data(count: 5_000_000).write(to: empty)
+        songs.problem = nil
+        songs.readWords(empty, for: song.id)
+        XCTAssertEqual(songs.problem, .noWords)
+        songs.readGuide(empty, for: song.id)
+        XCTAssertEqual(songs.problem, .noMIDI)
         let read = try XCTUnwrap(SongLibrary(root: library.store.root).song(song.id))
         XCTAssertEqual(read.lyrics?.lines.map(\.text), ["Hey", "You"]); XCTAssertEqual(try XCTUnwrap(read.guide?.notes.first).start, 1, accuracy: 0.01)
         songs.delete(read)

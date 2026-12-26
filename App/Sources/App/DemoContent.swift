@@ -16,7 +16,10 @@ extension TakeLibrary {
         do {
             let store = try TakeStore(root: root)
             #if DEBUG || targetEnvironment(simulator)
-            if let folder = options.importFolder { try WAVFile.write(DemoTakes.solo(), to: folder.appendingPathComponent("My idea.wav")) }
+            if let folder = options.importFolder {
+                try WAVFile.write(DemoTakes.solo(), to: folder.appendingPathComponent("My idea.wav"))
+                try Data("These are only words.".utf8).write(to: folder.appendingPathComponent("Only words.m4a"))
+            }
             if options.demo { try DemoTakes.add(to: store, hard: options.hardTakes); try DemoTakes.addSong(to: SongBook(root: root)) }
             #endif
             return TakeLibrary(store: store)

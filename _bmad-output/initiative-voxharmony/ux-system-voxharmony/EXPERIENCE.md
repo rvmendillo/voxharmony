@@ -116,7 +116,7 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 | Recording interrupted | Takes, once the recorder has closed | The sound so far is kept as a take, with "Recording stopped by a call or another app." |
 | Ten minutes recorded | Takes, once the recorder has closed | Recording stops there and the take is kept |
 | File longer than ten minutes | Takes | Nothing is added; the singer is asked for a shorter part |
-| No space for an import | Takes | "The sound could not be copied. Check the space on this device." and the reason that the system gives |
+| No space for an import | Takes, Tracks, Chords, Karaoke | "The sound could not be copied. Check the space on this device." and the reason that the system gives |
 | Sound cannot start | Studio | "Another app or a call may be using it. Try again in a moment." |
 | File cannot be opened | Takes, Tracks, Chords, Karaoke | "The file could not be opened." and the reason that the system gives |
 | File cannot be read | Takes | "That file has no sound VoxHarmony can read." |

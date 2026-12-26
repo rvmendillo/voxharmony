@@ -41,12 +41,15 @@ enum AudioImporter {
     /// A file from outside the app is copied first. The copy is removed at the end.
     static func withSound<Result: Sendable>(of original: URL, longest: Double, use: (URL, Double) throws -> Result) async throws -> Result {
         let file = try LocalCopy(of: original), url = file.url
-        defer { file.remove() }
+        var isUsed = false
+        defer { file.remove(isUsed: isUsed) }
 
         let isMovie = UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) ?? false
         if !isMovie, let length = duration(of: url), opens(url) {
             guard length <= longest else { throw Failure.tooLong }
-            return try use(url, length)
+            let result = try use(url, length)
+            isUsed = true
+            return result
         }
         let asset = AVURLAsset(url: url)
         guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
@@ -55,7 +58,9 @@ enum AudioImporter {
         guard length <= longest else { throw Failure.tooLong }
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
         defer { try? FileManager.default.removeItem(at: copy) }
-        return try use(copy, extract(track, of: asset, like: source, to: copy))
+        let result = try use(copy, extract(track, of: asset, like: source, to: copy))
+        isUsed = true
+        return result
     }
 
     /// Writes the recording, then the document. Leaves nothing behind when either fails.

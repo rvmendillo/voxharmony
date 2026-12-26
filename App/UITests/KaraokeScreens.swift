@@ -36,6 +36,20 @@ final class KaraokeScreens: ScreenTestCase {
         XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 60), "the take opens in the Studio")
     }
 
+    func testAddingASong() {
+        let app = open("-fresh", "-file-to-import")
+        XCTAssertTrue(app.buttons["karaoke"].waitForExistence(timeout: 40))
+        app.buttons["karaoke"].firstMatch.tap()
+        let add = app.buttons["add-song"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 40))
+        add.tap()
+        chooseOnlyWords(app)
+        add.tap()
+        choose(app)
+        XCTAssertTrue(app.buttons["sing"].firstMatch.waitForExistence(timeout: 90), "the new song opens")
+        picture("karaoke-song-added")
+    }
+
     /// Each line gets its time by a tap while the song plays, and keeps it.
     func testLyricsAreTapped() {
         let app = open("-demo")

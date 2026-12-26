@@ -14,7 +14,7 @@ struct LaunchOptions {
     var demoMicrophone = false
     var refuseMicrophone = false
     var refuseCamera = false
-    /// The folder of the app in the Files app, with a sound in it to import. Nil lets the system choose where the file window opens.
+    /// The folder of the app in the Files app, with a sound in it to import, and a file without one. Nil lets the system choose where the file window opens.
     var importFolder: URL?
     /// The synthetic microphone stops by itself after two seconds, as when a call comes in.
     var microphoneBreaks = false

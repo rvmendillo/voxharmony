@@ -241,6 +241,27 @@ final class TakeFlowTests: XCTestCase {
         await library.importFile(sent)
         XCTAssertEqual(library.takes.count, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: sent.path))
+        // What could not be used is all that the singer has here.
+        try Data("These are only words.".utf8).write(to: sent)
+        defer { try? FileManager.default.removeItem(at: sent) }
+        await library.importFile(sent)
+        XCTAssertEqual(library.problem, .noSound)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sent.path))
+    }
+
+    func testACopyThatACutOffImportLeftIsCleared() throws {
+        let handed = folder.appendingPathComponent("My idea.wav")
+        try WAVFile.write(tone, to: handed)
+        let copy = LocalCopy.adopt(handed)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+        LocalCopy.removeAll()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+    }
+
+    func testAFullDeviceIsExplained() {
+        let message = Problem.notImported(CocoaError(.fileWriteOutOfSpace)).message
+        XCTAssertTrue(message.hasPrefix(Problem.notCopied.message), message)
+        XCTAssertGreaterThan(message.count, Problem.notCopied.message.count + 1, "with the reason of the system")
     }
 
     /// The system may close the window before it hands over the file. Then the choice must not be lost.

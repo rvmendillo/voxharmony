@@ -40,7 +40,10 @@ final class TakeScreens: ScreenTestCase {
         let button = app.buttons["import"]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
         button.tap()
-        chooseMyIdea(app)
+        chooseOnlyWords(app)
+        XCTAssertFalse(app.buttons["play"].exists)
+        button.tap()
+        choose(app)
         XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 90), "the new take opens in the Studio")
         XCTAssertTrue(app.staticTexts["My idea"].firstMatch.exists || app.navigationBars["My idea"].exists)
         picture("imported")

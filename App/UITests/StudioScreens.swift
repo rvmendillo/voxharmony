@@ -265,7 +265,7 @@ final class StudioScreens: ScreenTestCase {
     }
 
     /// The file window lies over the sheet for the chords, which must still be there afterwards.
-    func testPickingASongForTheChords() {
+    func testPickingSoundsInTheStudio() {
         let app = open("-demo", "-file-to-import")
         openDemo(app)
         let chip = app.buttons["chords"]
@@ -275,9 +275,27 @@ final class StudioScreens: ScreenTestCase {
         app.buttons["Song"].firstMatch.tap()
         XCTAssertTrue(app.buttons["pick-song"].waitForExistence(timeout: 40))
         app.buttons["pick-song"].tap()
-        chooseMyIdea(app)
+        chooseOnlyWords(app)
+        app.buttons["pick-song"].tap()
+        choose(app)
         XCTAssertTrue(app.switches["Play the song too"].firstMatch.waitForExistence(timeout: 120), "the song is read, and the sheet is still open")
         picture("chords-song-picked")
+        app.buttons["Done"].firstMatch.tap()
+
+        // The Studio tells about failures itself again, and a sound becomes a track.
+        app.buttons["Tracks"].firstMatch.tap()
+        let add = app.buttons["add-track"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 40))
+        add.tap()
+        app.buttons["Import a sound"].firstMatch.tap()
+        chooseOnlyWords(app)
+        add.tap()
+        app.buttons["Import a sound"].firstMatch.tap()
+        choose(app)
+        let track = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'My idea'")).firstMatch
+        XCTAssertTrue(track.waitForExistence(timeout: 60))
+        XCTAssertTrue(add.isHittable, "the file window is gone")
+        picture("tracks-imported")
     }
 
     /// E04: chords above the notes. One of them is replaced, another progression is chosen, and both choices stay.
