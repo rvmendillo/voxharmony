@@ -79,9 +79,7 @@ struct TakesView: View {
         } message: {
             Text("Allow it in Settings to record. You can still import a file.")
         }
-        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.audio, .movie]) { result in
-            if case .success(let url) = result { Task { await library.importFile(url) } }
-        }
+        .filePicker(isPresented: $isChoosingFile, types: [.audio, .movie]) { url in Task { await library.importFile(url) } }
         .alert("Rename take", isPresented: isPresented($renaming), presenting: renaming) { take in
             TextField("Name", text: $newName)
             Button("Save") { library.rename(take, to: newName) }
@@ -120,6 +118,7 @@ struct TakesView: View {
             // One word each, which must not be broken in the narrow column of an iPad.
             .lineLimit(1)
             .minimumScaleFactor(0.6)
+            .dynamicTypeSize(...(UIDevice.current.userInterfaceIdiom == .pad ? .accessibility3 : .accessibility5))
             Button { isChoosingFile = true } label: {
                 if library.isImporting {
                     HStack { ProgressView(); Text("Importing") }

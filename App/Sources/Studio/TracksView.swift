@@ -54,18 +54,14 @@ struct TracksView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        // Two importers on one view would hide each other.
+        // Two file windows on one view would hide each other.
         .background {
-            Color.clear.fileImporter(isPresented: $isChoosingMIDI, allowedContentTypes: [.midi]) { result in
-                if case .success(let url) = result { library.addMIDI(from: url, to: take.id) }
-            }
+            Color.clear.filePicker(isPresented: $isChoosingMIDI, types: [.midi]) { library.addMIDI(from: $0, to: take.id) }
         }
         .sheet(item: $roll) { opened in
             if let now = take.trackList.first(where: { $0.id == opened.id }) { InstrumentRoll(track: now, take: take, model: model) }
         }
-        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.audio, .movie]) { result in
-            if case .success(let url) = result { Task { await library.addTrack(from: url, to: take.id, at: player.position) } }
-        }
+        .filePicker(isPresented: $isChoosingFile, types: [.audio, .movie]) { url in Task { await library.addTrack(from: url, to: take.id, at: player.position) } }
         .alert("Rename track", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { track in
             TextField("Name", text: $newName)
             Button("Save") {

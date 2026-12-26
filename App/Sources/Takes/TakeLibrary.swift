@@ -11,6 +11,14 @@ struct Problem: Equatable {
     static let tooLong = Problem(title: "Nothing imported", message: "VoxHarmony works with takes of up to 10 minutes. Import a shorter part.")
     static let songTooLong = Problem(title: "Song not read", message: "A song can be up to 10 minutes long.")
     static let notCopied = Problem(title: "Nothing imported", message: "The sound could not be copied. Check the space on this device.")
+    /// Why an import failed, with the reason that the system gives.
+    static func notImported(_ error: Error) -> Problem {
+        if case AudioImporter.Failure.notOpened(let reason) = error {
+            return Problem(title: "Nothing imported", message: "The file could not be opened. \(reason)")
+        }
+        if (error as? CocoaError)?.code == .fileWriteOutOfSpace { return notCopied }
+        return Problem(title: "Nothing imported", message: "The sound could not be copied. \(error.localizedDescription)")
+    }
     static let notSaved = Problem(title: "Not saved", message: "The change could not be saved. Check the space on this device.")
     static let notDeleted = Problem(title: "Not deleted", message: "The take could not be deleted. Try again.")
     static let notExported = Problem(title: "Not exported", message: "The file could not be written. Try again.")
@@ -88,7 +96,7 @@ final class TakeLibrary {
         } catch AudioImporter.Failure.noSound {
             problem = .noSound
         } catch {
-            problem = .notCopied
+            problem = .notImported(error)
         }
     }
 
@@ -198,16 +206,16 @@ final class TakeLibrary {
         } catch AudioImporter.Failure.noSound {
             problem = .noSound
         } catch {
-            if isStillThere(take) { problem = .notCopied }
+            if isStillThere(take) { problem = .notImported(error) }
         }
     }
 
     /// Adds an instrument track for each part of a MIDI file (E10-REQ-11).
     func addMIDI(from url: URL, to id: Take.ID) {
         guard let take = takes.first(where: { $0.id == id }) else { return }
-        let isScoped = url.startAccessingSecurityScopedResource()
-        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url), let file = try? MIDIFile(data), !file.parts.isEmpty else { problem = .noMIDI; return }
+        let read: Data?
+        do { read = try LocalCopy.data(of: url, most: 5_000_000) } catch { problem = .notImported(error); return }
+        guard let data = read, let file = try? MIDIFile(data), !file.parts.isEmpty else { problem = .noMIDI; return }
         let room = Track.most - take.trackList.count
         change(id) { take in
             for part in file.parts.prefix(max(0, room)) {
@@ -305,7 +313,7 @@ final class TakeLibrary {
         } catch AudioImporter.Failure.noSound {
             problem = .noSound
         } catch {
-            if isStillThere(take) { problem = .notCopied }
+            if isStillThere(take) { problem = .notImported(error) }
         }
         return nil
     }

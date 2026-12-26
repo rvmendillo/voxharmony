@@ -4,7 +4,11 @@ import VoxCore
 
 /// Brings a file's sound into the take library, and reads recordings back.
 enum AudioImporter {
-    enum Failure: Error { case noSound, tooLong }
+    enum Failure: Error, Equatable {
+        case noSound, tooLong
+        /// With the reason that the system gives.
+        case notOpened(String)
+    }
 
     /// Copies the sound of an audio or video file into a new take. The original is left alone.
     static func importFile(_ url: URL, into store: TakeStore, longest: Double = TakeLibrary.longestTake) async throws -> Take {
@@ -33,9 +37,11 @@ enum AudioImporter {
     }
 
     /// Gives `use` a file with the sound and its length: an audio file as it is, or the sound track of a video.
-    static func withSound<Result: Sendable>(of url: URL, longest: Double, use: (URL, Double) throws -> Result) async throws -> Result {
-        let isScoped = url.startAccessingSecurityScopedResource()
-        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+    ///
+    /// A file from outside the app is copied first. The copy is removed at the end.
+    static func withSound<Result: Sendable>(of original: URL, longest: Double, use: (URL, Double) throws -> Result) async throws -> Result {
+        let file = try LocalCopy(of: original), url = file.url
+        defer { file.remove() }
 
         let isMovie = UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) ?? false
         if !isMovie, let length = duration(of: url), opens(url) {

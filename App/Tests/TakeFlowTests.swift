@@ -220,6 +220,45 @@ final class TakeFlowTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.root.appendingPathComponent("Takes").path), [])
     }
 
+    func testAChosenFileIsReadFromACopyThatIsRemovedAfterwards() async throws {
+        let library = TakeLibrary(store: store)
+        for (name, isSound) in [("My idea.wav", true), ("notes.m4a", false)] {
+            let handed = folder.appendingPathComponent(name)
+            if isSound { try WAVFile.write(tone, to: handed) } else { try Data("These are only words.".utf8).write(to: handed) }
+            let copy = LocalCopy.adopt(handed)
+            XCTAssertEqual(copy.lastPathComponent, name, "the take is named after the file")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: handed.path), "the system's copy is moved, not doubled")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+            await library.importFile(copy)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: copy.deletingLastPathComponent().path), name)
+        }
+        XCTAssertEqual(library.takes.map(\.name), ["My idea"])
+        XCTAssertEqual(library.problem, .noSound)
+    }
+
+    /// The app's bundle lies outside the folders that belong to it, as the files of another app do.
+    func testAFileOutsideTheAppIsCopiedAndLeftAlone() throws {
+        let system = try XCTUnwrap(Bundle.main.url(forResource: "Info", withExtension: "plist"))
+        let file = try LocalCopy(of: system)
+        XCTAssertNotEqual(file.url, system)
+        XCTAssertEqual(try Data(contentsOf: file.url), try Data(contentsOf: system))
+        file.remove()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: system.path))
+    }
+
+    func testAFileThatCannotBeOpenedIsExplained() async throws {
+        let library = TakeLibrary(store: store)
+        for gone in [folder.appendingPathComponent("gone.wav"), URL(fileURLWithPath: "/nowhere/gone.wav")] {
+            library.problem = nil
+            await library.importFile(gone)
+            let message = try XCTUnwrap(library.problem?.message)
+            XCTAssertTrue(message.hasPrefix("The file could not be opened. "), message)
+            XCTAssertGreaterThan(message.count, "The file could not be opened. ".count, "the reason of the system is there")
+        }
+        XCTAssertTrue(library.takes.isEmpty)
+    }
+
     func testATooLongFileIsRefused() async throws {
         let wav = folder.appendingPathComponent("long.wav")
         try WAVFile.write(tone, to: wav)

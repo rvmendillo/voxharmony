@@ -53,8 +53,7 @@ struct KaraokeView: View {
                 }
             }
         }
-        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.audio, .movie]) { result in
-            guard case .success(let url) = result else { return }
+        .filePicker(isPresented: $isChoosing, types: [.audio, .movie]) { url in
             Task { if let song = await songs.add(url) { path = [song.id] } }
         }
         .confirmationDialog("Delete this song?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { song in
@@ -157,9 +156,7 @@ struct SongPage: View {
             }
             .accessibilityIdentifier("lyrics")
             Button { isReadingWords = true } label: { Label("Import an .lrc or text file", systemImage: "square.and.arrow.down") }
-                .fileImporter(isPresented: $isReadingWords, allowedContentTypes: [.text, UTType(filenameExtension: "lrc") ?? .text, .data]) { result in
-                    if case .success(let url) = result { songs.readWords(url, for: id) }
-                }
+                .filePicker(isPresented: $isReadingWords, types: [.text, UTType(filenameExtension: "lrc") ?? .text, .data]) { songs.readWords($0, for: id) }
         } header: { Quiet("Lyrics") } footer: { Quiet("Lines light up when each of them has a time.") }
         .listRowBackground(Theme.raised)
     }
@@ -177,9 +174,7 @@ struct SongPage: View {
             } label: { Label(isListening ? "Listening to the take" : song.guide.map { "Guide, \($0.notes.count) notes" } ?? "Add the melody", systemImage: "chart.xyaxis.line") }
                 .disabled(isListening)
                 .accessibilityIdentifier("guide")
-                .fileImporter(isPresented: $isReadingGuide, allowedContentTypes: [.midi]) { result in
-                    if case .success(let url) = result { songs.readGuide(url, for: id) }
-                }
+                .filePicker(isPresented: $isReadingGuide, types: [.midi]) { songs.readGuide($0, for: id) }
             if song.guide != nil {
                 Stepper(value: Binding { song.guideNudge } set: { v in songs.change(id) { $0.guideNudge = (v * 20).rounded() / 20 } }, in: -max(60, song.duration)...max(60, song.duration), step: 0.05) {
                     Text("Starts \(song.guideNudge.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always()))) s later")

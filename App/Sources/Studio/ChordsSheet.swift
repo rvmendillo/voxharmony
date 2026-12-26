@@ -52,10 +52,7 @@ struct ChordsSheet: View {
             .toolbar { Button("Done") { dismiss() } }
         }
         .presentationDetents([.medium, .large])
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.audio, .movie]) { result in
-            guard case .success(let url) = result else { return }
-            Task { await model.pickSong(url, in: library) }
-        }
+        .filePicker(isPresented: $isPicking, types: [.audio, .movie]) { url in Task { await model.pickSong(url, in: library) } }
         .onDisappear { Task { await model.playSong(false, in: library) } }
     }
 

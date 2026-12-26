@@ -14,6 +14,10 @@ WHEN the singer picks an audio or video file, the app SHALL copy its sound into 
 - **GIVEN** WAV, M4A and MP4 files with a known tone
 - **THEN** a take with the same length and pitch
 
+#### Scenario: Local copy
+- **GIVEN** a file that another app or iCloud holds
+- **THEN** the app reads a copy of its own, removes that copy afterwards, and leaves the original alone
+
 ### Requirement: Play
 WHEN the singer taps Play, the app SHALL play the open take from the playhead. (E01-REQ-03)
 
@@ -62,6 +66,10 @@ IF a picked file holds no readable sound, THEN the app SHALL say so without addi
 #### Scenario: Unreadable file
 - **GIVEN** a text file named `.m4a`
 - **THEN** the message from EXPERIENCE.md; no new take
+
+#### Scenario: File that cannot be opened
+- **GIVEN** a file that is missing or that the system refuses
+- **THEN** a message with the reason of the system; no new take
 
 ### Requirement: Interrupted recording
 IF a call or another app interrupts a recording, THEN the app SHALL keep the recorded sound as a take. (E01-REQ-10)

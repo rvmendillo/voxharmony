@@ -118,6 +118,7 @@ Notes use ♭ and ♯. Solfège is do, re, mi, fa, sol, la, ti, with di, ri, fi,
 | File longer than ten minutes | Takes | Nothing is added; the singer is asked for a shorter part |
 | No space for an import | Takes | "The sound could not be copied. Check the space on this device." |
 | Sound cannot start | Studio | "Another app or a call may be using it. Try again in a moment." |
+| File cannot be opened or copied | Takes, Tracks, Chords, Karaoke | "The file could not be opened." and the reason that the system gives |
 | File cannot be read | Takes | "That file has no sound VoxHarmony can read." |
 | Music on the speaker | Recording over the music | "Use headphones, or the music will be in your recording." Recording is still possible |
 | Storage full | Export | "Not enough space on this device." No partial file is left |

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.2
+
+- Importing works with a copy of the file that iOS makes for the app. Before, a chosen file could be lost without a word, above all in an app that you sign yourself. This holds for takes, tracks, MIDI files, songs and lyrics.
+- When a file cannot be opened or copied, a message says so, with the reason that iOS gives.
+- The word "Karaoke" fits on its button on an iPad with the largest text.
+
 ## 0.15.1
 
 - Track names, drum names and the row of bars are no longer cut at the largest text.

@@ -35,7 +35,7 @@ final class SongLibrary {
             return song
         } catch AudioImporter.Failure.tooLong { problem = .songTooLong
         } catch AudioImporter.Failure.noSound { problem = .noSound
-        } catch { problem = .notCopied }
+        } catch { problem = .notImported(error) }
         return nil
     }
 
@@ -52,24 +52,24 @@ final class SongLibrary {
 
     /// Reads the words from a text file or an LRC file.
     func readWords(_ url: URL, for id: KaraokeSong.ID) {
-        guard let data = data(url), let words = Lyrics(file: data) else { problem = .noWords; return }
+        guard let read = contents(of: url) else { return }
+        guard let words = read.flatMap({ Lyrics(file: $0) }) else { problem = .noWords; return }
         change(id) { $0.lyrics = words }
     }
 
     func readGuide(_ url: URL, for id: KaraokeSong.ID) {
-        guard let data = data(url), let file = try? MIDIFile(data), let guide = PitchGuide(file) else { problem = .noMIDI; return }
+        guard let read = contents(of: url) else { return }
+        guard let data = read, let file = try? MIDIFile(data), let guide = PitchGuide(file) else { problem = .noMIDI; return }
         setGuide(guide, for: id)
     }
 
     /// Points that were won with another guide say nothing about this one.
     func setGuide(_ guide: PitchGuide?, for id: KaraokeSong.ID) { change(id) { $0.guide = guide; $0.guideNudge = 0; $0.best = nil } }
 
-    private func data(_ url: URL) -> Data? {
-        let isScoped = url.startAccessingSecurityScopedResource()
-        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-        // A text or a MIDI file is small. Anything larger was picked by mistake.
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 5_000_000 else { return nil }
-        return try? Data(contentsOf: url)
+    /// Nil when the file cannot be opened, which the singer has been told then. Nothing inside when it is too large: a text or
+    /// a MIDI file is small, and anything larger was picked by mistake.
+    private func contents(of url: URL) -> Data?? {
+        do { return .some(try LocalCopy.data(of: url, most: 5_000_000)) } catch { problem = .notImported(error); return nil }
     }
 
     /// The song as it is heard, with the voice down when the singer wants that. Nil when it cannot be read.

@@ -14,6 +14,8 @@ struct LaunchOptions {
     var demoMicrophone = false
     var refuseMicrophone = false
     var refuseCamera = false
+    /// The folder of the app in the Files app, with a sound in it to import. Nil lets the system choose where the file window opens.
+    var importFolder: URL?
     /// The synthetic microphone stops by itself after two seconds, as when a call comes in.
     var microphoneBreaks = false
 
@@ -27,6 +29,7 @@ struct LaunchOptions {
         options.keepLibrary = arguments.contains("-keep")
         options.demoMicrophone = arguments.contains("-demo-microphone")
         options.microphoneBreaks = arguments.contains("-microphone-breaks")
+        if arguments.contains("-file-to-import") { options.importFolder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first }
         options.refuseCamera = arguments.contains("-refuse-camera")
         options.refuseMicrophone = arguments.contains("-refuse-microphone")
         #endif

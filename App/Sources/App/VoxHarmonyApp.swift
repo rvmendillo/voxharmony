@@ -6,6 +6,8 @@ struct VoxHarmonyApp: App {
     @State private var library = TakeLibrary.start(LaunchOptions.current)
     @Environment(\.scenePhase) private var phase
 
+    init() { LocalCopy.removeAll() }
+
     var body: some Scene {
         WindowGroup {
             RootView()

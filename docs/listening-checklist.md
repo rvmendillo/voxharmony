@@ -8,6 +8,7 @@ Some things only a person with a phone can check. Go through the list with each 
 - [ ] Record with wired headphones, then with Bluetooth headphones. Both takes sound equally clear.
 - [ ] Let someone call you while you record. The part before the call is in the list afterwards.
 - [ ] Lock the phone while recording and unlock it again. Nothing is missing.
+- [ ] Import a file from **On My iPhone** and one that is only in iCloud Drive. Both open as takes (0.15.2). If a message appears, write down its words.
 - [ ] Share a voice memo to VoxHarmony. It appears in the list.
 - [ ] Recordings from version 0.3.0 are in the list and play.
 - [ ] Pull out the headphones while a take plays. The sound stops.
