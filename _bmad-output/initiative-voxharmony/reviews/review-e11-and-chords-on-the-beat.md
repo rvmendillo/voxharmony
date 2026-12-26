@@ -1,6 +1,6 @@
 # Review of E11 and the chords on the beat (2026-12-25)
 
-The adversarial lens of `bmad-review`, by an independent reviewer, on `ca21e57..77d0ec5`: karaoke, film, video and E04-REQ-13. It also read the fixes of 0.12.1 (`bec40ea..ca21e57`), which only their own author had reviewed until then. The other four lenses have not read E11 yet.
+The adversarial lens of `bmad-review`, by an independent reviewer, on `ca21e57..77d0ec5`: karaoke, film, video and E04-REQ-13. It also read the fixes of 0.12.1 (`bec40ea..ca21e57`), which only their own author had reviewed until then. Edge cases, intent and verification gaps followed on 2026-12-26, see below. The blind hunter has not read it.
 
 Every finding was checked in the source. All were real, and one could not be decided.
 
@@ -33,3 +33,24 @@ Every finding was checked in the source. All were real, and one could not be dec
 | ? | Cancelling a film that never got a picture might crash | undecided | no longer done | - |
 
 A line without a test needs a real camera, real headphones or a full device. The first three of these are on the listening checklist.
+
+## Edge cases, intent and verification gaps (2026-12-26)
+
+Two independent reviewers on `ca21e57..8e24ddb`. Checked in the source: all real.
+
+| Finding | Severity | Fix | Proof |
+|---|---|---|---|
+| The tempo sheet started from the beat of the singing while a song was in use, so a change of the bars read the chords on a wrong tempo | high | `Take.heardBeats` | `testBarsAreSetOnTheBeatOfTheSong` |
+| A tempo that was set gave even beats, which leave the players after a while. Measured on 180 guitar pieces with a tempo that is 1 % wrong: 25 % of the beats hit and 80.9 % of the time the right chord; kept on the strokes 94 % and 85.2 % | high | `SoundBeats.follow` | `testATempoThatWasSetIsKeptOnThePlayers` |
+| One remark in a MIDI file beat a part named "Vocal"; words on a track of their own were lost; a file without a first tempo was read too fast or too slow | medium | a quarter of the notes needs words, and more | `testAGuideComesFromMIDIAndFromATake` |
+| One line with a time deleted all lines without one | medium | they stay and wait for a time | `testTimesAreTapped` |
+| One line back took the wrong time; a late tap left lines out of order | medium | the taps are remembered; later lines wait for a new time | the same |
+| A guide longer than its song never allowed a best | medium | the end of the song counts | `testPointsFollowThePitch` |
+| A film that cannot be read gave a dark place without a word | medium | an error | - |
+| The words did not move with their song | medium | `Take.lyricsInUse` | `testTheWordsMoveWithTheirSong` |
+| A karaoke take did not hold its points | medium | `Take.points`, shown in the list | `testSingingGivesATakeWithTheSongUnderIt` |
+| Videos began with the three seconds of getting ready | medium | a switch, on at first | `testAVideoHoldsEveryPartInItsPlace` |
+| The guide listed only takes that had been opened | medium | every take, heard when it is chosen | - |
+| The end of a song was cut by the delay of wireless headphones; a stop before the song left an empty clip; `mm:ss:xx` was read as hours; notes played almost together gave the lower one; chords between slow beats; the first picture of a film could be miscounted; the step for the guide jumped | low | each at its place | `KaraokeTests`, `SoundChordTests` |
+
+The fifteen gaps in the tests are closed by the tests above and by `testAPartThatIsFilmedIsInTheVideo`, `testAMicrophoneThatBeganLaterIsKnown`, `testTheCorrectionMovesTheSong`, `testEveryHeadphoneEffectExists`, `testLyricsAreTapped` and the renewed song in `ChordsTests`.

@@ -6,7 +6,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public enum Origin: String, Codable, Sendable { case recorded, imported }
 
     /// Raised whenever a field is added. An older build then knows that it cannot read everything, and `TakeStore` keeps a copy.
-    public static let currentVersion = 6
+    public static let currentVersion = 7
 
     public var version: Int
     public let id: UUID
@@ -50,8 +50,22 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     public var harmonyEffect: EffectChoice?
     /// What was filmed while the first recording was sung.
     public var footage: Footage?
-    /// The words of the song, on the timeline of the take.
+    /// The words of the song, on the timeline of the take as it was sung.
     public var lyrics: Lyrics?
+    /// The clip of the song that the words belong to, and where on the timeline that song began then.
+    public var lyricsSong: LyricsSong?
+    public struct LyricsSong: Codable, Hashable, Sendable {
+        public var clip: UUID, begin: Double
+        public init(_ clip: Clip) { self.clip = clip.id; begin = clip.start - clip.from }
+    }
+    /// What a karaoke take was given, 0 to 100.
+    public var points: Int?
+
+    /// The words where the song is now: they move with it.
+    public var lyricsInUse: Lyrics? {
+        guard let lyrics, let lyricsSong, let clip = clip(lyricsSong.clip) else { return lyrics }
+        return lyrics.moved(by: clip.start - clip.from - lyricsSong.begin)
+    }
 
     public init(id: UUID = UUID(), name: String, createdAt: Date, origin: Origin, duration: Double? = nil, audioPath: String) {
         version = Take.currentVersion
@@ -76,7 +90,7 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
         audioPath = try c.decode(String.self, forKey: .audioPath)
         chosenKey = choice(.chosenKey); chosenBeat = choice(.chosenBeat); chordChoice = choice(.chordChoice); styleID = choice(.styleID)
         leadStrip = choice(.leadStrip); voiceStrips = choice(.voiceStrips); looseness = choice(.looseness); seed = choice(.seed)
-        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect); footage = choice(.footage); lyrics = choice(.lyrics)
+        tune = choice(.tune); ownTune = choice(.ownTune); adLibSeed = choice(.adLibSeed); beatbox = choice(.beatbox); leadTrack = choice(.leadTrack); loop = choice(.loop); harmonyEdits = choice(.harmonyEdits); leadEffect = choice(.leadEffect); harmonyEffect = choice(.harmonyEffect); footage = choice(.footage); lyrics = choice(.lyrics); lyricsSong = choice(.lyricsSong); points = choice(.points)
         // Before version 5, moved harmony notes did not say which lead they belong to: the one of that time.
         if version < 5, let leadTrack, let old = harmonyEdits { harmonyEdits = Dictionary(uniqueKeysWithValues: old.map { ($0.key.hasPrefix(leadTrack.uuidString) ? $0.key : leadTrack.uuidString + "/" + $0.key, $0.value) }) }
         // One track that cannot be read must not take the others with it.
@@ -164,10 +178,20 @@ public struct Take: Codable, Equatable, Identifiable, Sendable {
     /// The beats in use, or nil when the singing is free. Players keep the beat better than a singer, so those of a song that
     /// surely belongs to the take count more than what was heard in the singing.
     public func beats(_ analysis: Analysis?, song: SongReading? = nil) -> BeatGrid? {
+        let heard = heardBeats(analysis, song: song)
+        guard let chosenBeat else { return heard?.ifSure }
+        let place = surePlace(song), offset = place.map { $0.offset + (chordChoice?.nudge ?? 0) } ?? 0
+        let strokes = (place == nil ? analysis?.chordEvidence : song?.evidence)?.strokes.map { (time: $0.time - offset, weight: $0.weight) } ?? []
+        return chosenBeat.grid(heard: heard, duration: analysis.map(leadLength) ?? duration ?? 0, strokes: strokes)
+    }
+
+    private func surePlace(_ song: SongReading?) -> SongAligner.Place? { song.flatMap { $0.place.confidence >= SongAligner.Place.sure ? $0.place : nil } }
+
+    /// What the app heard, sure or not, and what every change of the singer starts from: the beats of the song in use, or else
+    /// those of the take.
+    public func heardBeats(_ analysis: Analysis?, song: SongReading? = nil) -> BeatGrid? {
         let length = analysis.map(leadLength) ?? duration ?? 0
-        if let chosenBeat { return chosenBeat.grid(heard: analysis?.beats, duration: length) }
-        if let song, song.place.confidence >= SongAligner.Place.sure, let beats = song.beats(nudge: chordChoice?.nudge ?? 0, duration: length) { return beats }
-        guard let heard = analysis?.beats, heard.confidence >= BeatGrid.sure else { return nil }
-        return heard
+        if surePlace(song) != nil, let beats = song?.beats(nudge: chordChoice?.nudge ?? 0, duration: length) { return beats }
+        return analysis?.beats
     }
 }

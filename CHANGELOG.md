@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.15.0
+
+Your tempo, and what the reviews still found.
+
+- A tempo that you set is kept on the players of a recording or a song. Before, a tempo that was one in a hundred off lost the beat after a minute, and with it the chords.
+- With a song for the chords, the tempo sheet works on the beat of the song and not on that of your singing.
+- A cappella groups sing sevenths: the bass has the root, and the others share third, fifth and seventh.
+- The three progressions stand in the order of their percentages.
+- Videos can leave out the silence at the start, and a film that cannot be read is reported.
+- Lyrics move with their song. Lines with and without times can stand side by side, and **One line back** takes back the last tap.
+- Karaoke: points stand beside the take, any take can be the guide, and the end of a song is recorded with wireless headphones too.
+- Recording over the music: **Start over** counts in again. A part that was cut off by the end of the app is found again.
+- A clip that is cut inside a long fade sounds as before. Recordings that you took out of a song leave the device with the next start.
+- A song of instruments alone can be exported as MIDI and DAWproject.
+
 ## 0.14.1
 
 - A video no longer begins with a dark picture.

@@ -28,6 +28,18 @@ final class FilmTests: XCTestCase {
         for (a, b) in zip(pieces, pieces.dropFirst()) { XCTAssertGreaterThanOrEqual(b.start, a.start + a.length - 1e-9, "never two at once") }
     }
 
+    /// The words belong to the song: when it is moved under the voice, they go along, in the video too.
+    func testTheWordsMoveWithTheirSong() throws {
+        let clip = Clip(file: "s", start: 3, length: 20)
+        var song = take([Track(name: "Song", clips: [clip])])
+        song.lyrics = Lyrics("[00:05]Hey"); song.lyricsSong = .init(clip)
+        XCTAssertEqual(song.lyricsInUse?.lines[0].start, 5)
+        song.moveClip(clip.id, to: 3.2); XCTAssertEqual(try XCTUnwrap(song.lyricsInUse?.lines[0].start), 5.2, accuracy: 1e-9)
+        song.trimStart(clip.id, to: 4); XCTAssertEqual(try XCTUnwrap(song.lyricsInUse?.lines[0].start), 5.2, accuracy: 1e-9, "a trim moves nothing")
+        song.splitClip(clip.id, at: 10); XCTAssertEqual(try XCTUnwrap(song.lyricsInUse?.lines[0].start), 5.2, accuracy: 1e-9)
+        song.removeTrack(song.trackList[0].id); XCTAssertEqual(song.lyricsInUse?.lines[0].start, 5)
+    }
+
     func testAFilmThatBeganLater() throws {
         let footage = Footage(file: "f", filmedFrom: 100.4, recordedFrom: 100.02, inputDelay: 0.02)
         XCTAssertEqual(footage.offset, -0.4, accuracy: 1e-9)

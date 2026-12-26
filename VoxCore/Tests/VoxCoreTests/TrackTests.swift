@@ -45,6 +45,27 @@ final class TrackTests: XCTestCase {
         t.fadeClip(copy, in: 0, out: 99); XCTAssertEqual(t.clip(copy)!.fadeIn, Clip.shortestFade); XCTAssertEqual(t.clip(copy)!.fadeOut, 2)
     }
 
+    /// E09-REQ-06: also a cut through a long fade cannot be heard, wherever it is, and also a second one.
+    func testASplitInsideAFadeCannotBeHeard() throws {
+        let clip = Clip(file: "a", start: 0.2, length: 1.6, fadeIn: 0.8, fadeOut: 0.6)
+        for cuts in [[0.5], [1.5], [0.9], [0.4, 0.7], [0.5, 1.6], [1.1, 1.4, 0.35]] {
+            var t = song(clip)
+            for cut in cuts { XCTAssertNotNil(t.splitClip(try XCTUnwrap(t.trackList[0].clips.first { $0.start < cut && cut < $0.end }).id, at: cut)) }
+            XCTAssertEqual(t.trackList[0].clips.count, cuts.count + 1)
+            for time in stride(from: 0.0, to: 2, by: 0.0007) {
+                let sum = t.trackList[0].clips.reduce(0) { $0 + $1.gain(at: time) }
+                // The first five milliseconds of a fade are too quiet to matter.
+                XCTAssertEqual(sum, clip.gain(at: time), accuracy: 0.01, "\(cuts) at \(time)")
+            }
+            // Who then moves a fade by hand sets a new one.
+            let id = t.trackList[0].clips[0].id
+            t.fadeClip(id, in: 0.1); XCTAssertNil(t.clip(id)?.whole); XCTAssertEqual(t.clip(id)?.fadeIn, 0.1)
+        }
+        var t = song(clip)
+        let second = try XCTUnwrap(t.splitClip(clip.id, at: 0.5)), before = try XCTUnwrap(t.clip(second)).gain(at: 0.8)
+        t.trimStart(second, to: 0.7); XCTAssertEqual(try XCTUnwrap(t.clip(second)).gain(at: 0.8), before, accuracy: 1e-9, "a trim leaves the fade where it was")
+    }
+
     /// A file that is missing or not read yet has no length, and a clip must not become empty for that.
     func testATrimWithoutARecordingChangesNothing() {
         let clip = Clip(file: "a", start: 1, from: 0.5, length: 2)
@@ -190,6 +211,34 @@ final class TrackTests: XCTestCase {
             let first = LoopRange(bars: count, at: 0.7, beats: late), other = LoopRange(bars: 2, at: first.start, beats: late)
             XCTAssertEqual(first.barCount(late), count); XCTAssertEqual(other.start, first.start, accuracy: 1e-9, "another length begins at the same place")
         }
+    }
+
+    /// E09-REQ-11: a room rings on over the seam of a loop.
+    func testARoomRingsOverTheSeam() {
+        // Sound only in the last part of the loop. In its silent first part the room is heard from the second round on.
+        var x = [Float](repeating: 0, count: 40_000)
+        for i in 16_000..<20_000 { x[i] = 0.4 * Float(sin(2 * Double.pi * 330 * Double(i) / rate)) }
+        let mixer = Mixer(lead: sound(x)), controls = MixControls([Strip(level: 1)], effects: [EffectChoice(id: "great-hall", amount: 1), nil]).looping(LoopRange(start: 0, end: 20_000 / rate), sampleRate: rate)
+        var wish = PlaybackWish(), head = PlaybackHead(), heard: [Float] = []
+        wish.sound = mixer; wish.controls = controls; wish.isPlaying = true
+        var l = [Float](repeating: 0, count: 500), r = l
+        for _ in 0..<80 {
+            l.withUnsafeMutableBufferPointer { l in r.withUnsafeMutableBufferPointer { r in head.render(wish, count: 500, left: l.baseAddress!, right: r.baseAddress!) } }
+            heard += l
+        }
+        func level(_ from: Int) -> Float { AudioSamples(sampleRate: rate, channels: [Array(heard[from..<from + 4_000])]).rms }
+        XCTAssertLessThan(level(4_000), 1e-4); XCTAssertGreaterThan(level(24_000), 0.003)
+    }
+
+    /// E09-REQ-02: both sides of a stereo sound stay on their sides, also beside a clip with one channel.
+    func testStereoSoundsKeepTheirSides() {
+        let stereo = AudioSamples(sampleRate: rate, channels: [sine(200, level: 0.4, count: 22_050), [Float](repeating: 0, count: 22_050)]), mono = AudioSamples(sampleRate: rate, channels: [sine(300, level: 0.4, count: 22_050)])
+        let track = Track(name: "a", clips: [Clip(file: "s", start: 0, length: 0.5), Clip(file: "m", start: 1, length: 0.5)])
+        let made = TrackSound.make(track, recordings: ["s": stereo, "m": mono], sampleRate: rate), mix = Mixer(lead: sound([Float](repeating: 0, count: 100)), tracks: [made])
+        let stem = mix.trackStem(0, MixControls([.lead], tracks: [Track(name: "a", strip: Strip(level: 1))]))
+        func level(_ channel: Int, _ from: Int) -> Float { AudioSamples(sampleRate: rate, channels: [Array(stem.channels[channel][from..<from + 8_000])]).rms }
+        XCTAssertGreaterThan(level(0, 4_000), 0.2); XCTAssertLessThan(level(1, 4_000), 1e-4)
+        XCTAssertGreaterThan(level(0, 48_000), 0.2); XCTAssertEqual(level(0, 48_000), level(1, 48_000), accuracy: 1e-4)
     }
 
     /// E09-REQ-15 and 16.

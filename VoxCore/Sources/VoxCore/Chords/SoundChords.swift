@@ -60,7 +60,7 @@ public enum SoundChords {
 
     /// The same between two times and the next, as it is.
     static func colours(_ x: [Float], edges: [Double]) -> [[Double]] {
-        ChordEvidence(x).stretches(edges).map { Array($0.colours.prefix(12)) }
+        ChordEvidence(x, notes: nil, strokes: []).stretches(edges).map { Array($0.colours.prefix(12)) }
     }
 
     // MARK: Time
@@ -86,7 +86,8 @@ public enum SoundChords {
             let inBar = PitchClass.wrap(k - beats.firstBar, perBar), isMiddle = perBar % 2 == 0 && inBar == perBar / 2
             if gap <= 0.32, perBar % 2 == 0 ? inBar % 2 != 0 : inBar != 0 { continue }
             add(beats.time(ofBeat: Double(k)), inBar == 0 ? .bar : isMiddle ? .halfBar : .beat)
-            if gap > 0.9 { add(beats.time(ofBeat: Double(k) + 0.5), .between) }
+            // Between two slow beats, but not when the singer has said which beats there are.
+            if gap > 0.9, beats.confidence < 1 { add(beats.time(ofBeat: Double(k) + 0.5), .between) }
         }
         return (edges + [duration], places)
     }

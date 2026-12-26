@@ -126,6 +126,41 @@ final class TakeStoreTests: XCTestCase {
         XCTAssertTrue(store.load().isEmpty)
     }
 
+    /// What the singer took out of a song goes when the app is opened again. Until then Undo needs it. Nothing else ever goes.
+    func testRemovedRecordingsGoWithTheNextStart() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try TakeStore(root: root), sound = AudioSamples(sampleRate: 44_100, channels: [[Float](repeating: 0.1, count: 44_100)])
+        var (take, audio) = try store.prepare(name: "a", origin: .recorded, fileExtension: "wav")
+        try WAVFile.write(sound, to: audio)
+        func add(_ name: String) throws -> String {
+            let new = try store.newClip(of: take)
+            try WAVFile.write(sound, to: new.url)
+            take.addTrack(Track(name: name, clips: [Clip(file: new.file, start: 0, length: 1)]))
+            return new.file
+        }
+        func exists(_ file: String) throws -> Bool { FileManager.default.fileExists(atPath: try store.clipURL(file, of: take).path) }
+        let one = try add("One"), two = try add("Two"), stray = try store.newClip(of: take)
+        try WAVFile.write(sound, to: stray.url)
+        try store.save(take)
+        let full = take
+        take.removeTrack(take.trackList[0].id)
+        try store.save(take)
+        XCTAssertTrue(try exists(one), "Undo can still bring it back")
+        try store.save(full); store.tidy()
+        XCTAssertTrue(try exists(one), "and it did")
+        try store.save(take); store.tidy()
+        XCTAssertFalse(try exists(one)); XCTAssertTrue(try exists(two)); XCTAssertTrue(try exists(stray.file), "nobody asked for this one to go")
+        XCTAssertEqual(store.load().first?.trackList.map(\.name), ["Two"])
+        // The app was closed by force while a part was recorded.
+        try store.note(running: Clip(file: stray.file, start: 2, from: 0.25, length: 0), of: take)
+        store.tidy()
+        let back = try XCTUnwrap(store.load().first?.trackList.last)
+        XCTAssertEqual(back.name, "Recovered part"); XCTAssertEqual(back.clips[0].start, 2); XCTAssertEqual(back.clips[0].length, 0.75, accuracy: 1e-6)
+        store.tidy()
+        XCTAssertEqual(store.load().first?.trackList.count, 2, "once")
+    }
+
     func testADocumentCannotPointOutsideTheLibrary() throws {
         for path in ["../secret.wav", "/etc/passwd", "Takes/../../x.wav", "", "Takes//x.wav"] {
             let take = Take(name: "x", createdAt: Date(), origin: .imported, audioPath: path)

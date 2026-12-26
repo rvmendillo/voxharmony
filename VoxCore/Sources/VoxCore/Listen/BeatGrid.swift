@@ -118,7 +118,12 @@ public struct BeatChoice: Codable, Equatable, Sendable {
 
     private static func limit(_ bpm: Double) -> Double { min(tempos.upperBound, max(tempos.lowerBound, bpm)) }
 
-    public func grid(heard: BeatGrid?, duration: Double) -> BeatGrid? {
+    /// `strokes` are those of a recording with players in it, or of the song that is sung to. Without them, a tempo that was set
+    /// gives even beats.
+    func grid(heard: BeatGrid?, duration: Double, strokes: [(time: Double, weight: Double)] = []) -> BeatGrid? {
+        if let beatsPerMinute, strokes.count >= 8 {
+            return SoundBeats.follow(strokes, beatsPerMinute: beatsPerMinute, beatsPerBar: beatsPerBar, downbeat: downbeat, duration: duration)
+        }
         if let beatsPerMinute { return BeatGrid(beatsPerMinute: beatsPerMinute, beatsPerBar: beatsPerBar, downbeat: downbeat, duration: duration) }
         guard let heard else { return nil }
         var grid = heard.counted(at: pace(for: heard), keeping: downbeat).counted(inBarsOf: beatsPerBar, from: downbeat)

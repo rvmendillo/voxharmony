@@ -8,13 +8,15 @@ trap 'rm -rf "$logs"' EXIT
 # With optimisation, because listening and singing take many times longer without it.
 core() {
   local options="-c release -Xswiftc -enable-testing --package-path VoxCore ${SWIFT_SCRATCH:+--scratch-path $SWIFT_SCRATCH}"
+  # The score tests leave their files here, and other programs read them afterwards.
+  export SCORE_OUT="$logs/score"; mkdir -p "$SCORE_OUT"
   swift build $options --build-tests || return 1
   # With Swift 6.1 on Linux the tests are a program of their own, so the classes can run side by side. Elsewhere they run one
   # after the other.
   local program classes
   program="$(swift build $options --show-bin-path)/VoxCorePackageTests.xctest"
   if [ ! -f "$program" ] || ! "$program" VoxCoreTests.TimeWindowTests 2>&1 | grep -qE "Executed [1-9][0-9]* test"; then
-    swift test $options; return
+    swift test $options && files; return
   fi
   classes=$(cd VoxCore/Tests/VoxCoreTests && ls ./*Tests.swift | sed 's|./||; s|.swift||')
   mkdir -p "$logs/classes"
@@ -24,8 +26,9 @@ core() {
   for class in $classes; do
     grep -qE "Executed [1-9][0-9]* test" "$logs/classes/$class" || { echo "error: $class ran no tests"; touch "$logs/classes/$class.failed"; }
   done
-  ! ls "$logs"/classes/*.failed 2> /dev/null
+  ! ls "$logs"/classes/*.failed 2> /dev/null && files
 }
+files() { uv run --no-cache --no-project --with music21==10.5.3 --with mido==1.3.3 --with lxml python scripts/check_files.py "$logs/score"; }
 # The compiler of the newest Xcode gives up on expressions that this one only finds slow, so slow ones count as errors.
 types() {
   swiftc -typecheck -swift-version 6 -module-name VoxCore -Xfrontend -warn-long-expression-type-checking=300 \

@@ -381,10 +381,43 @@ The app holds tables of numbers that were counted or fitted on the collections b
 - **GuitarSet** (how chords sound on a guitar; `SoundChords.swift`). Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello, https://doi.org/10.5281/zenodo.3371780. Licensed under CC BY 4.0. Changed: only fitted weights were taken.
 - **Schubert Winterreise Dataset** (how chords sound under a singer; `SoundChords.swift`). Christof Weiß, Frank Zalkow, Vlora Arifi-Müller, Meinard Müller, Hendrik Vincent Koops, Anja Volk and Harald G. Grohganz, https://doi.org/10.5281/zenodo.10839767. Licensed under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. Changed: only fitted weights were taken.
 
+## Only in the repository, not in the app
+
+### DAWproject schemas
+
+`scripts/schemas/` holds `Project.xsd` and `MetaData.xsd` from https://github.com/bitwig/dawproject, unchanged. The test gate checks the project files with them.
+
+```
+MIT License
+
+Copyright (c) 2020 Bitwig
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Tools fetched while building, not kept here
 
 | Tool | Used for | Licence |
 |---|---|---|
+| music21 | reading MusicXML files in the test gate | BSD-3-Clause |
+| mido | reading MIDI files in the test gate | MIT |
+| lxml | checking project files in the test gate | BSD-3-Clause |
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) | making the Xcode project | MIT |
 | [Pillow](https://github.com/python-pillow/Pillow) | drawing the app icon | MIT-CMU |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) command line | checking the specs | MIT |

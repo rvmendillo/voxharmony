@@ -21,7 +21,7 @@ public struct SongReading: Codable, Equatable, Sendable {
     /// Reads a song for a take. Both sounds are what `Listener.analysisSound` returns. `strengths` are the note strengths of
     /// the Basic Pitch model for the song.
     public init(name: String, song: [Float], strengths: [Float]?, take: [Float], notes: [SungNote]) {
-        let beats = SoundBeats.grid(song), evidence = ChordEvidence(song, notes: strengths)
+        let strokes = SoundBeats.strokes(song), beats = SoundBeats.grid(song, strokes: strokes), evidence = ChordEvidence(song, notes: strengths, strokes: strokes)
         self.init(name: name, chords: SoundChords.read(evidence, beats: beats?.ifSure), evidence: evidence, beats: beats, place: SongAligner.place(of: take, in: song, notes: notes))
     }
 
@@ -65,8 +65,9 @@ extension Analysis {
     /// a singer (E04-REQ-12).
     public mutating func readChords(in x: [Float], strengths: [Float]?) {
         guard hasSeveralVoices else { return }
-        if let strokes = SoundBeats.grid(x), strokes.confidence >= BeatGrid.sure { beats = strokes }
-        let evidence = ChordEvidence(x, notes: strengths), read = SoundChords.read(evidence, beats: beats?.ifSure)
+        let strokes = SoundBeats.strokes(x)
+        if let played = SoundBeats.grid(x, strokes: strokes), played.confidence >= BeatGrid.sure { beats = played }
+        let evidence = ChordEvidence(x, notes: strengths, strokes: strokes), read = SoundChords.read(evidence, beats: beats?.ifSure)
         chordEvidence = evidence
         chords = read.contains { $0.chord != nil } ? read : nil
     }

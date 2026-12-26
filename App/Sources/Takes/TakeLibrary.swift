@@ -16,6 +16,7 @@ struct Problem: Equatable {
     static let notExported = Problem(title: "Not exported", message: "The file could not be written. Try again.")
     static let noMIDI = Problem(title: "Nothing imported", message: "That file has no notes VoxHarmony can read.")
     static let tooManyTracks = Problem(title: "Nothing added", message: "A song can have up to \(Track.most) added tracks. Remove one first.")
+    static let noMelody = Problem(title: "No guide", message: "No steady melody was found in that take.")
     static let noPicture = Problem(title: "No video", message: "The films of this take are missing or damaged.")
     static let noWords = Problem(title: "No lyrics", message: "That file has no words VoxHarmony can read.")
     static let noSpace = Problem(title: "Not exported", message: "Not enough space on this device.")
@@ -47,6 +48,7 @@ final class TakeLibrary {
 
     init(store: TakeStore) {
         self.store = store
+        store.tidy()
         reload()
     }
 

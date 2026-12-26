@@ -44,6 +44,8 @@ public struct MIDIFile: Equatable, Sendable {
         p = 8 + (try number(4, 4))
         parts = []; tempos = []; beatsPerBar = 4
         var hasMetre = false
+        /// Words of a track without notes of its own, as karaoke files have them.
+        var loose: [(tick: Int, text: String)] = []
         while p + 8 <= b.count {
             let length = try number(p + 4, 4), isTrack = Array(b[p..<(p + 4)]) == Array("MTrk".utf8), end = min(b.count, p + 8 + length)
             var q = p + 8
@@ -73,7 +75,7 @@ public struct MIDIFile: Equatable, Sendable {
                     switch kind {
                     case 0x03: if name.isEmpty { name = String(decoding: body, as: UTF8.self) }
                     // Karaoke files write their words as lyrics, or as text beside the notes.
-                    case 0x05, 0x01: if n > 0, body[0] != 0x40 { words.append((tick, String(decoding: body, as: UTF8.self))) }
+                    case 0x05, 0x01: if n > 0, body[0] != 0x40, kind == 0x05 || tick > 0 { words.append((tick, String(decoding: body, as: UTF8.self))) }
                     case 0x51 where n == 3:
                         let micros = body.reduce(0) { $0 << 8 | Int($1) }
                         if micros > 0 { tempos.append((Double(tick) / quarter, 60_000_000 / Double(micros))) }
@@ -100,6 +102,7 @@ public struct MIDIFile: Equatable, Sendable {
                 }
             }
             for place in open.keys.sorted() { while open[place]?.isEmpty == false { close(place >> 8, place & 0xFF) } }
+            if notes.isEmpty { loose += words }
             for channel in notes.keys.sorted() {
                 let isDrums = channel == 9, program = first[channel] ?? 0
                 let own = notes.count > 1 || name.isEmpty ? (isDrums ? "Drums" : InstrumentPart.name(program)) : name
@@ -111,6 +114,16 @@ public struct MIDIFile: Equatable, Sendable {
                 }
                 parts.append(Part(name: own, program: program, isDrums: isDrums, notes: sorted, words: under))
             }
+        }
+        if !loose.isEmpty, !parts.contains(where: { !$0.words.isEmpty }) {
+            // They belong to the part that has a note under most of them.
+            func under(_ part: Part) -> [Int: String] {
+                let places = Dictionary(part.notes.indices.map { (Int((part.notes[$0].beat * quarter).rounded()), $0) }, uniquingKeysWith: { a, _ in a })
+                return Dictionary(loose.compactMap { word in places[word.tick].map { ($0, word.text) } }, uniquingKeysWith: { a, _ in a })
+            }
+            let fits = parts.indices.filter { !parts[$0].isDrums }.map { (part: $0, words: under(parts[$0])) }
+            // Of two that fit alike, the one with fewer notes sings: chords have more.
+            if let best = fits.max(by: { ($0.words.count, -parts[$0.part].notes.count) < ($1.words.count, -parts[$1.part].notes.count) }) { parts[best.part].words = best.words }
         }
         if tempos.isEmpty { tempos = [(0, 120)] }
         tempos.sort { $0.beat < $1.beat }

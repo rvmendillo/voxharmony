@@ -67,7 +67,7 @@ final class SoundChordTests: XCTestCase {
         take.chosenBeat = BeatChoice(beatsPerMinute: 71, beatsPerBar: 3, downbeat: 0.1)
         let other = ChordSheet(take, heard, before: sheet), slow = try XCTUnwrap(take.beats(heard))
         XCTAssertNotEqual(other.recording, sheet.recording)
-        for span in other.recording?.dropFirst() ?? [] { let k = slow.beat(at: span.start) * 2; XCTAssertEqual(k, k.rounded(), accuracy: 1e-6) }
+        for span in other.recording?.dropFirst() ?? [] { let k = slow.beat(at: span.start); XCTAssertEqual(k, k.rounded(), accuracy: 1e-6) }
         take.chosenBeat = nil
         XCTAssertEqual(ChordSheet(take, heard, before: other).recording, heard.chords)
     }
@@ -92,6 +92,38 @@ final class SoundChordTests: XCTestCase {
         // A song that an older build read has no evidence. Its chords stay.
         var old = read; old.evidence = nil
         XCTAssertEqual(ChordSheet(take, heard, song: old).song, old.chords(duration: 8))
+    }
+
+    /// The singer says only where the bars begin. The tempo stays that of the song, whatever the singing sounds like.
+    func testBarsAreSetOnTheBeatOfTheSong() throws {
+        let voice = SyntheticVoice().sing(Array(Song.mary.sung().prefix(13))).audio.channels[0]
+        let read = SongReading(name: "Band", song: song(voice, at: 2.5, seconds: 30), strengths: nil, take: analysisSound(voice), notes: Song.mary.heard())
+        var heard = Listener.listen(to: AudioSamples(sampleRate: 44_100, channels: [voice]))
+        heard.beats = BeatGrid(beatsPerMinute: 71, beatsPerBar: 4, downbeat: 0, duration: 8)
+        var take = Take(name: "a", createdAt: Date(timeIntervalSince1970: 0), origin: .recorded, duration: 8, audioPath: "a.wav")
+        let base = try XCTUnwrap(take.heardBeats(heard, song: read))
+        XCTAssertEqual(base.beatsPerMinute, Song.mary.beatsPerMinute, accuracy: 1.5)
+        var choice = BeatChoice(from: base)
+        choice.downbeat = base.beats[2]; choice.beatsPerBar = 3
+        take.chosenBeat = choice
+        let grid = try XCTUnwrap(take.beats(heard, song: read))
+        XCTAssertEqual(grid.beatsPerMinute, Song.mary.beatsPerMinute, accuracy: 1.5); XCTAssertEqual(grid.beatsPerBar, 3); XCTAssertTrue(grid.startsBar(2))
+        XCTAssertEqual(take.heardBeats(heard)?.beatsPerMinute ?? 0, 71, accuracy: 0.1, "without the song it is the singing")
+    }
+
+    /// Players who slow down, and a tempo that was typed two in a hundred wrong: the beats stay on the strokes.
+    func testATempoThatWasSetIsKeptOnThePlayers() {
+        var time = 0.4, gap = 0.5, strokes: [(time: Double, weight: Double)] = []
+        while time < 60 { strokes.append((time, 1)); if strokes.count % 3 == 0 { strokes.append((time + gap / 2, 0.4)) }; time += gap; gap *= 1.0004 }
+        strokes.sort { $0.time < $1.time }
+        let true4 = strokes.filter { $0.weight == 1 }.map(\.time), grid = SoundBeats.follow(strokes, beatsPerMinute: 118, beatsPerBar: 4, downbeat: true4[8], duration: 60)
+        XCTAssertTrue(grid.beats.indices.contains { grid.startsBar($0) && abs(grid.beats[$0] - true4[8]) < 1e-9 }, "the bar begins where the singer said")
+        for t in true4.dropFirst(4) { XCTAssertLessThan(grid.beats.map { abs($0 - t) }.min()!, 0.05, "at \(t)") }
+        XCTAssertGreaterThan(BeatGrid(beatsPerMinute: 118, beatsPerBar: 4, downbeat: true4[8], duration: 60).beats.map { abs($0 - true4[100]) }.min()!, 0.1, "even beats would not")
+        // Nothing to hold on to: even beats.
+        let even = SoundBeats.follow([], beatsPerMinute: 100, beatsPerBar: 3, downbeat: 1, duration: 10)
+        for (a, b) in zip(even.beats, even.beats.dropFirst()) { XCTAssertEqual(b - a, 0.6, accuracy: 1e-9) }
+        XCTAssertLessThanOrEqual(even.beats[0], 0); XCTAssertGreaterThanOrEqual(even.beats.last!, 10); XCTAssertTrue(even.startsBar(even.beats.firstIndex { abs($0 - 1) < 1e-9 }!))
     }
 
     /// Between two beats a chord hardly ever changes, and at the start of a bar easily. A key makes its own chords likelier.

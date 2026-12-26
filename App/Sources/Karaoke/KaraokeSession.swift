@@ -43,6 +43,8 @@ final class KaraokeSession {
     private var isFilmNoted = false
     private var problems: [Problem] = []
     private var heardUntil = 0.0
+    /// When the last sound of the song was played.
+    private var overSince: Date?
     /// How late sound left and came in while the song ran. When headphones are pulled out, the device answers for the next ones.
     private var delays = (output: 0.0, input: 0.0)
 
@@ -90,8 +92,17 @@ final class KaraokeSession {
     private func tick() {
         guard phase == .singing else { return }
         // The song is over, or something took the sound away.
+        // What is heard at the end of the song is sung a moment later, with wireless headphones a good deal later.
+        if !player.isPlaying, microphone.isRecording, player.position >= player.duration - 0.1 {
+            let over = overSince ?? Date()
+            overSince = over
+            time = sound.songTime(player.duration) - max(0, delays.output - Date().timeIntervalSince(over))
+            if guide != nil { listen() }
+            if Date().timeIntervalSince(over) < delays.output + 0.3 { return }
+            return stop()
+        }
         guard microphone.isRecording, player.isPlaying else {
-            if microphone.isOutOfSpace { problems.append(.deviceFull) } else if player.position < player.duration - 0.1 { problems.append(.partKept) }
+            problems.append(microphone.isOutOfSpace ? .deviceFull : .partKept)
             return stop()
         }
         if let now = player.clock { clock = now; measure() }
@@ -162,17 +173,22 @@ final class KaraokeSession {
                     .songClip(file: "", length: audio.duration)
             }
         }
-        let score = guide.flatMap { KaraokeScore($0, heard: heard, until: end) }
+        let score = guide.flatMap { KaraokeScore($0, heard: heard, until: end, songEnd: audio.duration) }
+        take.points = score?.points
         Task {
             if let filming {
                 take.footage = await filming.finish(recordedFrom: began, inputDelay: delays.input)
                 if take.footage == nil, !problems.contains(.filmStopped) { problems.append(.filmStopped) }
             }
             camera?.close()
-            if let clip, let track = await copySong(clip, to: take) {
-                take.addTrack(track)
-                take.lyrics = song.lyrics?.isTimed == true ? song.lyrics?.moved(by: clip.start - clip.from) : nil
-            } else { problems.append(.songMissing) }
+            // Who stops before the song begins has only sung without it.
+            if let clip, clip.start < (take.duration ?? 0) {
+                if let track = await copySong(clip, to: take) {
+                    take.addTrack(track)
+                    take.lyrics = song.lyrics?.isTimed == true ? song.lyrics?.moved(by: clip.start - clip.from) : nil
+                    take.lyricsSong = track.clips.first.map { Take.LyricsSong($0) }
+                } else { problems.append(.songMissing) }
+            } else if clip == nil { problems.append(.songMissing) }
             do { try store.save(take) } catch { problems.append(.notSaved) }
             phase = .finished(take, score, problems)
         }

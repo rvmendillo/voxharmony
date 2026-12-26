@@ -89,7 +89,7 @@ public struct Score: Equatable, Sendable {
             let raw = notes.map { (beat($0.start), beat($0.end), $0.midi) }
             return Part(name: name, notes: Score.rounded(raw, syllables), sung: raw.map { PartNote(beat: $0.0, length: max(PartNote.shortest, $0.1 - $0.0), midi: $0.2) }, program: 53, isDrums: false)
         }
-        parts = [part("You", lead.map { ($0.start, $0.end, $0.midi) }, syllables: key.map { Solfege.syllables(lead, in: $0) } ?? [])]
+        parts = lead.isEmpty ? [] : [part("You", lead.map { ($0.start, $0.end, $0.midi) }, syllables: key.map { Solfege.syllables(lead, in: $0) } ?? [])]
         for voice in voices where !voice.notes.isEmpty {
             parts.append(part(voice.name, voice.notes.map { ($0.start, $0.end, $0.target) }, syllables: key.map { Solfege.syllables(voice.notes.map(\.asSung), in: $0) } ?? []))
         }

@@ -36,6 +36,48 @@ public struct TakeStore: Sendable {
         return root.appendingPathComponent(take.audioPath)
     }
 
+    // MARK: Recordings that nothing uses
+
+    /// Recordings and films that the document names.
+    private static func files(of take: Take) -> Set<String> {
+        Set(take.trackList.flatMap(\.clips).flatMap { [$0.file, $0.footage?.file].compactMap { $0 } } + [take.footage?.file].compactMap { $0 })
+    }
+
+    private func removedList(_ take: Take) -> URL { folder(of: take).appendingPathComponent("removed.json") }
+    private func removed(_ take: Take) -> Set<String> { (try? Data(contentsOf: removedList(take))).flatMap { try? Self.decoder.decode(Set<String>.self, from: $0) } ?? [] }
+
+    /// The singer took a clip or a track away. Undo can still bring it back, so its file goes only when the app is opened again.
+    private func rememberRemoved(from old: Take?, to new: Take) {
+        guard let old else { return }
+        let before = removed(new), now = Self.files(of: new), list = before.union(Self.files(of: old).subtracting(now)).subtracting(now)
+        if list != before { try? Self.encoder.encode(list).write(to: removedList(new), options: .atomic) }
+    }
+
+    /// A part that is being recorded to a song. Written while it runs, so that it is found again when the app is closed by force.
+    private func runningNote(_ take: Take) -> URL { folder(of: take).appendingPathComponent("part.json") }
+    public func note(running clip: Clip, of take: Take) throws { try Self.encoder.encode(clip).write(to: runningNote(take), options: .atomic) }
+
+    /// Call once when the app is opened, before the takes are read. Removes the files that the singer had taken out of a song,
+    /// and gives a part that was cut off by the end of the app a track of its own. A file that nobody took out always stays.
+    public func tidy() {
+        let files = FileManager.default
+        for folder in (try? files.contentsOfDirectory(at: takesFolder, includingPropertiesForKeys: nil)) ?? [] {
+            guard var take = readDocument(in: folder) else { continue }
+            let gone = removed(take).subtracting(Self.files(of: take))
+            for file in gone { if let url = try? clipURL(file, of: take) { try? files.removeItem(at: url) } }
+            try? files.removeItem(at: removedList(take))
+            guard let data = try? Data(contentsOf: runningNote(take)) else { continue }
+            defer { try? files.removeItem(at: runningNote(take)) }
+            guard var clip = try? Self.decoder.decode(Clip.self, from: data), !gone.contains(clip.file), !Self.files(of: take).contains(clip.file),
+                  let url = try? clipURL(clip.file, of: take), WAVFile.holdsSound(url) else { continue }
+            _ = try? WAVFile.repair(url: url)
+            guard let sound = try? WAVFile.read(url: url), sound.duration - clip.from > Clip.shortest else { continue }
+            clip.length = sound.duration - clip.from
+            if let film = clip.footage, (try? clipURL(film.file, of: take)).map({ size(of: $0) > 0 }) != true { clip.footage = nil }
+            if take.addTrack(Track(name: "Recovered part", clips: [clip])) { try? save(take) }
+        }
+    }
+
     // MARK: The film of a recording that is being made
 
     private func filmNote(_ folder: URL) -> URL { folder.appendingPathComponent("film.json") }
@@ -119,6 +161,7 @@ public struct TakeStore: Sendable {
             let isRead = known.map { $0.version <= Take.currentVersion && $0.trackList.count == Self.trackCount(in: old) } ?? false
             if !isRead, !FileManager.default.fileExists(atPath: copy.path) { try old.write(to: copy) }
         }
+        rememberRemoved(from: (try? Data(contentsOf: document)).flatMap { try? Self.decoder.decode(Take.self, from: $0) }, to: take)
         var take = take
         take.version = Take.currentVersion
         try Self.encoder.encode(take).write(to: document, options: .atomic)

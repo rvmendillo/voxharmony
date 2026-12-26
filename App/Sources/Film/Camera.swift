@@ -51,6 +51,8 @@ final class FilmWriter: @unchecked Sendable {
             writer.add(input)
             guard writer.startWriting() else { return }
             writer.startSession(atSourceTime: time)
+            // Time zero of the film, also when this first picture gets lost.
+            times.withLock { $0 = (time.seconds, time.seconds) }
             self.input = input
         }
         guard writer.status == .writing, let input, input.isReadyForMoreMediaData, time > last else { return }
@@ -211,6 +213,8 @@ final class DemoCamera: Camera {
     var color = UIColor(rgb: 0x3B7DD8)
     /// Behaves like a camera that another app takes away after so many seconds.
     var stopsAfter: Double?
+    /// Another colour from so many seconds on, so that a moment of the film can be told from another.
+    var change: (after: Double, color: UIColor)?
     private var writer: FilmWriter?
     private var ticker: Task<Void, Never>?
 
@@ -220,12 +224,13 @@ final class DemoCamera: Camera {
     func close() {}
 
     func start(writingTo url: URL) throws {
-        let writer = try FilmWriter(url), picture = try Self.card(color)
+        let writer = try FilmWriter(url), picture = try Self.card(color), change = change, other = try change.map { try Self.card($0.color) }
         self.writer = writer
         ticker = Task {
             let began = Date()
             while !Task.isCancelled, Date().timeIntervalSince(began) < stopsAfter ?? .infinity {
-                writer.add(picture, at: CMClockGetTime(CMClockGetHostTimeClock()))
+                let isChanged = Date().timeIntervalSince(began) >= change?.after ?? .infinity
+                writer.add(isChanged ? other ?? picture : picture, at: CMClockGetTime(CMClockGetHostTimeClock()))
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }

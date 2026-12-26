@@ -255,6 +255,8 @@ final class DemoMicrophone: Microphone {
     var breaksAfter: Double?
     /// Runs faster than life, so tests do not wait.
     var speed = 1.0
+    /// Says that its first sample came in so much later.
+    var isLateBy = 0.0
     private var started: Date?
     private var url: URL?
     let voice = SyntheticVoice().sing(Song.mary.sung()).audio
@@ -264,7 +266,7 @@ final class DemoMicrophone: Microphone {
     func start(writingTo url: URL) throws {
         self.url = url
         started = Date()
-        startedAt = AVAudioTime.seconds(forHostTime: mach_absolute_time())
+        startedAt = AVAudioTime.seconds(forHostTime: mach_absolute_time()) + isLateBy
     }
 
     func stop() {

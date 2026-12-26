@@ -45,6 +45,7 @@ final class OverdubSession {
         self.camera = camera
     }
 
+    private var isNoted = false
     private var start: Double { Double(sound.start) / sound.sampleRate }
 
     /// From the sound that the player pulls to the place in the song.
@@ -90,6 +91,7 @@ final class OverdubSession {
             return stop()
         }
         measure()
+        note()
         if camera != nil { isFilmStopped = filming?.hasStopped ?? true }
         // Measured once the music runs evenly, and again and again, because clocks of two devices can drift.
         if let now = player.clock { clock = now }
@@ -98,6 +100,32 @@ final class OverdubSession {
         levels.append(microphone.level)
         if levels.count > 240 { levels.removeFirst(levels.count - 240) }
         if time >= TakeLibrary.longestTake { stop() }
+    }
+
+    /// Writes down where this part belongs, as soon as that is known. When the app is closed by force, it is found again.
+    private func note() {
+        guard !isNoted, let file, let clock, let started = microphone.startedAt, clock.position > 0 else { return }
+        let timing = OverdubTiming(playedAt: clock.time, position: place(clock.position), recordedAt: started, outputDelay: delays.output, inputDelay: delays.input, correction: correction)
+        guard var clip = timing.clip(file: file.file, length: TakeLibrary.longestTake, start: start), filming == nil || camera?.filmed != nil else { return }
+        isNoted = true
+        clip.footage = filming?.footage(recordedFrom: started, inputDelay: delays.input)
+        try? store.note(running: clip, of: take)
+    }
+
+    /// Throws away what was sung since the start, because the singer asked for it, and counts in again.
+    func startOver() async {
+        guard phase == .countIn || phase == .recording else { return }
+        phase = .starting
+        ticker?.cancel()
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        microphone.stop()
+        player.pause()
+        player.seek(to: 0)
+        if let filming { _ = await filming.camera.stop(); try? FileManager.default.removeItem(at: filming.file.url) }
+        if let file { try? FileManager.default.removeItem(at: file.url) }
+        filming = nil; file = nil; clock = nil; problem = nil; levels = []; isFilmStopped = false; isNoted = false
+        await begin()
     }
 
     private func measure() { let session = AVAudioSession.sharedInstance(); delays = (session.outputLatency, session.inputLatency) }

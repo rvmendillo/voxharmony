@@ -7,11 +7,11 @@ struct KaraokeStage: View {
     @State private var isReady: Bool
     /// Before this song. The page behind changes it as soon as the song has ended.
     @State private var best: Int?
-    let keep: (Take, Int?) -> Void
+    let keep: (Take, KaraokeScore?) -> Void
     let open: (Take) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    init(session: KaraokeSession, best: Int?, keep: @escaping (Take, Int?) -> Void, open: @escaping (Take) -> Void) {
+    init(session: KaraokeSession, best: Int?, keep: @escaping (Take, KaraokeScore?) -> Void, open: @escaping (Take) -> Void) {
         _session = State(initialValue: session)
         _isReady = State(initialValue: session.camera == nil)
         _best = State(initialValue: best)
@@ -34,7 +34,7 @@ struct KaraokeStage: View {
                 }
             }
             .task { await session.begin() }
-            .onChange(of: session.phase) { _, phase in if case .finished(let take, let score, _) = phase { keep(take, score?.isWhole == true ? score?.points : nil) } }
+            .onChange(of: session.phase) { _, phase in if case .finished(let take, let score, _) = phase { keep(take, score) } }
             .interactiveDismissDisabled()
         }
     }

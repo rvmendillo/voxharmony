@@ -17,7 +17,8 @@ public struct PitchGuide: Codable, Hashable, Sendable {
         // Where two notes sound together, the higher one is the tune.
         for note in notes.sorted(by: { ($0.start, -$0.midi) < ($1.start, -$1.midi) }) where note.end - note.start > 0.02 {
             guard let last = out.last, note.start < last.end - 0.02 else { out.append(note); continue }
-            if note.start - last.start < 0.03 || note.midi < last.midi { continue }
+            if note.start - last.start < 0.03 { if note.midi > last.midi { out[out.count - 1] = note }; continue }
+            if note.midi < last.midi { continue }
             out[out.count - 1].end = note.start
             out.append(note)
         }
@@ -36,19 +37,24 @@ public struct PitchGuide: Codable, Hashable, Sendable {
             let alone = zip(notes, notes.dropFirst()).filter { $0.beat + $0.length <= $1.beat + 0.05 }.count
             let inRange = notes.filter { (48...84).contains($0.midi) }.count
             let name = part.name.lowercased(), isNamed = names.contains { name.contains($0) }
-            return (part.words.isEmpty ? 0 : 4) + (isNamed ? 2 : 0) + Double(alone + 1) / Double(notes.count) + Double(inRange) / Double(notes.count)
+            // A single remark is no text to sing.
+            let isWorded = 4 * part.words.count >= notes.count
+            return (isWorded ? 4 : 0) + (isNamed ? 2 : 0) + Double(alone + 1) / Double(notes.count) + Double(inRange) / Double(notes.count)
         }
         guard let best = parts.map({ (part: $0, score: fits($0)) }).max(by: { $0.score < $1.score })?.part else { return nil }
         let tempos = file.tempos
         /// Seconds at a beat, through every change of tempo.
         func time(_ beat: Double) -> Double {
-            var seconds = 0.0, at = 0.0, bpm = tempos.first?.bpm ?? 120
-            for tempo in tempos where tempo.beat < beat { seconds += (tempo.beat - at) * 60 / bpm; at = tempo.beat; bpm = tempo.bpm }
+            var seconds = 0.0, at = 0.0, bpm = 120.0
+            for tempo in tempos where tempo.beat < beat || tempo.beat == 0 { seconds += (tempo.beat - at) * 60 / bpm; at = tempo.beat; bpm = tempo.bpm }
             return seconds + (beat - at) * 60 / bpm
         }
         self.init(best.notes.map { Note(start: time($0.beat), end: time($0.beat + $0.length), midi: $0.midi) })
         if notes.isEmpty { return nil }
     }
+
+    /// The notes of a take on the timeline of the song that it was sung to. `song` is the clip of that song under the take.
+    public init(_ sung: [SungNote], under song: Clip?) { self = PitchGuide(sung).moved(by: song.map { $0.from - $0.start } ?? 0) }
 
     public func moved(by seconds: Double) -> PitchGuide { PitchGuide(notes.map { Note(start: $0.start + seconds, end: $0.end + seconds, midi: $0.midi) }) }
 
@@ -77,8 +83,9 @@ public struct KaraokeScore: Hashable, Sendable {
         return d > 6 ? d - 12 : d < -6 ? d + 12 : d
     }
 
-    /// `until` is where the singer stopped. Notes after it do not count. Returns nil when no note was reached.
-    public init?(_ guide: PitchGuide, heard: [HeardPitch], until: Double) {
+    /// `until` is where the singer stopped. Notes after it do not count. A guide can be longer than the song, which ends at
+    /// `songEnd`. Returns nil when no note was reached.
+    public init?(_ guide: PitchGuide, heard: [HeardPitch], until: Double, songEnd: Double = .infinity) {
         let heard = heard.sorted { $0.time < $1.time }
         var hits: [Double] = [], sum = 0.0, weight = 0.0, at = 0
         for note in guide.notes where note.end <= until + 0.05 {
@@ -100,7 +107,7 @@ public struct KaraokeScore: Hashable, Sendable {
         }
         guard weight > 0 else { return nil }
         notes = hits
-        isWhole = until >= (guide.notes.last?.end ?? 0) - 0.5
+        isWhole = until >= min(songEnd, guide.notes.last?.end ?? 0) - 0.7
         // Four fifths of a note in tune is as good as a singer gets.
         points = Int((100 * min(1, sum / weight / 0.8)).rounded())
     }

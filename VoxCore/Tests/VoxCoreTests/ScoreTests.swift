@@ -154,6 +154,19 @@ final class ScoreTests: XCTestCase {
         XCTAssertEqual(project.components(separatedBy: "<Mute value=\"true\"").count - 1, 5, "the notes do not sound beside the stems")
     }
 
+    /// Nobody sings: the notes of the instruments still go to other programs.
+    func testASongOfInstrumentsAloneIsWritten() throws {
+        let beats = BeatGrid(beatsPerMinute: 120, beatsPerBar: 4, downbeat: 0, duration: 8), frame = SongFrame(beats: beats, chords: [], length: 8)
+        let tracks = [Track(name: "Piano", part: InstrumentPart(program: 0, notes: [PartNote(beat: 1, length: 1, midi: 60)])), Track(name: "Beat", drums: DrumPart(patterns: [DrumPart.Pattern(["Kick": "x... .... .... ...."])]))]
+        let s = Score(title: "Alone", lead: [], voices: [], key: nil, song: frame, hasBeat: true, tracks: tracks), back = try MIDIFile(s.midi(tracks: tracks, song: frame).data())
+        XCTAssertEqual(s.parts.map(\.name), ["Piano"]); XCTAssertEqual(back.parts.map(\.name), ["Piano", "Beat"])
+        XCTAssertEqual(back.parts[0].notes.map(\.beat), [1]); XCTAssertEqual(back.parts[1].notes.map(\.beat), [0, 4, 8, 12])
+        XCTAssertGreaterThan(ScoreLayout(s, width: 100, height: 150).bars.count, 0); XCTAssertTrue(s.musicXML().contains("<part id="))
+        XCTAssertFalse(DAWProject.project(s, midi: back, stems: []).isEmpty)
+        let drums = Score(title: "Drums", lead: [], voices: [], key: nil, song: frame, hasBeat: true, tracks: [tracks[1]])
+        XCTAssertTrue(drums.parts.isEmpty); XCTAssertEqual(try MIDIFile(drums.midi(tracks: [tracks[1]], song: frame).data()).parts.count, 1)
+    }
+
     /// E08-REQ-05: a song with many parts gets smaller notes, and no staff is cut off.
     func testManyPartsFitOnAPage() {
         var (s, _) = score(.mary)

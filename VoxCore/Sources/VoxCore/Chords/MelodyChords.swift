@@ -42,7 +42,8 @@ public enum MelodyChords {
             }
             return .init(chords: spans, confidence: sure.reduce(0, +) / Double(sure.count))
         }
-        let order = rows.indices.sorted { path.score(rows[$0]) > path.score(rows[$1]) }
+        // In the order of the numbers that stand beside them.
+        let order = rows.indices.sorted { (progressions[$0].confidence, path.score(rows[$0])) > (progressions[$1].confidence, path.score(rows[$1])) }
         let options = chances.map { row in row.indices.sorted { row[$0] > row[$1] }.prefix(3).map { chords[$0] } }
         return ChordReading(progressions: order.map { progressions[$0] }, options: options)
     }

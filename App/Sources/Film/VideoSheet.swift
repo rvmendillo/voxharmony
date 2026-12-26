@@ -8,9 +8,13 @@ struct VideoSheet: View {
     let store: TakeStore
     let mixer: Mixer
     let controls: MixControls
+    /// When the voice begins, in seconds.
+    let firstNote: Double?
     @Environment(\.dismiss) private var dismiss
     @State private var shape = FilmFrame.Shape.tall
     @State private var hasWords = true
+    /// Leaves out the time before the music and the voice.
+    @State private var isCut = true
     @State private var progress: Double?
     @State private var stop: StopSign?
     @State private var film: URL?
@@ -19,7 +23,13 @@ struct VideoSheet: View {
     @State private var problem: Problem?
 
     private var plan: FilmPlan { FilmPlan(take) }
-    private var canShowWords: Bool { take.lyrics?.isTimed == true }
+    private var words: Lyrics? { take.lyricsInUse }
+    private var canShowWords: Bool { words?.isTimed == true }
+    /// A moment before the first thing that is heard. Under a second nobody would miss anything.
+    private var beginning: Double {
+        let first = min(firstNote ?? .infinity, take.trackList.filter { !$0.strip.isMuted }.flatMap(\.clips).map(\.start).min() ?? .infinity) - 0.7
+        return first.isFinite && first > 0.3 ? first : 0
+    }
 
     var body: some View {
         NavigationStack {
@@ -43,6 +53,7 @@ struct VideoSheet: View {
                     .pickerStyle(.segmented)
                     Sketch(shape: shape, names: plan.tiles.map(\.name))
                     if !plan.leftOut.isEmpty { Notice(symbol: "rectangle.grid.3x2", text: "A video has room for \(FilmPlan.most) parts. Not in it: \(plan.leftOut.joined(separator: ", ")). Mute another part to make room.") }
+                    if beginning > 0 { Toggle("Cut the silence at the start", isOn: $isCut).accessibilityIdentifier("video-cut") }
                     if canShowWords { Toggle("Show the lyrics", isOn: $hasWords).accessibilityIdentifier("video-words") }
                 } footer: {
                     Text("Every part that you filmed is in the picture, up to \(FilmPlan.most), and the sound is your whole mix. A muted part is not seen. The video stays on this device until you share it.")
@@ -69,6 +80,7 @@ struct VideoSheet: View {
         .interactiveDismissDisabled(progress != nil)
         .onChange(of: shape) { forget() }
         .onChange(of: hasWords) { forget() }
+        .onChange(of: isCut) { forget() }
         .onDisappear { player?.pause(); Exporter.removeAll() }
         .sheet(isPresented: $isSharing) { if let film { ShareSheet(urls: [film]) } }
         .alert(problem?.title ?? "", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) { _ in
@@ -81,7 +93,7 @@ struct VideoSheet: View {
 
     private func make() {
         forget()
-        let stop = StopSign(), plan = plan, shape = shape, words = canShowWords && hasWords ? take.lyrics : nil, title = take.name, mixer = mixer, controls = controls
+        let stop = StopSign(), plan = plan, shape = shape, words = canShowWords && hasWords ? words : nil, from = isCut ? beginning : 0, title = take.name, mixer = mixer, controls = controls
         let files = plan.tiles.flatMap(\.pieces).map(\.file), pairs = Set(files).compactMap { file in (try? store.clipURL(file, of: take)).map { (file, $0) } }
         self.stop = stop
         progress = 0
@@ -95,7 +107,7 @@ struct VideoSheet: View {
                     let sound = try Exporter.export(.wav, mixer, controls, names: [], title: "Sound", to: folder, stop: stop)[0]
                     defer { try? FileManager.default.removeItem(at: sound) }
                     let url = folder.appendingPathComponent(FileName.safe(title) + ".mp4")
-                    try await FilmMaker.make(.init(plan: plan, films: Dictionary(uniqueKeysWithValues: pairs), shape: shape, lyrics: words, sound: sound), to: url, stop: stop) { done in
+                    try await FilmMaker.make(.init(plan: plan, films: Dictionary(uniqueKeysWithValues: pairs), shape: shape, lyrics: words, sound: sound, from: from), to: url, stop: stop) { done in
                         Task { @MainActor in if progress != nil { progress = done } }
                     }
                     return url

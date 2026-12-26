@@ -50,6 +50,30 @@ final class MixerTests: XCTestCase {
         XCTAssertEqual(20 * log10(Double(Limiter.ceiling)), -1, accuracy: 1e-5)
     }
 
+    /// E09-REQ-01 and 10, INV-5 and 8: eight loud stereo tracks with effects sound the same in the preview and in the export, no
+    /// sample is too loud, and an effect stays on its own track.
+    func testEightTracksWithEffectsAreExportedAsHeard() {
+        let effects = ["great-hall", nil, "robot", "dream", nil, "old-radio", "double-take", "studio-room"]
+        let tracks = (0..<8).map { Track(name: "\($0)", strip: Strip(level: 1.2, pan: Double($0) / 4 - 1), effect: effects[$0].map { EffectChoice(id: $0) }) }
+        let sounds = (0..<8).map { TrackSound(first: 1_000 * $0, left: tone(150 + 60 * Double($0), 0.6), right: tone(170 + 60 * Double($0), 0.5)) }
+        let lead = AudioSamples(sampleRate: 44_100, channels: [tone(220, 0.6)]), whole = Mixer(lead: lead, voices: [tone(330, 0.5)], tracks: sounds)
+        let controls = MixControls([.lead, .lead], effects: [EffectChoice(id: "studio-room"), nil], tracks: tracks)
+        var left: [Float] = [], right: [Float] = []
+        whole.copy().render(controls, blockSize: 32_768) { left += $0.channels[0]; right += $0.channels[1] }
+        let preview = pull(whole, controls, left.count, blocks: [512, 1, 480, 33, 1_024, 64])
+        XCTAssertGreaterThan(left.count, 27_000, "the last track and the rooms are in it")
+        XCTAssertEqual(preview[0], left); XCTAssertEqual(preview[1], right)
+        XCTAssertLessThanOrEqual((left + right).map(abs).max()!, 0.891_251)
+        // One effect more changes the mix only while its own track sounds.
+        func quiet(_ effect: EffectChoice?) -> [Float] {
+            let two = [Track(name: "a", strip: Strip(level: 0.3)), Track(name: "b", strip: Strip(level: 0.3), effect: effect)]
+            return pull(Mixer(lead: AudioSamples(sampleRate: 44_100, channels: [tone(220, 0.1)]), tracks: [TrackSound(first: 0, left: tone(300, 0.3)), TrackSound(first: 12_000, left: tone(400, 0.3, frames: 8_000))]), MixControls([Strip(level: 1)], tracks: two), 20_000)[0]
+        }
+        let plain = quiet(nil), changed = quiet(EffectChoice(id: "robot"))
+        XCTAssertLessThan(zip(plain, changed).prefix(11_900).map { abs($0 - $1) }.max()!, 1e-6)
+        XCTAssertGreaterThan(zip(plain, changed).dropFirst(13_000).map { abs($0 - $1) }.max()!, 0.02)
+    }
+
     func testTheLimiterTurnsDownSmoothlyAndComesBack() {
         var x = tone(200, 0.5, frames: 44_100)
         for i in 10_000..<14_000 { x[i] *= 1 + 3 * Float(pow(sin(.pi * Double(i - 10_000) / 4_000), 2)) }

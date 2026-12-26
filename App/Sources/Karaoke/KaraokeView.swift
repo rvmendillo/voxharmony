@@ -93,17 +93,14 @@ struct SongPage: View {
     @State private var isRefused = false
     @State private var microphone = AppMicrophone.make(forSongs: true)
     @State private var camera = AppCamera.make()
-    /// Takes with a melody, for the guide. Reading them takes a moment, so it happens once and beside the screen.
-    @State private var melodies: [Take] = []
+    /// A take that is heard for the guide.
+    @State private var isListening = false
 
     private struct Stage: Identifiable { let id = UUID(); let session: KaraokeSession }
 
     var body: some View {
         if let song = songs.song(id) {
-            page(song).task {
-                let takes = Array(library.takes.prefix(40)), store = library.store
-                melodies = await Task.detached(priority: .utility) { takes.filter { store.analysis(of: $0)?.hasMelody == true } }.value
-            }
+            page(song)
         }
     }
 
@@ -141,8 +138,8 @@ struct SongPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isEditingWords) { LyricsEditor(song: song, songs: songs) }
         .fullScreenCover(item: $stage) { stage in
-            KaraokeStage(session: stage.session, best: song.best) { take, points in
-                if let points, points > song.best ?? -1 { songs.change(id) { $0.best = points } }
+            KaraokeStage(session: stage.session, best: song.best) { take, score in
+                songs.change(id) { $0.keep(score) }
                 // It is in the list whether the singer opens it now or sings again.
                 library.keep(take)
             } open: { take in
@@ -172,18 +169,19 @@ struct SongPage: View {
             Menu {
                 Button("From a MIDI file", systemImage: "music.note.list") { isReadingGuide = true }
                 Menu("From one of your takes", systemImage: "waveform") {
-                    ForEach(melodies) { take in
-                        Button(take.name) { useTake(take) }
+                    ForEach(library.takes.prefix(40)) { take in
+                        Button(take.name) { Task { await useTake(take) } }
                     }
                 }
                 if song.guide != nil { Button("Remove the guide", systemImage: "trash", role: .destructive) { songs.setGuide(nil, for: id) } }
-            } label: { Label(song.guide.map { "Guide, \($0.notes.count) notes" } ?? "Add the melody", systemImage: "chart.xyaxis.line") }
+            } label: { Label(isListening ? "Listening to the take" : song.guide.map { "Guide, \($0.notes.count) notes" } ?? "Add the melody", systemImage: "chart.xyaxis.line") }
+                .disabled(isListening)
                 .accessibilityIdentifier("guide")
                 .fileImporter(isPresented: $isReadingGuide, allowedContentTypes: [.midi]) { result in
                     if case .success(let url) = result { songs.readGuide(url, for: id) }
                 }
             if song.guide != nil {
-                Stepper(value: Binding { song.guideNudge } set: { v in songs.change(id) { $0.guideNudge = (v * 20).rounded() / 20 } }, in: -60...60, step: 0.05) {
+                Stepper(value: Binding { song.guideNudge } set: { v in songs.change(id) { $0.guideNudge = (v * 20).rounded() / 20 } }, in: -max(60, song.duration)...max(60, song.duration), step: 0.05) {
                     Text("Starts \(song.guideNudge.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always()))) s later")
                 }
                 .accessibilityIdentifier("guide-nudge")
@@ -199,10 +197,16 @@ struct SongPage: View {
     @State private var isPlacing = false
 
     /// A take that was sung to this song knows where the song lies under it. Any other one starts at zero.
-    private func useTake(_ take: Take) {
-        guard let analysis = library.store.analysis(of: take) else { return }
-        let under = take.trackList.first { $0.name == songs.song(id)?.title }?.clips.first
-        songs.setGuide(PitchGuide(analysis.notes).moved(by: under.map { $0.from - $0.start } ?? 0), for: id)
+    private func useTake(_ take: Take) async {
+        isListening = true
+        defer { isListening = false }
+        let store = library.store
+        guard let audio = await Task.detached(priority: .userInitiated, operation: { try? AudioImporter.read(store.audioURL(of: take)) }).value else { songs.problem = .noSound; return }
+        let analysis = await library.analysis(of: take, audio: audio)
+        guard analysis.hasMelody else { songs.problem = .noMelody; return }
+        // A karaoke take has the clip of its song. Any other one starts at zero.
+        let title = songs.song(id)?.title, clips = take.trackList.flatMap(\.clips), own = take.lyricsSong.flatMap { mark in clips.first { $0.id == mark.clip } }
+        songs.setGuide(PitchGuide(analysis.notes, under: own ?? take.trackList.first { $0.name == title }?.clips.first), for: id)
     }
 
     private func sing(_ song: KaraokeSong) {
@@ -228,9 +232,8 @@ private struct PlaceGuide: View {
             Text("Play the song. Tap the moment the melody begins.").font(.headline).multilineTextAlignment(.center).foregroundStyle(Theme.ink)
             TransportBar(player: player, notes: [], key: nil)
             Button("The melody begins now") {
-                guard let first = song.guide?.notes.first else { return }
                 let now = player.heardPosition
-                songs.change(song.id) { $0.guideNudge = now - first.start }
+                songs.change(song.id) { $0.beginGuide(at: now) }
                 dismiss()
             }
             .buttonStyle(MainButtonStyle())

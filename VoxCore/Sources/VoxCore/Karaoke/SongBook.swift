@@ -33,6 +33,12 @@ public struct KaraokeSong: Codable, Hashable, Identifiable, Sendable {
         isVoiceDown = maybe(.isVoiceDown) ?? false; canLowerVoice = maybe(.canLowerVoice) ?? true; lyrics = maybe(.lyrics); guide = maybe(.guide); guideNudge = maybe(.guideNudge) ?? 0; best = maybe(.best)
     }
 
+    /// Puts the first note of the guide where the singer heard the melody begin.
+    public mutating func beginGuide(at time: Double) { if let first = guide?.notes.first { guideNudge = time - first.start } }
+
+    /// Keeps the points of a whole song when they are the best.
+    public mutating func keep(_ score: KaraokeScore?) { if let score, score.isWhole, score.points > best ?? -1 { best = score.points } }
+
     /// The guide where the singer put it.
     public var guideInUse: PitchGuide? { guide?.moved(by: guideNudge) }
 }

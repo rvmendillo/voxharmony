@@ -20,12 +20,14 @@ public struct Lyrics: Codable, Hashable, Sendable {
         let text = isWide ? String(data: data, encoding: hasMark ? .utf16 : data.first == 0 ? .utf16BigEndian : .utf16LittleEndian)
             : String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
         self.init(text ?? "")
+        // Names and thanks at the head of a timed file are not sung.
+        if let first = lines.firstIndex(where: { $0.start != nil }) { lines.removeFirst(first) }
         if isEmpty { return nil }
     }
 
     /// Reads an LRC file, or plain text with one line for each line that is sung.
     public init(_ text: String) {
-        var timed: [Line] = [], plain: [Line] = [], offset = 0.0
+        var found: [(place: Double, line: Line)] = [], isTimed = false, offset = 0.0, last = -Double.infinity
         for raw in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: CharacterSet(charactersIn: "\n\r")) {
             var rest = Substring(raw.trimmingCharacters(in: .whitespaces).drop { $0 == "\u{FEFF}" }), times: [Double] = [], isTag = false
             while rest.first == "[", let close = rest.firstIndex(of: "]") {
@@ -41,17 +43,23 @@ public struct Lyrics: Codable, Hashable, Sendable {
                 rest = rest[rest.index(after: close)...].drop { $0 == " " }
             }
             let words = Lyrics.withoutWordTimes(rest)
-            if !times.isEmpty { timed += times.map { Line(start: $0, text: words) } } else if !isTag, !words.isEmpty { plain.append(Line(text: words)) }
+            if let first = times.first {
+                isTimed = true; last = first
+                found += times.map { (place: $0, line: Line(start: $0, text: words)) }
+            } else if !isTag, !words.isEmpty {
+                // Beside lines with a time it keeps its place after the one above it, and waits for a time of its own.
+                found.append((place: last, line: Line(text: words)))
+            }
         }
-        if timed.isEmpty { lines = plain; return }
-        let order = timed.enumerated().sorted { ($0.element.start ?? 0, $0.offset) < ($1.element.start ?? 0, $1.offset) }
-        lines = order.map { Line(start: max(0, ($0.element.start ?? 0) - offset), text: $0.element.text) }
+        if isTimed { found = found.enumerated().sorted { ($0.element.place, $0.offset) < ($1.element.place, $1.offset) }.map(\.element) }
+        lines = found.map { one in Line(start: one.line.start.map { max(0, $0 - offset) }, text: one.line.text) }
     }
 
-    /// "mm:ss.xx", also with hours or without the fraction.
+    /// "mm:ss.xx", also without the fraction, with a colon before it, or with hours.
     private static func seconds(_ tag: Substring) -> Double? {
         let parts = tag.split(separator: ":", omittingEmptySubsequences: false)
         guard (2...3).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isNumber || $0 == "." } }) else { return nil }
+        if parts.count == 3, parts[2].count == 2, let m = Double(parts[0]), let s = Double(parts[1]), let hundredths = Double(parts[2]), m < 1_440 { return m * 60 + s + hundredths / 100 }
         var sum = 0.0
         for part in parts { guard let v = Double(part), v.isFinite else { return nil }; sum = sum * 60 + v }
         return sum < 86_400 ? sum : nil
@@ -81,17 +89,23 @@ public struct Lyrics: Codable, Hashable, Sendable {
         return lines.lastIndex { ($0.start ?? .infinity) <= time }
     }
 
-    /// Gives the next line without a time the time at which the singer tapped. It never lies before the line above it.
-    public mutating func tap(at time: Double) {
-        guard let i = nextWithoutTime else { return }
-        lines[i].start = max(i > 0 ? lines[i - 1].start ?? 0 : 0, time)
+    /// Gives the next line without a time the time at which the singer tapped. It never lies before the line above it, and
+    /// lines after it that would begin earlier lose their time. Returns the line.
+    @discardableResult
+    public mutating func tap(at time: Double) -> Int? {
+        guard let i = nextWithoutTime else { return nil }
+        let start = max(i > 0 ? lines[i - 1].start ?? 0 : 0, time)
+        lines[i].start = start
+        for k in lines.indices.dropFirst(i + 1) { if let later = lines[k].start, later <= start { lines[k].start = nil } }
+        return i
     }
 
-    /// Takes the last tap back. Returns the time that the line had, so that the song can go back there.
+    /// Takes the time of a line back. Returns the time that it had, so that the song can go back there. Without a line it is the
+    /// one before the first gap, or the last one.
     @discardableResult
-    public mutating func untap() -> Double? {
-        let i = (nextWithoutTime ?? lines.count) - 1
-        guard i >= 0 else { return nil }
+    public mutating func untap(_ line: Int? = nil) -> Double? {
+        let i = line ?? (nextWithoutTime ?? lines.count) - 1
+        guard lines.indices.contains(i) else { return nil }
         defer { lines[i].start = nil }
         return lines[i].start
     }
@@ -109,6 +123,8 @@ public struct Lyrics: Codable, Hashable, Sendable {
         if text == plainText { return self }
         let typed = Lyrics(text)
         if typed.isTimed || typed.lines.isEmpty { return typed }
+        // Some lines came with a time. The others stay as they are written.
+        if typed.lines.contains(where: { $0.start != nil }) { return typed }
         let clean = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: CharacterSet(charactersIn: "\n\r"))
         var new = clean.map { Line(text: $0.split(separator: " ").joined(separator: " ")) }
         // The longest row of lines that both have.

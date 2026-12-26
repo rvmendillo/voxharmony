@@ -44,7 +44,7 @@ public enum HarmonyPlanner {
             case .improvised:
                 return withinRange(AdLib.line(notes, key: key, chords: all, beat: beat, seed: seed))
             case .chord(let root, let third, let fifth):
-                targets = ChordVoicing.targets(notes, (root, third, fifth), key: key, chords: all, isSignature: isSignature)
+                targets = ChordVoicing.targets(notes, (root, third, fifth), key: key, chords: all, isSignature: isSignature, hasBass: style.voices.contains { $0.rule == .bass })
             case .jazz(let side):
                 targets = JazzVoice.targets(notes, side: side, key: key, chords: all, other: jazz)
                 jazz = targets

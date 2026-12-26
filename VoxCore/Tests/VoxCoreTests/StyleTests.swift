@@ -166,6 +166,27 @@ final class StyleTests: XCTestCase {
         }
     }
 
+    /// The same with a seventh: the bass has the root, and third, fifth and seventh are shared.
+    func testTheGroupSingsSevenths() {
+        for kind in [Chord.Kind.dominant7, .minor7, .major7, .halfDiminished, .diminished7] {
+            for root in 0..<12 {
+                let chord = Chord(root, kind)
+                for lead in 58...74 where chord.contains(lead) {
+                    let group = plan([lead], "full-acapella", chord).map { $0[0] }, all = group + [lead], isRoot = PitchClass.of(lead) == PitchClass.of(root)
+                    // The seventh of a major seventh chord would rub against a lead on the root.
+                    let wanted = isRoot && kind == .major7 ? chord.triad.classes : chord.classes
+                    XCTAssertEqual(Set(all.map(PitchClass.of)), Set(wanted), "\(chord.name()) under \(lead)")
+                    XCTAssertEqual(PitchClass.of(group[3]), PitchClass.of(root)); XCTAssertEqual(group.min(), group[3])
+                    XCTAssertFalse(group.contains { abs($0 - lead) == 1 }, "\(chord.name()) under \(lead)")
+                    // Four parts sing the seventh too. Under a root they can do without the fifth.
+                    let four = Set((plan([lead], "barbershop", chord).map { $0[0] } + [lead]).map(PitchClass.of))
+                    XCTAssertTrue(four.isSuperset(of: isRoot ? wanted.filter { $0 != PitchClass.of(root + (chord.kind.steps[2])) } : wanted), "\(chord.name()) under \(lead)")
+                    XCTAssertFalse(plan([lead], "acapella-triad", chord).contains { !chord.triad.contains($0[0]) } && chord.triad.contains(lead), "without a bass it stays plain")
+                }
+            }
+        }
+    }
+
     /// E05-REQ-14: no words, no hiss, the same notes.
     func testAHumHasNoConsonants() {
         let sung = SyntheticVoice().sing([.init(midi: 55, start: 0.1, duration: 0.5), .init(midi: 55, start: 0.8, duration: 0.5, consonant: .s)]).audio, heard = Listener.listen(to: sung)

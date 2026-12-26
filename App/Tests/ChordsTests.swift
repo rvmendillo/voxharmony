@@ -38,7 +38,8 @@ final class ChordsTests: XCTestCase {
     /// The song as a file: a guitar and a drum, with the take in it 2.5 seconds later.
     private func band(with voice: AudioSamples? = ChordsTests.voice) throws -> URL {
         let beat = 60 / Song.mary.beatsPerMinute
-        let chords = (0..<12).map { k in ChordSpan(start: Double(4 * k) * beat, end: Double(4 * k + 4) * beat, chord: Chord([0, 5, 7, 0][k % 4])) }
+        let roots = [0, 5, 7, 0], bar: Double = 4 * beat
+        let chords = (0..<12).map { (k: Int) -> ChordSpan in ChordSpan(start: Double(k) * bar, end: Double(k + 1) * bar, chord: Chord(roots[k % 4])) }
         var sum = SyntheticBand.guitar(chords, beat: beat, level: 0.2)
         let drum = SyntheticBand.drum(beat: beat, seconds: Double(sum.count) / 44_100)
         for i in drum.indices { sum[i] += drum[i] }
@@ -97,6 +98,15 @@ final class ChordsTests: XCTestCase {
         XCTAssertEqual(exported.count, mix.count)
         XCTAssertLessThan(zip(exported, mix).map { abs($0 - $1) }.max()!, 1e-6, "the song is not in it")
         await model.playSong(false, in: library)
+
+        // An older build kept nothing with which the chords could follow the tempo. The song is heard once more.
+        var older = try XCTUnwrap(library.store.song(of: kept))
+        older.evidence = nil
+        try library.store.save(older, of: kept)
+        let renewed = StudioModel()
+        await renewed.open(kept, in: library)
+        XCTAssertNotNil(renewed.song?.evidence); XCTAssertNotNil(library.store.song(of: kept)?.evidence); XCTAssertEqual(renewed.song?.place, song.place)
+        renewed.close()
 
         // The song is still there when the take is opened again, and goes when the singer removes it.
         let again = StudioModel()

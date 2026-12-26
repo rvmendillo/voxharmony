@@ -7,6 +7,8 @@ struct TempoSheet: View {
     let heard: BeatGrid?
     let inUse: BeatGrid?
     let choice: BeatChoice?
+    /// Beats are kept on what is played in the recording or the song.
+    let hasPlayers: Bool
     let choose: (BeatChoice?) -> Void
     @Environment(\.dismiss) private var dismiss
     @AppStorage(OverdubSession.correctionKey) private var correction = 0
@@ -63,7 +65,7 @@ struct TempoSheet: View {
     }
 
     private var explanation: String {
-        if choice?.beatsPerMinute != nil { return "Even beats at your tempo." }
+        if choice?.beatsPerMinute != nil { return hasPlayers ? "Your tempo, kept on the players." : "Even beats at your tempo." }
         if inUse != nil { return "The beats follow your singing." }
         return "No steady beat was heard. Tap along, or set a tempo."
     }

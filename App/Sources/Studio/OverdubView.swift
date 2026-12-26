@@ -66,6 +66,11 @@ struct OverdubView: View {
             Button { session.stop() } label: { Label("Stop", systemImage: "stop.fill") }
                 .buttonStyle(MainButtonStyle(fill: Theme.stopButton))
                 .accessibilityIdentifier("stop")
+            Button { Task { await session.startOver() } } label: { Label("Start over", systemImage: "arrow.counterclockwise") }
+                .buttonStyle(SecondButtonStyle())
+                .disabled(session.phase == .starting)
+                .accessibilityHint("Throws this recording away and counts in again.")
+                .accessibilityIdentifier("start-over")
         }
         .padding(16)
         .frame(maxWidth: 560)

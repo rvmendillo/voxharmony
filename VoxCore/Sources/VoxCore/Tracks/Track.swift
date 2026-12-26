@@ -14,6 +14,9 @@ public struct Clip: Codable, Hashable, Identifiable, Sendable {
     public var fadeOut: Double
     /// What was filmed while this was sung.
     public var footage: Footage?
+    /// Set for a piece that was cut out of a longer fade: the fades of the clip before, and where in it this piece begins.
+    public var whole: Whole?
+    public struct Whole: Codable, Hashable, Sendable { var from: Double, length: Double, fadeIn: Double, fadeOut: Double }
 
     /// Shorter fades would click.
     public static let shortestFade = 0.005
@@ -29,10 +32,15 @@ public struct Clip: Codable, Hashable, Identifiable, Sendable {
     func gain(at time: Double) -> Double {
         let inside = time - start
         guard inside >= 0, inside < length else { return 0 }
+        let own = Clip.shape(inside, length, fadeIn, fadeOut)
+        return whole.map { own * Clip.shape(inside + $0.from, $0.length, $0.fadeIn, $0.fadeOut) } ?? own
+    }
+
+    private static func shape(_ inside: Double, _ length: Double, _ fadeIn: Double, _ fadeOut: Double) -> Double {
         // Two long fades share a short clip.
         let all = fadeIn + fadeOut, squeeze = all > length ? length / all : 1
         let rise = inside / max(1e-9, fadeIn * squeeze), fall = (length - inside) / max(1e-9, fadeOut * squeeze)
-        return min(1, rise, fall)
+        return max(0, min(1, rise, fall))
     }
 }
 
@@ -149,6 +157,7 @@ extension Take {
             // Not before the recording begins, not before the song begins, and never down to nothing.
             let start = min(clip.end - Clip.shortest, max(0, clip.start - clip.from, time)), step = start - clip.start
             clip.start = start; clip.from += step; clip.length -= step
+            clip.whole?.from += step
         }
     }
 
@@ -170,8 +179,14 @@ extension Take {
         let half = Clip.shortestFade / 2
         var first = old, second = Clip(file: old.file, start: time - half, from: old.from + time - half - old.start, length: old.end - time + half, fadeIn: 2 * half, fadeOut: old.fadeOut, footage: old.footage)
         first.length = time + half - old.start; first.fadeOut = 2 * half
-        first.fadeIn = min(old.fadeIn, first.length - first.fadeOut)
-        second.fadeOut = min(old.fadeOut, second.length - second.fadeIn)
+        // A cut through a long fade must not change it. Both pieces remember the fades of the clip that they were.
+        if old.whole != nil || time - half < old.start + old.fadeIn || time + half > old.end - old.fadeOut {
+            let whole = old.whole ?? Clip.Whole(from: 0, length: old.length, fadeIn: old.fadeIn, fadeOut: old.fadeOut)
+            first.whole = whole
+            second.whole = Clip.Whole(from: whole.from + time - half - old.start, length: whole.length, fadeIn: whole.fadeIn, fadeOut: whole.fadeOut)
+            // What the clip before had at its own edges counts once.
+            first.fadeIn = old.whole == nil ? 0 : old.fadeIn; second.fadeOut = old.whole == nil ? 0 : old.fadeOut
+        }
         tracks![t].clips.removeAll { $0.id == id }
         tracks![t].clips += [first, second]
         return second.id
@@ -181,7 +196,8 @@ extension Take {
     @discardableResult
     public mutating func duplicateClip(_ id: UUID, beats: BeatGrid? = nil) -> UUID? {
         guard let old = clip(id), let t = trackList.firstIndex(where: { $0.clips.contains { $0.id == id } }) else { return nil }
-        let copy = Clip(file: old.file, start: old.end, from: old.from, length: old.length, fadeIn: old.fadeIn, fadeOut: old.fadeOut, footage: old.footage)
+        var copy = Clip(file: old.file, start: old.end, from: old.from, length: old.length, fadeIn: old.fadeIn, fadeOut: old.fadeOut, footage: old.footage)
+        copy.whole = old.whole
         tracks![t].clips.append(copy)
         // The next beat that starts after the end.
         if let beats { moveClip(copy.id, to: beats.time(ofBeat: beats.beat(at: old.end - 1e-3).rounded(.up))) }
@@ -196,6 +212,8 @@ extension Take {
 
     public mutating func fadeClip(_ id: UUID, in rise: Double? = nil, out fall: Double? = nil) {
         editClip(id) { clip in
+            // Fades set by hand take the place of those from before a cut.
+            if clip.whole != nil { clip.whole = nil; clip.fadeIn = max(Clip.shortestFade, clip.fadeIn); clip.fadeOut = max(Clip.shortestFade, clip.fadeOut) }
             if let rise { clip.fadeIn = min(clip.length, max(Clip.shortestFade, rise)) }
             if let fall { clip.fadeOut = min(clip.length, max(Clip.shortestFade, fall)) }
         }

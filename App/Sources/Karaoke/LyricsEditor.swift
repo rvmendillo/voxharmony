@@ -9,6 +9,8 @@ struct LyricsEditor: View {
     @State private var text = ""
     @State private var words = Lyrics(lines: [])
     @State private var isTapping = false
+    /// The lines that were tapped, in this order.
+    @State private var tapped: [Int] = []
     @State private var player = TakePlayer()
 
     var body: some View {
@@ -79,19 +81,19 @@ struct LyricsEditor: View {
                 .onChange(of: words.nextWithoutTime) { _, next in if let next { withAnimation { reader.scrollTo(next, anchor: .center) } } }
             }
             TransportBar(player: player, notes: [], key: nil)
-            Button { words.tap(at: player.heardPosition) } label: { Label(words.isTimed ? "Every line has its time" : "This line begins now", systemImage: "hand.tap.fill") }
+            Button { if let line = words.tap(at: player.heardPosition) { tapped.append(line) } } label: { Label(words.isTimed ? "Every line has its time" : "This line begins now", systemImage: "hand.tap.fill") }
                 .buttonStyle(MainButtonStyle())
                 .disabled(words.isTimed || !player.isPlaying)
                 .accessibilityIdentifier("tap-line")
             HStack(spacing: 12) {
                 Button("One line back") {
-                    let before = words.untap()
+                    let before = words.untap(tapped.popLast())
                     player.seek(to: max(0, (before ?? 0) - 2))
                 }
                 .buttonStyle(SecondButtonStyle())
-                Button("Start again") { words.clearTimes(); player.seek(to: 0) }.buttonStyle(SecondButtonStyle())
+                Button("Start again") { words.clearTimes(); tapped = []; player.seek(to: 0) }.buttonStyle(SecondButtonStyle())
             }
-            .disabled(words.lines.first?.start == nil)
+            .disabled(words.lines.allSatisfy { $0.start == nil })
         }
     }
 }

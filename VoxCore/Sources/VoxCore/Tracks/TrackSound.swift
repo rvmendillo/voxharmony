@@ -31,7 +31,7 @@ public struct TrackSound: Sendable {
             for clip in clips {
                 let sound = recordings[clip.file]!, x = sound.channels[min(channel, sound.channelCount - 1)]
                 let begin = Int((clip.start * sampleRate).rounded()), shift = Int(((clip.from - clip.start) * sampleRate).rounded())
-                let quiet = Int((max(clip.fadeIn, clip.fadeOut) * sampleRate).rounded(.up)) + 1, last = Int((clip.end * sampleRate).rounded(.up))
+                let quiet = Int((max(clip.fadeIn, clip.fadeOut, clip.whole == nil ? 0 : clip.length) * sampleRate).rounded(.up)) + 1, last = Int((clip.end * sampleRate).rounded(.up))
                 for frame in begin..<max(begin, last) {
                     let k = frame + shift
                     guard k >= 0, k < x.count, frame - first < count else { continue }

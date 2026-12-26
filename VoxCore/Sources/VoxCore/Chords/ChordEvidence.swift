@@ -11,13 +11,20 @@ public struct ChordEvidence: Codable, Equatable, Sendable {
     private let numbers: Data
     public let duration: Double
     let hasNotes: Bool
+    /// When something was struck, in seconds, and how hard. Beats that the singer sets are kept on these.
+    private let struck: [Float], force: [Float]
+    var strokes: [(time: Double, weight: Double)] { zip(struck, force).map { (Double($0), Double($1)) } }
     private let isSilent: Bool
 
     private static func width(_ hasNotes: Bool) -> Int { hasNotes ? 49 : 25 }
     var frameCount: Int { numbers.count / (2 * Self.width(hasNotes)) }
 
     /// `x` is what `Listener.analysisSound` returns. `notes` are the note strengths of the Basic Pitch model for the same sound.
-    public init(_ x: [Float], notes: [Float]? = nil) {
+    public init(_ x: [Float], notes: [Float]? = nil) { self.init(x, notes: notes, strokes: SoundBeats.strokes(x)) }
+
+    /// `strokes` are those of the same sound, when they are known already.
+    init(_ x: [Float], notes: [Float]?, strokes: [(time: Double, weight: Double)]) {
+        struck = strokes.map { Float($0.time) }; force = strokes.map { Float($0.weight) }
         duration = Double(x.count) / PitchTracker.analysisRate
         let spectrum = x.isEmpty ? [] : SoundChords.fromSpectrum(x), count = spectrum.count
         let heard = notes.flatMap { $0.count >= BasicPitch.noteBins ? SoundChords.fromNotes($0, frames: count) : nil }

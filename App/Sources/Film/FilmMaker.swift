@@ -13,6 +13,8 @@ enum FilmMaker {
         let lyrics: Lyrics?
         /// The mix as a file, from the same mixer as every export.
         let sound: URL
+        /// Seconds of the song that are left out at its beginning, such as the time to get ready.
+        var from = 0.0
     }
     enum Failure: Error { case noPicture, noSound, notWritten }
 
@@ -22,7 +24,7 @@ enum FilmMaker {
     static func make(_ job: Job, to url: URL, stop: StopSign? = nil, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
         let sound = AVURLAsset(url: job.sound)
         guard let music = try await sound.loadTracks(withMediaType: .audio).first else { throw Failure.noSound }
-        let length = try await music.load(.timeRange).duration.seconds, count = Int((length * Double(framesPerSecond)).rounded(.up))
+        let skipped = max(0, job.from), length = try await music.load(.timeRange).duration.seconds - skipped, count = Int((length * Double(framesPerSecond)).rounded(.up))
         var tiles: [Tile] = []
         for tile in job.plan.tiles { tiles.append(await Tile(tile, job.films)) }
         guard count > 0, tiles.contains(where: { !$0.isEmpty }) else { throw Failure.noPicture }
@@ -41,14 +43,16 @@ enum FilmMaker {
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: size.width, kCVPixelBufferHeightKey as String: size.height,
             kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
         ])
-        let mix = try await Mix(sound, music)
+        let mix = try await Mix(sound, music, from: skipped)
         guard writer.canAdd(pictures), writer.canAdd(mix.input) else { throw Failure.notWritten }
         writer.add(pictures); writer.add(mix.input)
         guard writer.startWriting() else { throw writer.error ?? Failure.notWritten }
-        writer.startSession(atSourceTime: .zero)
+        // The sound keeps its own times, so the film begins where the sound does.
+        let begin = CMTime(value: CMTimeValue((skipped * 600).rounded()), timescale: 600)
+        writer.startSession(atSourceTime: begin)
         do {
             for n in 0..<count {
-                let time = Double(n) / Double(framesPerSecond)
+                let time = skipped + Double(n) / Double(framesPerSecond)
                 // The writer takes sound and pictures side by side, and waits for the one that is behind.
                 while !pictures.isReadyForMoreMediaData {
                     if stop?.isUp == true { throw Exporter.Cancelled() }
@@ -62,8 +66,8 @@ enum FilmMaker {
                     var made: CVPixelBuffer?
                     if let pool = adaptor.pixelBufferPool { CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) }
                     guard let made else { throw writer.error ?? Failure.notWritten }
-                    painter.paint(zip(tiles, boxes).compactMap { tile, box in tile.picture(at: time).map { ($0, box) } }, at: time, into: made)
-                    guard adaptor.append(made, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(framesPerSecond))) else { throw writer.error ?? Failure.notWritten }
+                    painter.paint(try zip(tiles, boxes).compactMap { tile, box in try tile.picture(at: time).map { ($0, box) } }, at: time, into: made)
+                    guard adaptor.append(made, withPresentationTime: begin + CMTime(value: CMTimeValue(n), timescale: CMTimeScale(framesPerSecond))) else { throw writer.error ?? Failure.notWritten }
                 }
                 if n % 15 == 0 { progress(Double(n) / Double(count)) }
             }
@@ -91,7 +95,7 @@ enum FilmMaker {
         private let output: AVAssetReaderTrackOutput
         private(set) var isDone = false
 
-        init(_ asset: AVAsset, _ track: AVAssetTrack) async throws {
+        init(_ asset: AVAsset, _ track: AVAssetTrack, from: Double) async throws {
             let source = try await track.load(.formatDescriptions).first?.audioStreamBasicDescription, rate = source?.mSampleRate ?? 48_000
             reader = try AVAssetReader(asset: asset)
             output = AVAssetReaderTrackOutput(track: track, outputSettings: [
@@ -101,6 +105,7 @@ enum FilmMaker {
             input.expectsMediaDataInRealTime = false
             guard reader.canAdd(output) else { throw Failure.noSound }
             reader.add(output)
+            reader.timeRange = CMTimeRange(start: CMTime(value: CMTimeValue((from * 600).rounded()), timescale: 600), duration: .positiveInfinity)
             guard reader.startReading() else { throw reader.error ?? Failure.noSound }
         }
 
@@ -139,37 +144,39 @@ enum FilmMaker {
 
         var isEmpty: Bool { films.isEmpty }
 
-        func picture(at time: Double) -> CVPixelBuffer? {
+        func picture(at time: Double) throws -> CVPixelBuffer? {
             while at < films.count, time >= films[at].piece.start + films[at].piece.length { at += 1; close() }
             // A camera begins a moment after the microphone. Until then its first picture is shown, so that no video begins dark.
             guard at < films.count, time >= films[at].piece.start - 0.5 else { return nil }
             let film = films[at], wanted = film.piece.from + max(0, time - film.piece.start)
-            if reader == nil { open(film, from: wanted) }
-            if now == nil, let ready = next { now = ready.picture; read() }
-            while let ready = next, ready.time <= wanted + 0.001 { now = ready.picture; read() }
+            if reader == nil { try open(film, from: wanted) }
+            if now == nil, let ready = next { now = ready.picture; try read() }
+            while let ready = next, ready.time <= wanted + 0.001 { now = ready.picture; try read() }
             return now
         }
 
-        private func open(_ film: Film, from time: Double) {
-            guard let reader = try? AVAssetReader(asset: film.asset) else { return }
+        private func open(_ film: Film, from time: Double) throws {
+            let reader = try AVAssetReader(asset: film.asset)
             let output = AVAssetReaderTrackOutput(track: film.track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
             output.alwaysCopiesSampleData = false
-            guard reader.canAdd(output) else { return }
+            guard reader.canAdd(output) else { throw Failure.noPicture }
             reader.add(output)
             // A little earlier, so that a picture is there for the first moment.
             reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, time - 0.2), preferredTimescale: 90_000), duration: .positiveInfinity)
-            reader.startReading()
+            guard reader.startReading() else { throw reader.error ?? Failure.noPicture }
             self.reader = reader; self.output = output
-            read()
+            try read()
         }
 
-        private func read() {
+        private func read() throws {
             next = nil
             while let sample = output?.copyNextSampleBuffer() {
                 guard let picture = CMSampleBufferGetImageBuffer(sample) else { continue }
                 next = (picture, CMSampleBufferGetPresentationTimeStamp(sample).seconds)
                 return
             }
+            // The end of a film is no failure, but a film that breaks off must not leave a dark place without a word.
+            if reader?.status == .failed { throw reader?.error ?? Failure.noPicture }
         }
 
         private func close() { reader?.cancelReading(); reader = nil; output = nil; now = nil; next = nil }

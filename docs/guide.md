@@ -49,7 +49,7 @@ The chords stand above the notes. A dotted outline means that the app is guessin
 
 Every source keeps its own changes.
 
-**The tempo matters for chords.** Chords change mostly where a bar begins. The app finds the beat of a recording itself, but it can be wrong. If chords change at odd places, open **Tempo**, enter the beats per minute or tap them, and set the first beat of the bar. The chords of a recording or a song are then read again on your beats, at once.
+**The tempo matters for chords.** Chords change mostly where a bar begins. The app finds the beat of a recording itself, but it can be wrong. If chords change at odd places, open **Tempo**, enter the beats per minute or tap them, and set the first beat of the bar. The app keeps your beats on the players, who never play quite evenly, and reads the chords of the recording or the song again at once.
 
 ### Tempo
 
@@ -118,7 +118,7 @@ Tap **Tracks** at the top to see the whole song.
 
 For an a cappella video, start with **Video** on the first screen. Then open **Tracks**, tap **Add** and **Film a part**: you hear everything so far and film the next voice. Repeat this for up to nine parts.
 
-**Video** in the share menu puts all filmed parts side by side, upright, square or wide, with your whole mix as the sound. Harmonies, Tune, effects and instruments are in it too. If the take comes from karaoke, the lyrics can be shown. A muted part is not in the picture. If you move, trim or split a clip, its picture goes along.
+**Video** in the share menu puts all filmed parts side by side, upright, square or wide, with your whole mix as the sound. Harmonies, Tune, effects and instruments are in it too. If the take comes from karaoke, the lyrics can be shown. **Cut the silence at the start** leaves out the time before the music. A muted part is not in the picture. If you move, trim or split a clip, its picture goes along.
 
 ### Beats and instruments
 

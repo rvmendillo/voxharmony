@@ -104,7 +104,7 @@ struct StudioView: View {
 
     private var paper: some View {
         VStack(spacing: 12) {
-            if let score = model.score(take) {
+            if let score = model.score(take), !score.parts.isEmpty {
                 if !score.hasBeat { Notice(symbol: "metronome", text: "You sing freely, so the note values are rough. Set a tempo for a clearer score.") }
                 ScoreView(score: score, song: model.frame(take), player: model.player)
             } else {
@@ -237,7 +237,7 @@ struct StudioView: View {
         case .record: overdub(nil)
         case .film: overdub(camera)
         case .video:
-            if let mixer = model.mixer { VideoSheet(take: take, store: library.store, mixer: mixer, controls: model.controls) }
+            if let mixer = model.mixer { VideoSheet(take: take, store: library.store, mixer: mixer, controls: model.controls, firstNote: model.analysis?.notes.first?.start) }
         case .export:
             if let mixer = model.mixer {
                 ExportSheet(title: model.soundingStyle.voices.isEmpty ? take.name : "\(take.name) (\(model.soundingStyle.name))",
@@ -249,7 +249,7 @@ struct StudioView: View {
                             }, mixer: mixer, controls: model.controls)
             }
         case .tempo:
-            TempoSheet(player: model.player, heard: model.analysis?.beats, inUse: beats, choice: take.chosenBeat) { choice in
+            TempoSheet(player: model.player, heard: take.heardBeats(model.analysis, song: model.song), inUse: beats, choice: take.chosenBeat, hasPlayers: model.song?.evidence != nil || model.analysis?.chordEvidence != nil) { choice in
                 library.change(take.id) { $0.chosenBeat = choice }
             }
         }

@@ -46,7 +46,13 @@ final class KaraokeTests: XCTestCase {
         XCTAssertEqual(rests.rewritten(as: "").lines, [])
         var again = words.rewritten(as: "One\nOne and a half\nTwo\nThree")
         again.tap(at: 4)
-        XCTAssertEqual(again.lines.map(\.start), [3, 4, 3, 10]); XCTAssertEqual(again.untap(), 10)
+        XCTAssertEqual(again.lines.map(\.start), [3, 4, nil, 10], "a line that would come too early waits for a new time")
+        XCTAssertEqual(again.untap(1), 4); XCTAssertEqual(again.lines.map(\.start), [3, nil, nil, 10], "the line that was tapped, not the last one")
+        // Lines with and without a time side by side: nothing is lost.
+        let mixed = Lyrics("One\n[00:12.00]Two\nThree\n[00:20:50]Four")
+        XCTAssertEqual(mixed.lines, [.init(text: "One"), .init(start: 12, text: "Two"), .init(text: "Three"), .init(start: 20.5, text: "Four")])
+        XCTAssertEqual(Lyrics("a\nb\nc").rewritten(as: "a\n[00:05]b\nc").lines.map(\.text), ["a", "b", "c"])
+        XCTAssertEqual(Lyrics(file: Data("Words by nobody\n[00:01.00]La\n[00:02.00]Li".utf8))?.isTimed, true, "a head without a time is no line")
         words.clearTimes()
         XCTAssertEqual(words.nextWithoutTime, 0)
     }
@@ -111,6 +117,15 @@ final class KaraokeTests: XCTestCase {
         let worded = MIDIFile(parts: [.init(name: "A", program: 0, notes: tune.map { PartNote(beat: $0.beat, length: 1, midi: $0.midi + 12) }), .init(name: "B", program: 0, notes: tune, words: [0: "la", 3: "lu"])])
         let back = try MIDIFile(worded.data())
         XCTAssertEqual(back.parts[1].words, [0: "la", 3: "lu"]); XCTAssertEqual(PitchGuide(back)?.notes.first?.midi, 60)
+        // A remark in the bass is no text, and the name of the other part tells.
+        let remark = try MIDIFile(MIDIFile(parts: [.init(name: "Bass", program: 33, notes: tune.map { PartNote(beat: $0.beat, length: 1, midi: 40) }, words: [2: "Fender"]), .init(name: "Lead Vocal", program: 53, notes: tune)]).data())
+        XCTAssertEqual(PitchGuide(remark)?.notes.first?.midi, 60)
+        let late = MIDIFile(parts: [.init(name: "Vocal", program: 53, notes: tune)], tempos: [(4, 60)])
+        XCTAssertEqual(try XCTUnwrap(PitchGuide(late)).notes[4].start, 2, accuracy: 1e-9, "without a word about it, a file begins at 120")
+        XCTAssertEqual(PitchGuide([.init(start: 0, end: 1, midi: 60), .init(start: 0.02, end: 1, midi: 72)]).notes.map(\.midi), [72], "the higher one is the tune")
+        // Sung to a song that began three seconds into the take.
+        let heard = [SungNote(start: 4, end: 5, midi: 60)]
+        XCTAssertEqual(PitchGuide(heard, under: Clip(file: "s", start: 3, length: 9)).notes[0].start, 1); XCTAssertEqual(PitchGuide(heard, under: Clip(file: "s", start: 0, from: 2, length: 9)).notes[0].start, 6)
         XCTAssertNil(PitchGuide(MIDIFile(parts: [.init(name: "Drums", program: 0, isDrums: true, notes: tune)])))
         let both = PitchGuide([.init(start: 0, end: 1, midi: 60), .init(start: 0, end: 1, midi: 72), .init(start: 0.5, end: 1.5, midi: 74)])
         XCTAssertEqual(both.notes.map(\.midi), [72, 74]); XCTAssertEqual(both.notes[0].end, 0.5)
@@ -131,6 +146,13 @@ final class KaraokeTests: XCTestCase {
         XCTAssertEqual(points(until: 4) { _, midi in Double(midi) }, 100, "who stops early is judged by what was sung")
         XCTAssertEqual(KaraokeScore(guide, heard: [HeardPitch(time: 0.4, midi: 60)], until: 1)?.isWhole, false, "one good note is no best")
         XCTAssertEqual(KaraokeScore(guide, heard: [HeardPitch(time: 0.4, midi: 60)], until: 8)?.isWhole, true)
+        XCTAssertEqual(KaraokeScore(guide, heard: [HeardPitch(time: 0.4, midi: 60)], until: 4.9, songEnd: 5)?.isWhole, true, "a guide can be longer than its song")
+        var song = KaraokeSong(title: "a", file: "a", duration: 8, guide: guide)
+        let right = guide.notes.map { HeardPitch(time: $0.start + 0.5, midi: Double($0.midi)) }
+        song.keep(KaraokeScore(guide, heard: right, until: 4)); XCTAssertNil(song.best, "half a song is no best")
+        song.keep(KaraokeScore(guide, heard: right, until: 8)); XCTAssertEqual(song.best, 100)
+        song.keep(KaraokeScore(guide, heard: Array(right.prefix(3)), until: 8)); XCTAssertEqual(song.best, 100)
+        song.beginGuide(at: 2.5); XCTAssertEqual(song.guideInUse?.notes.first?.start, 2.5)
         XCTAssertNil(points(until: 0.5) { _, midi in Double(midi) })
         XCTAssertEqual(KaraokeScore.distance(71.8, 60), -0.2, accuracy: 1e-9); XCTAssertEqual(KaraokeScore.distance(59, 72), -1, accuracy: 1e-9)
     }

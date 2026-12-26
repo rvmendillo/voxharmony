@@ -146,9 +146,11 @@ final class StudioModel {
 
     /// The song on paper: the lead, the harmonies that sound now, and the instruments.
     func score(_ take: Take) -> Score? {
-        guard let analysis, analysis.hasMelody else { return nil }
+        guard let analysis else { return nil }
         let voices = zip(soundingStyle.voices, voices).filter { $0.0.rule != .percussion }.map { (name: $0.0.name, notes: $0.1) }
-        return Score(title: take.name, lead: analysis.notes, voices: voices, key: take.key(analysis), song: frame(take), hasBeat: beats(take) != nil, tracks: take.trackList)
+        // Instruments keep the beat that the app gave them, also when nobody sang.
+        let score = Score(title: take.name, lead: analysis.notes, voices: analysis.hasMelody ? voices : [], key: take.key(analysis), song: frame(take), hasBeat: beats(take) != nil || !analysis.hasMelody, tracks: take.trackList)
+        return score.parts.isEmpty && !take.trackList.contains { $0.isPlayed } ? nil : score
     }
 
     /// Beats, chords and length of the song, for everything that the app plays itself.

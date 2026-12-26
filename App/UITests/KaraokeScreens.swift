@@ -36,6 +36,33 @@ final class KaraokeScreens: ScreenTestCase {
         XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 60), "the take opens in the Studio")
     }
 
+    /// Each line gets its time by a tap while the song plays, and keeps it.
+    func testLyricsAreTapped() {
+        let app = open("-demo")
+        XCTAssertTrue(app.buttons["karaoke"].waitForExistence(timeout: 40))
+        app.buttons["karaoke"].firstMatch.tap()
+        let song = app.staticTexts["Mary (karaoke)"].firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout: 40))
+        song.tap()
+        let lyrics = app.buttons["lyrics"].firstMatch
+        XCTAssertTrue(lyrics.waitForExistence(timeout: 40))
+        XCTAssertEqual(lyrics.label, "Lyrics, 4 lines")
+        lyrics.tap()
+        app.buttons["set-times"].firstMatch.tap()
+        app.buttons["Start again"].firstMatch.tap()
+        app.buttons["play"].firstMatch.tap()
+        let tap = app.buttons["tap-line"].firstMatch
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: tap)], timeout: 40)
+        tap.tap()
+        app.buttons["save-lyrics"].firstMatch.tap()
+        XCTAssertTrue(lyrics.waitForExistence(timeout: 40))
+        XCTAssertEqual(lyrics.label, "Lyrics without times", "three lines still wait")
+        lyrics.tap()
+        app.buttons["set-times"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES 'Mary had a little lamb, [0-9]:[0-9]{2}'")).firstMatch.waitForExistence(timeout: 40), "the first line has its time")
+        picture("karaoke-tapped")
+    }
+
     func testFilmingAndTheVideo() {
         let app = open("-fresh", "-demo-microphone")
         XCTAssertTrue(app.buttons["record-video"].waitForExistence(timeout: 30))

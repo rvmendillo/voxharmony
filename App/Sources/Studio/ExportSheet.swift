@@ -90,9 +90,12 @@ struct ExportSheet: View {
             }
             .frame(minHeight: 44)
         }
-        .disabled(running != nil || (isSilent && !kind.needsNotes))
+        .disabled(running != nil || (isSilent && !kind.needsNotes) || (isPaper(kind) && notes?.score.parts.isEmpty == true))
         .accessibilityIdentifier("export-\(kind.rawValue)")
     }
+
+    /// Drums and backings have no staff.
+    private func isPaper(_ kind: Exporter.Kind) -> Bool { kind == .pdf || kind == .musicxml }
 
     private func export(_ kind: Exporter.Kind) {
         running = kind

@@ -4,16 +4,19 @@ import Foundation
 ///
 /// Which note of the chord a voice takes depends on what the lead sings: its root, its third or its fifth. Under quick notes
 /// that only pass, the voices wait. Under longer ones the whole chord moves along in scale steps.
+///
+/// A chord with a seventh has four notes. When a bass sings the root, the other voices leave it out and share the third, the
+/// fifth and the seventh, as arrangers do. Without a bass the voices stay with the plain chord.
 enum ChordVoicing {
     /// Seconds up to which a passing note leaves the voices where they are.
     static let quick = 0.6
 
     /// `steps` count the notes of the chord from the lead: -1 is the next one below, 2 the second above.
-    static func targets(_ notes: [SungNote], _ steps: (root: Int, third: Int, fifth: Int), key: Key, chords: [Chord], isSignature: [Bool]) -> [Int] {
+    static func targets(_ notes: [SungNote], _ steps: (root: Int, third: Int, fifth: Int), key: Key, chords: [Chord], isSignature: [Bool], hasBass: Bool = false) -> [Int] {
         var out = [Int?](repeating: nil, count: notes.count)
         for (i, note) in notes.enumerated() {
-            let chord = isSignature[i] ? home(key) : chords[i].triad
-            out[i] = voiced(note.midi, chord, steps)
+            let chord = isSignature[i] ? home(key) : chords[i]
+            out[i] = (hasBass ? withSeventh(note.midi, chord, steps) : nil) ?? voiced(note.midi, chord.triad, steps)
         }
         let anchors = out
         for i in notes.indices where anchors[i] == nil {
@@ -50,6 +53,22 @@ enum ChordVoicing {
             last = place
             return place
         }
+    }
+
+    /// The same with the seventh, for a group whose bass has the root. Nil when the chord has none, when the lead sings no note
+    /// of it, and when a voice would come to stand a semitone beside the lead.
+    private static func withSeventh(_ lead: Int, _ chord: Chord, _ steps: (root: Int, third: Int, fifth: Int)) -> Int? {
+        let above = chord.kind.steps, place = PitchClass.of(lead - chord.root)
+        guard above.count == 4, let role = above.firstIndex(of: place) else { return nil }
+        if role == 0, above[3] == 11 { return nil }
+        let notes = role == 0 ? above : Array(above.dropFirst())
+        var left = [steps.root, steps.third, steps.fifth][min(role, 2)], at = lead
+        let way = left > 0 ? 1 : -1
+        while left != 0 {
+            at += way
+            if notes.contains(PitchClass.of(at - chord.root)) { left -= way }
+        }
+        return at
     }
 
     /// The chord note that this voice takes, or nil when the lead does not sing one.

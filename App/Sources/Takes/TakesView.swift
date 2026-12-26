@@ -191,6 +191,6 @@ struct TakeRow: View {
     }
 
     private var date: String { take.createdAt.formatted(.dateTime.day().month().year().hour().minute()) }
-    private var details: String { date + (take.duration.map { " · " + Format.clock($0) } ?? "") }
-    private var spokenDetails: String { date + (take.duration.map { ", " + Format.spoken($0) } ?? "") }
+    private var details: String { date + (take.duration.map { " · " + Format.clock($0) } ?? "") + (take.points.map { " · \($0) points" } ?? "") }
+    private var spokenDetails: String { date + (take.duration.map { ", " + Format.spoken($0) } ?? "") + (take.points.map { ", \($0) points" } ?? "") }
 }
