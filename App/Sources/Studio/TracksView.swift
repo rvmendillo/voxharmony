@@ -61,7 +61,7 @@ struct TracksView: View {
         .sheet(item: $roll) { opened in
             if let now = take.trackList.first(where: { $0.id == opened.id }) { InstrumentRoll(track: now, take: take, model: model) }
         }
-        .filePicker(isPresented: $isChoosingFile, types: [.audio, .movie]) { url in Task { await library.addTrack(from: url, to: take.id, at: player.position) } }
+        .filePicker(isPresented: $isChoosingFile, types: [.audio, .movie]) { await library.addTrack(from: $0, to: take.id, at: player.position) }
         .alert("Rename track", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { track in
             TextField("Name", text: $newName)
             Button("Save") {

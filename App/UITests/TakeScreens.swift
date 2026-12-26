@@ -34,20 +34,13 @@ final class TakeScreens: ScreenTestCase {
         picture("studio-landscape")
     }
 
-    /// Chooses a real file in the system's window, as a singer does.
+    /// Chooses a real file in the system's window. What a self-made signature changes cannot be seen in a simulator.
     func testImportingAFile() {
         let app = open("-fresh", "-file-to-import")
         let button = app.buttons["import"]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
         button.tap()
-        // The window belongs to a service of the system, which starts slowly on a busy machine.
-        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'My idea'")).firstMatch
-        XCTAssertTrue(file.waitForExistence(timeout: 180), "the file window shows the folder of the app: \(app.debugDescription.suffix(6_000))")
-        steady(file)
-        picture("import-window")
-        file.tap()
-        let confirm = app.navigationBars.buttons["Open"].firstMatch
-        if confirm.waitForExistence(timeout: 5), confirm.isEnabled { confirm.tap() }
+        chooseMyIdea(app)
         XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 90), "the new take opens in the Studio")
         XCTAssertTrue(app.staticTexts["My idea"].firstMatch.exists || app.navigationBars["My idea"].exists)
         picture("imported")

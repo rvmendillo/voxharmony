@@ -3,25 +3,27 @@ import Foundation
 /// A file that is safe to read: one of the app's own, or a copy of one that belongs to somebody else.
 struct LocalCopy {
     let url: URL
-    /// The folder of a copy that was made for one import. Nil for a file that stays where it is.
-    private let folder: URL?
+    /// What to remove after use. Nil for a file that stays where it is.
+    private let leftover: URL?
 
+    /// Where the system puts a copy that another app sends.
+    private static var inbox: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox", isDirectory: true) }
     private static var copies: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Imports", isDirectory: true) }
 
     /// Copies a file from another app or from iCloud, and waits until it is there. The original is left alone.
     init(of original: URL) throws {
-        if Self.isInside(original, Self.copies) {
+        if Self.isInside(original, Self.inbox) {
             url = original
-            folder = original.deletingLastPathComponent()
+            leftover = original
         } else if Self.isInside(original, URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)) {
             url = original
-            folder = nil
+            leftover = nil
         } else {
             let isScoped = original.startAccessingSecurityScopedResource()
             defer { if isScoped { original.stopAccessingSecurityScopedResource() } }
             let copy = try Self.copy(original)
             url = copy
-            folder = copy.deletingLastPathComponent()
+            leftover = copy.deletingLastPathComponent()
         }
         do { _ = try FileHandle(forReadingFrom: url).close() } catch {
             remove()
@@ -30,17 +32,17 @@ struct LocalCopy {
     }
 
     /// Call when the file has been read. Only a copy is removed.
-    func remove() { if let folder { try? FileManager.default.removeItem(at: folder) } }
+    func remove() { if let leftover { try? FileManager.default.removeItem(at: leftover) } }
 
     /// Reads a small file, such as lyrics or MIDI. Nil when it is larger than `most` bytes.
-    static func data(of original: URL, most: Int) throws -> Data? {
+    static func data(of original: URL, most: Int = .max) throws -> Data? {
         let file = try LocalCopy(of: original)
         defer { file.remove() }
         guard let size = try file.url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < most else { return nil }
         return try Data(contentsOf: file.url)
     }
 
-    /// Takes over a copy that the system made for the app, so that it is removed after use.
+    /// Takes over a copy that the system made for the app. Whoever adopts it calls `discard` in the end.
     static func adopt(_ copy: URL) -> URL {
         guard let place = try? newPlace(for: copy) else { return copy }
         do { try FileManager.default.moveItem(at: copy, to: place) } catch {
@@ -48,6 +50,12 @@ struct LocalCopy {
             return copy
         }
         return place
+    }
+
+    static func discard(_ adopted: URL) {
+        try? FileManager.default.removeItem(at: adopted)
+        let folder = adopted.deletingLastPathComponent()
+        if isInside(folder, copies) { try? FileManager.default.removeItem(at: folder) }
     }
 
     /// Clears what an import left that was cut off. Call before the first import.

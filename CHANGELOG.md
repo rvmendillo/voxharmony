@@ -2,7 +2,8 @@
 
 ## 0.15.2
 
-- Importing works with a copy of the file that iOS makes for the app. Before, a chosen file could be lost without a word, above all in an app that you sign yourself. This holds for takes, tracks, MIDI files, songs and lyrics.
+- Importing works with a copy of the file that iOS makes for the app, for takes, tracks, MIDI files, songs and lyrics. Before, the app asked for the original file, and an app that you sign yourself can be refused that without a word.
+- A file that another app sends does not stay in the Files app twice.
 - When a file cannot be opened or copied, a message says so, with the reason that iOS gives.
 - The word "Karaoke" fits on its button on an iPad with the largest text.
 

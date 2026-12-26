@@ -1,5 +1,9 @@
 # Deferred work
 
+## Deferred from: importing makes a local copy (2026-12-26)
+
+- A file that another app sends while Karaoke, the recorder or a sheet is open: the message of a failure lies under that screen until it closes.
+
 ## Deferred from: review of E11 and the chords on the beat (2026-12-25)
 
 - USB sound: iOS does not tell headphones from a speaker, so the app only warns.

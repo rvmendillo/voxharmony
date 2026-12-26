@@ -220,20 +220,52 @@ final class TakeFlowTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: store.root.appendingPathComponent("Takes").path), [])
     }
 
-    func testAChosenFileIsReadFromACopyThatIsRemovedAfterwards() async throws {
+    func testAChosenFileIsMovedAndDiscardedAfterwards() async throws {
+        let library = TakeLibrary(store: store), handed = folder.appendingPathComponent("My idea.wav")
+        try WAVFile.write(tone, to: handed)
+        let copy = LocalCopy.adopt(handed)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: handed.path), "the system's copy is moved, not doubled")
+        await library.importFile(copy)
+        XCTAssertEqual(library.takes.map(\.name), ["My idea"], "the take is named after the file")
+        LocalCopy.discard(copy)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.deletingLastPathComponent().path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    func testACopyThatAnotherAppSentDoesNotStay() async throws {
+        let inbox = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Inbox", isDirectory: true)
+        try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let sent = inbox.appendingPathComponent("sent-\(UUID().uuidString).wav")
+        try WAVFile.write(tone, to: sent)
         let library = TakeLibrary(store: store)
-        for (name, isSound) in [("My idea.wav", true), ("notes.m4a", false)] {
-            let handed = folder.appendingPathComponent(name)
-            if isSound { try WAVFile.write(tone, to: handed) } else { try Data("These are only words.".utf8).write(to: handed) }
-            let copy = LocalCopy.adopt(handed)
-            XCTAssertEqual(copy.lastPathComponent, name, "the take is named after the file")
-            XCTAssertFalse(FileManager.default.fileExists(atPath: handed.path), "the system's copy is moved, not doubled")
-            XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
-            await library.importFile(copy)
-            XCTAssertFalse(FileManager.default.fileExists(atPath: copy.deletingLastPathComponent().path), name)
-        }
-        XCTAssertEqual(library.takes.map(\.name), ["My idea"])
-        XCTAssertEqual(library.problem, .noSound)
+        await library.importFile(sent)
+        XCTAssertEqual(library.takes.count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sent.path))
+    }
+
+    /// The system may close the window before it hands over the file. Then the choice must not be lost.
+    func testAChosenFileIsUsedOnceInEitherOrder() {
+        let file = folder.appendingPathComponent("My idea.wav")
+        var handover = Handover()
+        handover.open()
+        XCTAssertNil(handover.choose(file), "the window is still there")
+        XCTAssertEqual(handover.close(), file)
+        handover.open()
+        XCTAssertNil(handover.close())
+        XCTAssertEqual(handover.choose(file), file, "the file came after the end of the window")
+        handover.open()
+        XCTAssertNil(handover.close(), "nothing chosen, and nothing left from before")
+    }
+
+    func testLyricsAndMIDIThatCannotBeOpenedAreExplained() throws {
+        let songs = SongLibrary(root: folder), gone = folder.appendingPathComponent("gone.lrc")
+        songs.readWords(gone, for: UUID())
+        XCTAssertTrue(try XCTUnwrap(songs.problem?.message).hasPrefix("The file could not be opened. "))
+        let library = TakeLibrary(store: store), new = try store.prepare(name: "Song", origin: .recorded, fileExtension: "wav")
+        try WAVFile.write(tone, to: new.audio)
+        library.add(new.take)
+        library.addMIDI(from: gone, to: new.take.id)
+        XCTAssertTrue(try XCTUnwrap(library.problem?.message).hasPrefix("The file could not be opened. "))
     }
 
     /// The app's bundle lies outside the folders that belong to it, as the files of another app do.

@@ -76,6 +76,18 @@ class ScreenTestCase: XCTestCase {
         XCTFail("no share sheet, but: \(screen.suffix(6_000))")
     }
 
+    /// Taps the sound that `-file-to-import` puts into the folder of the app, in the system's file window.
+    func chooseMyIdea(_ app: XCUIApplication) {
+        // The window belongs to a service of the system, which starts slowly on a busy machine.
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'My idea'")).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 180), "the file window does not show the file, but: \(app.debugDescription.suffix(6_000))")
+        steady(file)
+        picture("import-window")
+        file.tap()
+        let confirm = app.navigationBars.buttons["Open"].firstMatch
+        if confirm.waitForExistence(timeout: 5), confirm.isEnabled { confirm.tap() }
+    }
+
     func value(_ element: XCUIElement) -> String { element.value as? String ?? "" }
 
     /// The music plays, or on a slow machine it has played already: then the time has moved.

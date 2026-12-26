@@ -53,9 +53,7 @@ struct KaraokeView: View {
                 }
             }
         }
-        .filePicker(isPresented: $isChoosing, types: [.audio, .movie]) { url in
-            Task { if let song = await songs.add(url) { path = [song.id] } }
-        }
+        .filePicker(isPresented: $isChoosing, types: [.audio, .movie]) { if let song = await songs.add($0) { path = [song.id] } }
         .confirmationDialog("Delete this song?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { song in
             Button("Delete “\(song.title)”", role: .destructive) { songs.delete(song) }
             Button("Cancel", role: .cancel) {}

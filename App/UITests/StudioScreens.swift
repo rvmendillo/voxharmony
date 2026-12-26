@@ -264,6 +264,22 @@ final class StudioScreens: ScreenTestCase {
         XCTAssertEqual(value(chip), "Effects, 3 on", "the sound is still there after a restart")
     }
 
+    /// The file window lies over the sheet for the chords, which must still be there afterwards.
+    func testPickingASongForTheChords() {
+        let app = open("-demo", "-file-to-import")
+        openDemo(app)
+        let chip = app.buttons["chords"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 60))
+        chip.tap()
+        XCTAssertTrue(app.buttons["progression-1"].waitForExistence(timeout: 40))
+        app.buttons["Song"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["pick-song"].waitForExistence(timeout: 40))
+        app.buttons["pick-song"].tap()
+        chooseMyIdea(app)
+        XCTAssertTrue(app.switches["Play the song too"].firstMatch.waitForExistence(timeout: 120), "the song is read, and the sheet is still open")
+        picture("chords-song-picked")
+    }
+
     /// E04: chords above the notes. One of them is replaced, another progression is chosen, and both choices stay.
     func testChords() {
         let app = open("-demo")

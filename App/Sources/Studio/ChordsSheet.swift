@@ -52,7 +52,12 @@ struct ChordsSheet: View {
             .toolbar { Button("Done") { dismiss() } }
         }
         .presentationDetents([.medium, .large])
-        .filePicker(isPresented: $isPicking, types: [.audio, .movie]) { url in Task { await model.pickSong(url, in: library) } }
+        .filePicker(isPresented: $isPicking, types: [.audio, .movie]) { await model.pickSong($0, in: library) }
+        .onAppear { library.isProblemShownInSheet = true }
+        .onDisappear { library.isProblemShownInSheet = false }
+        .alert(library.problem?.title ?? "", isPresented: Binding { library.problem != nil } set: { if !$0 { library.problem = nil } }, presenting: library.problem) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { Text($0.message) }
         .onDisappear { Task { await model.playSong(false, in: library) } }
     }
 

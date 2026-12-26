@@ -16,8 +16,7 @@ struct Problem: Equatable {
         if case AudioImporter.Failure.notOpened(let reason) = error {
             return Problem(title: "Nothing imported", message: "The file could not be opened. \(reason)")
         }
-        if (error as? CocoaError)?.code == .fileWriteOutOfSpace { return notCopied }
-        return Problem(title: "Nothing imported", message: "The sound could not be copied. \(error.localizedDescription)")
+        return Problem(title: "Nothing imported", message: "\(notCopied.message) \(error.localizedDescription)")
     }
     static let notSaved = Problem(title: "Not saved", message: "The change could not be saved. Check the space on this device.")
     static let notDeleted = Problem(title: "Not deleted", message: "The take could not be deleted. Try again.")
@@ -48,6 +47,8 @@ final class TakeLibrary {
     var isImporting: Bool { importing > 0 }
     var selection: Take.ID?
     var problem: Problem?
+    /// A sheet that lies over the first screen shows the problem itself.
+    var isProblemShownInSheet = false
     let store: TakeStore
     @ObservationIgnored private var listening: [Take.ID: Task<Listening.Result, Never>] = [:]
     /// What Undo and Redo go back to, for every take that was changed since the app was opened.
@@ -63,7 +64,7 @@ final class TakeLibrary {
     var selected: Take? { takes.first { $0.id == selection } }
 
     var isShowingProblem: Bool {
-        get { problem != nil }
+        get { problem != nil && !isProblemShownInSheet }
         set { if !newValue { problem = nil } }
     }
 
@@ -214,7 +215,7 @@ final class TakeLibrary {
     func addMIDI(from url: URL, to id: Take.ID) {
         guard let take = takes.first(where: { $0.id == id }) else { return }
         let read: Data?
-        do { read = try LocalCopy.data(of: url, most: 5_000_000) } catch { problem = .notImported(error); return }
+        do { read = try LocalCopy.data(of: url) } catch { problem = .notImported(error); return }
         guard let data = read, let file = try? MIDIFile(data), !file.parts.isEmpty else { problem = .noMIDI; return }
         let room = Track.most - take.trackList.count
         change(id) { take in

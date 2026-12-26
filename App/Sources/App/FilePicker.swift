@@ -2,36 +2,59 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension View {
-    /// Lets the singer choose a file, and gives `use` a copy of it that belongs to the app.
+    /// Lets the singer choose a file, and gives `use` a copy of it that belongs to the app. The copy is removed after `use`.
     ///
     /// The system makes the copy. SwiftUI's own importer gives access to the original instead, and an app that singers sign
     /// themselves can be refused that access without a word.
-    func filePicker(isPresented: Binding<Bool>, types: [UTType], use: @escaping (URL) -> Void) -> some View {
+    func filePicker(isPresented: Binding<Bool>, types: [UTType], use: @escaping @MainActor (URL) async -> Void) -> some View {
         modifier(FilePicking(isPresented: isPresented, types: types, use: use))
+    }
+}
+
+/// Holds a chosen file until its window has closed, because a message cannot appear while it is closing. The system does not
+/// say what comes first, the file or the end of the window, so both orders work.
+struct Handover {
+    private var file: URL?
+    private var isOpen = false
+
+    mutating func open() { (file, isOpen) = (nil, true) }
+
+    /// Returns the file when it is time to use it.
+    mutating func choose(_ url: URL) -> URL? {
+        if isOpen { file = url; return nil }
+        return url
+    }
+
+    mutating func close() -> URL? {
+        defer { (file, isOpen) = (nil, false) }
+        return file
     }
 }
 
 private struct FilePicking: ViewModifier {
     @Binding var isPresented: Bool
     let types: [UTType]
-    let use: (URL) -> Void
-    @State private var picked: URL?
+    let use: @MainActor (URL) async -> Void
+    @State private var handover = Handover()
 
     func body(content: Content) -> some View {
-        // Used only when the window has closed, because a message cannot appear while it is closing.
-        content.sheet(isPresented: $isPresented, onDismiss: usePicked) {
-            FileWindow(types: types) { url in
-                picked = url
-                isPresented = false
+        content
+            .onChange(of: isPresented) { _, isPresented in if isPresented { handover.open() } }
+            .sheet(isPresented: $isPresented, onDismiss: { start(handover.close()) }) {
+                FileWindow(types: types) { url in
+                    if let url { start(handover.choose(url)) }
+                    isPresented = false
+                }
+                .ignoresSafeArea()
             }
-            .ignoresSafeArea()
-        }
     }
 
-    private func usePicked() {
-        guard let url = picked else { return }
-        picked = nil
-        use(url)
+    private func start(_ url: URL?) {
+        guard let url else { return }
+        Task {
+            await use(url)
+            LocalCopy.discard(url)
+        }
     }
 }
 

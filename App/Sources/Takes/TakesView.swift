@@ -79,7 +79,7 @@ struct TakesView: View {
         } message: {
             Text("Allow it in Settings to record. You can still import a file.")
         }
-        .filePicker(isPresented: $isChoosingFile, types: [.audio, .movie]) { url in Task { await library.importFile(url) } }
+        .filePicker(isPresented: $isChoosingFile, types: [.audio, .movie]) { await library.importFile($0) }
         .alert("Rename take", isPresented: isPresented($renaming), presenting: renaming) { take in
             TextField("Name", text: $newName)
             Button("Save") { library.rename(take, to: newName) }
@@ -95,6 +95,11 @@ struct TakesView: View {
         }
     }
 
+    /// In the narrow column of an iPad, large letters need the room of the picture.
+    @ViewBuilder private func word(_ title: String, systemImage: String) -> some View {
+        if textSize.isAccessibilitySize, UIDevice.current.userInterfaceIdiom == .pad { Text(title) } else { Label(title, systemImage: systemImage) }
+    }
+
     private var actions: some View {
         let row = isLow && !textSize.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 12))
         return row {
@@ -106,11 +111,11 @@ struct TakesView: View {
             // Beside each other, but one under the other when the letters are large.
             let pair = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
             pair {
-                Button { isSinging = true } label: { Label("Karaoke", systemImage: "music.mic") }
+                Button { isSinging = true } label: { word("Karaoke", systemImage: "music.mic") }
                     .accessibilityIdentifier("karaoke")
                 Button {
                     Task { if await songMicrophone.askForAccess() { isFilming = true } else { isRefused = true } }
-                } label: { Label("Video", systemImage: "video.fill") }
+                } label: { word("Video", systemImage: "video.fill") }
                     .accessibilityLabel("Record a video")
                     .accessibilityIdentifier("record-video")
             }
@@ -118,7 +123,6 @@ struct TakesView: View {
             // One word each, which must not be broken in the narrow column of an iPad.
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .dynamicTypeSize(...(UIDevice.current.userInterfaceIdiom == .pad ? .accessibility3 : .accessibility5))
             Button { isChoosingFile = true } label: {
                 if library.isImporting {
                     HStack { ProgressView(); Text("Importing") }
